@@ -493,7 +493,7 @@ function App() {
     showTimed && song.playing ? currentCaption(lyrics, lyricTime) : null;
   const hitWidth = caption ? pillWidth : 0;
   const islandHeight = open ? (cinema || view === "files" ? 308 : 266) : 46;
-  const [docked,setDocked]=useState(true);
+  const docked = true;
   const islandRadius = open ? 26 : 16;
 
   useEffect(() => {
@@ -555,9 +555,7 @@ function App() {
     });
 
     void listen<string>("tray-action", (e) => {
-      if (e.payload === "dock-top" || e.payload === "float") {
-        setDocked(e.payload === "dock-top");
-      } else if (e.payload === "toggle") {
+      if (e.payload === "toggle") {
         expand((v) => !v);
       } else if (e.payload === "focus") {
         expand(true);

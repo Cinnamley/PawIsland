@@ -329,6 +329,22 @@ fn set_layout(
     *state.lock().unwrap() = layout;
 }
 
+unsafe extern "system" fn borderless(
+    hwnd: windows::Win32::Foundation::HWND, msg: u32,
+    wp: windows::Win32::Foundation::WPARAM, lp: windows::Win32::Foundation::LPARAM,
+    id: usize, _: usize,
+) -> windows::Win32::Foundation::LRESULT {
+    use windows::Win32::UI::{Shell::*, WindowsAndMessaging::*};
+    if msg == WM_STYLECHANGING && wp.0 as i32 == GWL_STYLE.0 && lp.0 != 0 {
+        // WM_STYLECHANGING supplies a writable STYLESTRUCT for this call.
+        let style = &mut *(lp.0 as *mut STYLESTRUCT);
+        style.styleNew = (style.styleNew & !WS_OVERLAPPEDWINDOW.0) | WS_POPUP.0;
+    } else if msg == WM_NCDESTROY {
+        let _ = RemoveWindowSubclass(hwnd, Some(borderless), id);
+    }
+    DefSubclassProc(hwnd, msg, wp, lp)
+}
+
 // Windows can paint the native caption behind a translucent WebView even
 // when the framework removes the non-client area. Clear it after showing.
 fn clear_caption(w: &WebviewWindow) {
@@ -442,28 +458,13 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "toggle", "Mở / Thu gọn", true, None::<&str>)?;
     let focus = MenuItem::with_id(app, "focus", "Tập trung yên tĩnh", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Tuỳ chỉnh", true, None::<&str>)?;
-    let position = MenuItem::with_id(app, "place", "Đổi vị trí trên / dưới", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Thoát PawIsland", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &focus, &settings, &position, &quit_item])?;
+    let menu = Menu::with_items(app, &[&toggle, &focus, &settings, &quit_item])?;
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
         .tooltip("PawIsland")
         .on_menu_event(|app, event| match event.id.as_ref() {
-            "place" => {
-                if let Some(w) = app.get_webview_window("main") {
-                    if let (Ok(Some(m)), Ok(p), Ok(size)) =
-                        (w.current_monitor(), w.outer_position(), w.outer_size())
-                    {
-                        let top = m.position().y;
-                        let bottom = top + (m.size().height as i32 - size.height as i32).max(0);
-                        let y = if p.y == top { bottom } else { top };
-                        if w.set_position(PhysicalPosition::new(p.x, y)).is_ok() {
-                            let _ = w.emit("tray-action", if y == top { "dock-top" } else { "float" });
-                        }
-                    }
-                }
-            }
             "quit" => app.exit(0),
             id @ ("toggle" | "focus" | "settings") => {
                 if let Some(w) = app.get_webview_window("main") {
@@ -498,6 +499,14 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
+    // Keep the lock open for the lifetime of this desktop session.
+    let _instance = std::fs::File::options().write(true).create(true).truncate(false)
+        .open(std::env::temp_dir().join("app.cin.pawisland.lock")).ok();
+    if let Some(file) = &_instance {
+        if matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
+            return;
+        }
+    }
     let data = Shared::default();
     let meter = audio::Meter::default();
     let layout = SharedLayout::default();
@@ -537,6 +546,12 @@ fn main() {
             files::install(&w, files.clone())?;
             let _ = snap_to_monitor(&w, 0);
             shape(&w, Layout::default());
+            // Keep the native title bar off when the window manager reapplies styles.
+            let raw = w.hwnd()?;
+            unsafe {
+                let _ = windows::Win32::UI::Shell::SetWindowSubclass(
+                    windows::Win32::Foundation::HWND(raw.0), Some(borderless), 1, 0);
+            }
             w.show()?;
             clear_caption(&w);
             let _ = setup_tray(app);
