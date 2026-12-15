@@ -1,5 +1,7 @@
 import { Timeline } from "./Timeline";
-import { useRef } from "react";
+import { useEffect, useCallback, useMemo, useRef, useState } from "react";
+import { VerseIndex } from "./VerseIndex";
+import { loopRange, marksFor } from "../utils/verses";
 import { Words, usePhrase } from "./Captions";
 import { motion, AnimatePresence } from "motion/react";
 import {
@@ -11,6 +13,10 @@ import {
   Minus,
   Plus,
   Music2,
+  Search,
+  Repeat1,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import type { MediaSnapshot } from "./MediaView";
 import { formatDuration } from "../utils/petMood";
@@ -72,7 +78,8 @@ function selectWindowSlots(
 
   if (inInterlude) {
     const nextPos = vocal.findIndex((v) => v.idx >= nextLineIndex);
-    const startPos = nextPos === -1 ? Math.max(0, vocal.length - 2) : nextPos;
+    const startPos =
+      nextLineIndex < 0 || nextPos === -1 ? vocal.length : nextPos;
     const slots: VisibleSlot[] = [];
     if (startPos > 0) {
       slots.push({
@@ -155,16 +162,76 @@ export function LyricsView({
     : 0;
   const canSeek = (!native || !!song.seekable) && hasTimeline;
   const sourceLabel = getSourceLabel(status, lyrics);
+  const nextLine = lyrics?.lines[active?.nextLineIndex ?? -1];
 
-  const visibleSlots =
-    isSynced && lyrics && active
-      ? selectWindowSlots(
-          lyrics.lines,
-          active.lineIndex,
-          active.nextLineIndex,
-          active.inInterlude,
-        )
-      : [];
+  const markKey = JSON.stringify([song.title, song.artist]);
+  const [marks, setMarks] = useState(() => marksFor(markKey));
+  const mark = useCallback(
+    (start: number) => {
+      const next = marks.includes(start)
+        ? marks.filter((t) => t !== start)
+        : [...marks, start];
+      setMarks(next);
+      marksFor(markKey, next);
+    },
+    [markKey, marks],
+  );
+  const [browse, setBrowse] = useState(false);
+  const [trim, setTrim] = useState(false);
+  const [loop, setLoop] = useState<LyricLine | null>(null);
+  const lastJump = useRef(-Infinity);
+  const range = loop && loopRange(loop, shift, song.duration);
+  const canRepeat =
+    canSeek &&
+    current &&
+    !active?.inInterlude &&
+    !!loopRange(current, shift, song.duration);
+  const callback = useRef(onSeekTime);
+  callback.current = onSeekTime;
+  const jump = useCallback((seconds: number) => {
+    setLoop(null);
+    setBrowse(false);
+    callback.current(seconds);
+  }, []);
+  const closeIndex = useCallback(() => setBrowse(false), []);
+  useEffect(() => {
+    setLoop(null);
+    setBrowse(false);
+    setTrim(false);
+  }, [lyrics, canSeek]);
+  useEffect(() => {
+    if (loop && !range) {
+      setLoop(null);
+      return;
+    }
+    if (!range || !song.playing || !canSeek) return;
+    if (performance.now() - lastJump.current < 650) return;
+    if (playbackTime < range.start - 0.4 || playbackTime > range.end + 0.65) {
+      setLoop(null);
+    } else if (playbackTime >= range.end - 0.055) {
+      lastJump.current = performance.now();
+      onSeekTime(range.start);
+    }
+  }, [
+    range?.start,
+    range?.end,
+    song.playing,
+    canSeek,
+    playbackTime,
+    onSeekTime,
+  ]);
+  const visibleSlots = useMemo(
+    () =>
+      isSynced && lyrics && active
+        ? selectWindowSlots(
+            lyrics.lines,
+            active.lineIndex,
+            active.nextLineIndex,
+            active.inInterlude,
+          )
+        : [],
+    [lyrics, active?.lineIndex, active?.nextLineIndex, active?.inInterlude],
+  );
 
   return (
     <div className="lyrics-view" data-testid="lyrics-view">
@@ -174,9 +241,19 @@ export function LyricsView({
           {song.title || "Lời bài hát"}
           {song.artist && <em> · {song.artist}</em>}
         </span>
-        <span className="lyrics-meta" data-testid="lyrics-source">
-          {sourceLabel}
-        </span>
+        {isSynced && (
+          <button
+            className="verse-search"
+            aria-pressed={browse}
+            title="Tìm trong lời bài hát"
+            onClick={() => {
+              setTrim(false);
+              setBrowse((v) => !v);
+            }}
+          >
+            <Search />
+          </button>
+        )}
         <input
           ref={file}
           hidden
@@ -202,11 +279,20 @@ export function LyricsView({
           title={pill ? "Tắt lời nổi khi thu gọn" : "Bật lời nổi khi thu gọn"}
         >
           <Captions />
-          Pill
         </button>
       </div>
       <div className="lyrics-stage" data-testid="lyrics-stage">
-        {!song.title ? (
+        {browse && lyrics && isSynced ? (
+          <VerseIndex
+            lines={lyrics.lines}
+            shift={shift}
+            active={active?.lineIndex ?? -1}
+            seek={canSeek ? jump : undefined}
+            close={closeIndex}
+            marks={marks}
+            mark={mark}
+          />
+        ) : !song.title ? (
           <div className="lyrics-empty">Phát nhạc để đồng bộ lời từ LRCLIB</div>
         ) : status === "loading" ? (
           <div className="lyrics-empty">Đang tìm lời trên LRCLIB...</div>
@@ -253,13 +339,25 @@ export function LyricsView({
                       }
                     />
                   ))}
+                  <span>
+                    {nextLine
+                      ? "Vào lời sau " +
+                        Math.max(
+                          1,
+                          Math.ceil(
+                            nextLine.start - playbackTime - shift / 1000,
+                          ),
+                        ) +
+                        "s"
+                      : "Đoạn kết"}
+                  </span>
                 </motion.div>
               )}
               {visibleSlots
                 .filter((slot) => slot.role !== "far")
                 .map((slot) => {
                   const now = slot.role === "current";
-                  const y = now ? 0 : slot.role === "past" ? -51 : 51;
+                  const y = now ? 0 : slot.role === "past" ? -54 : 54;
                   return (
                     <motion.button
                       type="button"
@@ -271,8 +369,8 @@ export function LyricsView({
                       animate={{
                         y,
                         opacity: now ? 1 : slot.role === "past" ? 0.45 : 0.64,
-                        scale: now ? 1 : 0.94,
-                        filter: now ? "blur(0px)" : "blur(.38px)",
+                        scale: now ? 1 : 0.97,
+                        filter: now || calm ? "blur(0px)" : "blur(.6px)",
                       }}
                       exit={{
                         opacity: 0,
@@ -284,11 +382,18 @@ export function LyricsView({
                         ease: [0.23, 0.85, 0.28, 1],
                       }}
                       onClick={() =>
-                        onSeekTime(Math.max(0, slot.line.start - shift / 1000))
+                        jump(Math.max(0, slot.line.start - shift / 1000))
                       }
                     >
                       {now ? (
-                        <span key={phrase?.first} className="lead">
+                        <span
+                          key={phrase?.first}
+                          className="lead"
+                          style={{
+                            fontSize:
+                              (phrase?.label.length ?? 0) > 45 ? 21 : undefined,
+                          }}
+                        >
                           <Words
                             line={slot.line}
                             state={active}
@@ -310,30 +415,47 @@ export function LyricsView({
       </div>
 
       <div className="lyrics-foot">
-        <div className="sync-trim">
-          <button
-            title="Hiện lời muộn hơn 0,1 giây"
-            disabled={!isSynced || shift <= -5000}
-            onClick={() => onShift(shift - 100)}
-          >
-            <Minus />
-          </button>
-          <button
-            title="Đặt lại độ lệch lời"
-            disabled={!isSynced}
-            onClick={() => onShift(0)}
-          >
-            {shift > 0 ? "+" : ""}
-            {(shift / 1000).toFixed(1)}s
-          </button>
-          <button
-            title="Hiện lời sớm hơn 0,1 giây"
-            disabled={!isSynced || shift >= 5000}
-            onClick={() => onShift(shift + 100)}
-          >
-            <Plus />
-          </button>
-        </div>
+        {trim && (
+          <div className="trim-panel">
+            <span className="lyrics-meta" data-testid="lyrics-source">
+              {sourceLabel}
+              <small>
+                {current?.hasNativeWordTiming
+                  ? "Mốc từ gốc"
+                  : current?.text
+                    ? "Mốc từ ước tính"
+                    : "Căn lời theo bài"}
+              </small>
+            </span>
+            <div className="sync-trim">
+              <button
+                title="Hiện lời muộn hơn 0,1 giây"
+                disabled={!isSynced || shift <= -5000}
+                onClick={() => onShift(shift - 100)}
+              >
+                <Minus />
+              </button>
+              <button
+                title="Đặt lại độ lệch lời"
+                disabled={!isSynced}
+                onClick={() => onShift(0)}
+              >
+                {shift > 0 ? "+" : ""}
+                {(shift / 1000).toFixed(1)}s
+              </button>
+              <button
+                title="Hiện lời sớm hơn 0,1 giây"
+                disabled={!isSynced || shift >= 5000}
+                onClick={() => onShift(shift + 100)}
+              >
+                <Plus />
+              </button>
+            </div>
+            <button title="Đóng căn lời" onClick={() => setTrim(false)}>
+              <X />
+            </button>
+          </div>
+        )}
         <button
           type="button"
           className="lyrics-play"
@@ -349,12 +471,55 @@ export function LyricsView({
           ratio={ratio}
           duration={song.duration}
           enabled={canSeek}
-          seek={(r) => onSeekTime(r * song.duration)}
+          seek={(r) => jump(r * song.duration)}
+          preview={
+            isSynced
+              ? (seconds) => {
+                  const state = getActiveLyricState(
+                    lyrics,
+                    seconds + shift / 1000,
+                  );
+                  return state.inInterlude
+                    ? "Đoạn nhạc dạo"
+                    : lyrics?.lines[state.lineIndex]?.text;
+                }
+              : undefined
+          }
         />
 
         <span className="lyrics-time">
           {hasTimeline ? formatDuration(playbackTime) : "--:--"}
         </span>
+        <button
+          className="repeat-line"
+          title={
+            loop
+              ? "Tắt lặp câu"
+              : canSeek
+                ? "Lặp câu đang hát"
+                : "Ứng dụng phát không hỗ trợ tua"
+          }
+          disabled={!loop && !canRepeat}
+          aria-pressed={!!loop}
+          onClick={() => {
+            lastJump.current = -Infinity;
+            setLoop(loop ? null : (current ?? null));
+          }}
+        >
+          <Repeat1 />
+        </button>
+        <button
+          className="trim-toggle"
+          aria-pressed={trim}
+          title="Căn thời gian lời"
+          disabled={!isSynced}
+          onClick={() => {
+            setBrowse(false);
+            setTrim((v) => !v);
+          }}
+        >
+          <SlidersHorizontal />
+        </button>
       </div>
     </div>
   );

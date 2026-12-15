@@ -1,8 +1,13 @@
-# PawIsland 0.7.6 • Windows 10/11 x64
+# PawIsland 0.8.0 • Windows 10/11 x64
 
 Giải nén toàn bộ gói Windows vào một thư mục. Giữ WebView2Loader.dll cạnh PawIsland.exe rồi mở PawIsland.exe. Cần Microsoft Edge WebView2 Runtime. Bản thử chưa ký số.
 
-Bản 0.7.6 tách giao diện khỏi vùng Windows vẽ thanh tiêu đề khi đổi cửa sổ.
+## Nghe nhạc
+
+- Khi có nhạc, bấm bìa đĩa hoặc câu hát bên dưới nút phát để mở lời. Phím L chuyển giữa nhạc và lời khi cửa sổ đang mở và nhận bàn phím.
+- Bấm kính lúp để tìm cả câu không dấu. Bấm biểu tượng đánh dấu cạnh câu để lưu, hoặc biểu tượng bên ô tìm kiếm để lọc các câu đã lưu. Bấm một dòng để tua, nhấn Esc để đóng tìm kiếm.
+- Trong màn hình lời, rê chuột trên thanh tua để xem trước câu hát. Bấm nút lặp có số 1 để tập một câu từ 0,8 giây trở lên. Tua thủ công, đổi bài hoặc rời màn hình lời sẽ kết thúc lặp. Các thao tác tua và lặp cần trình phát hỗ trợ tua. Có thể có độ trễ tùy trình phát.
+- Nút thanh trượt bên phải mở phần căn lời. Mốc đánh dấu và độ lệch được lưu cục bộ theo tên bài và nghệ sĩ, tối đa 100 bài đánh dấu và 64 bài căn lời. Không lưu nội dung lời vào danh sách đánh dấu.
 
 ## Vị trí và kéo thả trên Windows
 
@@ -27,8 +32,8 @@ Bản 0.7.6 tách giao diện khỏi vùng Windows vẽ thanh tiêu đề khi đ
 ## Cinematic Lyrics và Floating Lyrics Pill
 
 - Khi phát bài có lời đồng bộ, thu gọn đảo để xem câu hát ngay bên dưới. Bấm câu đó để trở lại màn hình lời nhạc. Khi tạm dừng, hết câu hoặc vào đoạn dạo có mốc nghỉ, lời nổi sẽ ẩn.
-- Bấm **Pill** trong màn hình lời bài hát để bật hoặc tắt lời nổi. Lựa chọn được lưu trên máy.
-- Chọn biểu tượng thư mục để nạp tệp .lrc cho bài hiện tại. Dùng tệp UTF-8 tối đa 1,5 MB. Đổi bài sẽ bỏ tệp đã nạp và đặt lại độ lệch.
+- Bấm biểu tượng phụ đề trong màn hình lời bài hát để bật hoặc tắt lời nổi. Lựa chọn được lưu trên máy.
+- Chọn biểu tượng thư mục để nạp tệp .lrc cho bài hiện tại. Dùng tệp UTF-8 tối đa 1,5 MB. Đổi bài sẽ bỏ tệp đã nạp và dùng độ lệch của bài mới.
 - Dùng dấu cộng để hiện lời sớm hơn, dấu trừ để hiện muộn hơn, mỗi lần 0,1 giây trong khoảng ±5 giây. Bấm con số ở giữa để đưa về 0.
 - Với mốc thời gian theo câu, hiệu ứng tô từ chỉ là ước tính. Lời dạng văn bản không có mốc chỉ hiển thị khi mở rộng. Khi trình phát cho phép, bấm một câu để tua đến câu đó.
 - Bản HTML mở sẵn màn lời nhạc. Bấm phát để xem lời minh họa viết cho giai điệu không lời Paper Moon, rồi bấm đồng hồ để thử Pill.
@@ -37,7 +42,7 @@ Bản 0.7.6 tách giao diện khỏi vùng Windows vẽ thanh tiêu đề khi đ
 
 - Bấm đồng hồ để mở hoặc thu gọn. Nút nguồn phía trên thoát ứng dụng. Cũng có thể nhấp phải biểu tượng PawIsland trong khay hệ thống để thoát.
 - Bấm Hub góc trái hoặc hàng CPU/RAM. Biểu đồ Windows lấy một mẫu mỗi giây, hiển thị khoảng 30 giây gần nhất. Phần hẹn dừng nhạc có các mốc 15, 30 và 60 phút. Bấm dấu × để hủy. Hết giờ, PawIsland yêu cầu phiên phát hiện tại tạm dừng. Cần giữ PawIsland chạy và trình phát phải hỗ trợ lệnh này.
-- Trong Hub, Theo nhạc cho pet gật đầu theo âm trầm khi đang phát. Báo bài hiện tên bài mới trong 3,5 giây lúc thu gọn. Tự gập thu đảo 4 giây sau khi rời chuột. Các lựa chọn được lưu trên máy.
+- Trong Hub, Theo nhạc cho pet gật đầu theo âm trầm khi đang phát. Báo bài hiện tên bài mới trong 3,5 giây lúc thu gọn và khi rê chuột lên đảo. Tự gập thu đảo 4 giây sau khi rời chuột. Các lựa chọn được lưu trên máy.
 - Di chuột để pet nhìn theo, vuốt đầu để thả tim, bấm chuột phải lên pet để vẫy tai. Phần tùy chỉnh có 4 bảng màu, tốc độ, độ đục, sao và hai nhịp Tĩnh hoặc Sinh động.
 - Lăn chuột trên đảo để chỉnh âm lượng. Kéo thanh thời gian hoặc dùng phím mũi tên trái/phải khi thanh đang được chọn để tua 5 giây. Trên Windows, tên bài, thời lượng, trạng thái và khả năng tua phụ thuộc trình phát chia sẻ với Windows Media Control.
 - Đồng hồ bấm giờ dành cho các phiên tập trung 15, 25 hoặc 45 phút. Có thể tạm dừng, tiếp tục và đặt lại. Khi hết giờ, pet vẫy tai và thả tim. Bộ đếm tập trung và hẹn dừng nhạc hoạt động độc lập.
@@ -53,7 +58,7 @@ Bản HTML phát tệp người dùng chọn hoặc bài nhạc không lời Pap
 
 Dùng Node.js 22.12+ hoặc 24, Rust 1.94, bộ công cụ C++ và WebView2 trên Windows.
 
-```powershell
+```cmd
 npm ci
 npm run tauri dev
 npm run tauri build -- --no-bundle

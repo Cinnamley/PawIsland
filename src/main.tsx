@@ -48,6 +48,10 @@ import { useShelf, ShelfButton, ShelfView, DropHint } from "./components/Shelf";
 import { LyricPill } from "./components/Captions";
 import { currentCaption, timedLyrics, paperMoon } from "./utils/captions";
 
+import { Record, Tide, useSleeveColor } from "./components/Record";
+import { timing } from "./utils/verses";
+import "./listening.css";
+
 const native = isTauri();
 
 const emptySong: MediaSnapshot = {
@@ -320,6 +324,7 @@ function App() {
     const id = window.setInterval(refresh, native ? 500 : 1300);
 
     function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.isComposing) return;
       if (e.key === "Escape") expand(false);
     }
     window.addEventListener("keydown", onKey);
@@ -334,10 +339,14 @@ function App() {
     track: string;
     lyrics: ParsedLyrics;
   } | null>(null);
-  const [lyricShift, shift] = useState(0);
+  const [lyricShift, setShift] = useState(0);
   const trackId = JSON.stringify([song.title, song.artist]);
+  function shift(value: number) {
+    setShift(value);
+    timing(trackId, value);
+  }
   useEffect(() => {
-    shift(0);
+    setShift(timing(trackId));
     setCustom((old) => (old?.track === trackId ? old : null));
   }, [trackId]);
   // Fetch synced lyrics from LRCLIB whenever the active track changes
@@ -407,8 +416,7 @@ function App() {
     if (
       !song.playing ||
       (native && !song.duration) ||
-      (!showTimed &&
-        !(open && (view === "lyrics" || (native && view === "media"))))
+      (!showTimed && !(open && (view === "lyrics" || view === "media")))
     ) {
       setPlaybackTime(song.position || 0);
       return;
@@ -475,7 +483,20 @@ function App() {
 
   // Compute exact island dimensions and sync with Rust click-through hit-tester
   const showCompactTimer = !open && focus.running;
-  const previewTrack = !open && peek && !notice;
+  const [hoverTrack, setHoverTrack] = useState(false);
+  useEffect(() => {
+    if (open || !hovered || !prefs.peek || !song.title) {
+      setHoverTrack(false);
+      return;
+    }
+    const id = window.setTimeout(() => setHoverTrack(true), 360);
+    return () => window.clearTimeout(id);
+  }, [open, hovered, prefs.peek, song.title]);
+  const previewTrack =
+    !open &&
+    !!song.title &&
+    !notice &&
+    (peek || (hoverTrack && !showCompactTimer && !remaining));
   const miniNotice = !open && !!notice;
   const islandWidth =
     (open
@@ -487,6 +508,7 @@ function App() {
           : showCompactTimer || remaining
             ? 312
             : 256) + (native && !open ? 38 : 0);
+  const listening = open && view === "media" && !!song.title;
   const cinema = open && view === "lyrics";
   const lyricTime = playbackTime + lyricShift / 1000;
   const caption =
@@ -498,22 +520,30 @@ function App() {
 
   useEffect(() => {
     if (native) {
-      const node=mainRef.current?.querySelector("section");
-      if(!node)return;
-      const sync=()=>{
+      const node = mainRef.current?.querySelector("section");
+      if (!node) return;
+      const sync = () => {
         const rect = node.getBoundingClientRect();
         const { width, height } = rect;
         // Snap the painted edges without resizing the observed layout.
         const dpr = window.devicePixelRatio;
         const offset = (v: number) => Math.round(v * dpr) / dpr - v;
-        node.style.setProperty("--panel-inset",
-          `0 ${-offset(rect.right)}px ${-offset(rect.bottom)}px ${offset(rect.left)}px`);
-        void invoke("set_layout",{width,height,radius:islandRadius,pillWidth:hitWidth,docked}).catch(()=>{});
+        node.style.setProperty(
+          "--panel-inset",
+          `0 ${-offset(rect.right)}px ${-offset(rect.bottom)}px ${offset(rect.left)}px`,
+        );
+        void invoke("set_layout", {
+          width,
+          height,
+          radius: islandRadius,
+          pillWidth: hitWidth,
+          docked,
+        }).catch(() => {});
       };
-      const resize=new ResizeObserver(sync);
+      const resize = new ResizeObserver(sync);
       resize.observe(node);
       sync();
-      return ()=>resize.disconnect();
+      return () => resize.disconnect();
     }
   }, [islandWidth, islandHeight, islandRadius, hitWidth, docked]);
 
@@ -885,6 +915,38 @@ function App() {
     }
   }
 
+  useEffect(() => {
+    if (!open || (view !== "lyrics" && view !== "media")) return;
+    function shortcuts(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.isComposing ||
+        e.metaKey ||
+        e.ctrlKey ||
+        e.altKey ||
+        e.shiftKey
+      )
+        return;
+      if (
+        e.target instanceof Element &&
+        e.target.closest("input,select,textarea,[contenteditable=true]")
+      )
+        return;
+      if (e.key.toLowerCase() === "l" && !e.repeat) {
+        setView((v) => (v === "lyrics" ? "media" : "lyrics"));
+      } else if (
+        e.code === "Space" &&
+        !e.repeat &&
+        !(e.target instanceof HTMLButtonElement)
+      ) {
+        e.preventDefault();
+        handleMedia("play");
+      }
+    }
+    window.addEventListener("keydown", shortcuts);
+    return () => window.removeEventListener("keydown", shortcuts);
+  }, [open, view, song.title, files, index, usingSample]);
+
   const mood = resolvePetMood({
     hour: new Date().getHours(),
     cpu: song.cpu,
@@ -896,7 +958,9 @@ function App() {
   const hasSyncedLyrics =
     lyrics !== null && (lyrics.mode === "word" || lyrics.mode === "line");
 
+  const sleeveColor = useSleeveColor(song.artwork);
   const vars = {
+    "--sleeve": sleeveColor || theme.accent,
     "--accent": theme.accent,
     "--ink": theme.ink,
     "--sky": theme.sky,
@@ -910,7 +974,7 @@ function App() {
   } as React.CSSProperties;
 
   return (
-    <MotionConfig reducedMotion="never">
+    <MotionConfig reducedMotion="user">
       <main
         ref={mainRef}
         className={
@@ -990,7 +1054,7 @@ function App() {
             if (
               e.target instanceof Element &&
               e.target.closest(
-                "select,input,.lyrics-plain-scroll,.settings-group,.shelf-view",
+                "select,input,.verse-index,.lyrics-plain-scroll,.settings-group,.shelf-view",
               )
             )
               return;
@@ -1013,6 +1077,8 @@ function App() {
           data-docked={native && docked}
           data-testid="island"
           data-view={view}
+          data-listening={listening}
+          data-playing={song.playing}
           data-calm={prefs.calm ? "true" : "false"}
         >
           <AnimatePresence>
@@ -1030,7 +1096,25 @@ function App() {
           </AnimatePresence>
           <div className="panel">
             {!!shelf.incoming && <DropHint count={shelf.incoming} />}
-            {cinema && <div className="cinema-haze" aria-hidden="true" />}
+            {(cinema || listening) && (
+              <div className="sleeve-light" aria-hidden="true">
+                {song.artwork ? (
+                  <img src={song.artwork} alt="" />
+                ) : (
+                  <Tide stars={prefs.stars} />
+                )}
+              </div>
+            )}
+            <AnimatePresence>
+              {listening && (
+                <Record
+                  art={song.artwork}
+                  name={trackId}
+                  playing={song.playing}
+                  open={() => setView("lyrics")}
+                />
+              )}
+            </AnimatePresence>
             {cinema && prefs.stars && (
               <div className="stardust" aria-hidden="true">
                 {Array.from({ length: 24 }, (_, i) => (
@@ -1047,7 +1131,7 @@ function App() {
               </div>
             )}
             <AnimatePresence>
-              {open && (
+              {open && !cinema && !listening && (
                 <motion.div
                   key="night"
                   className="night"
@@ -1060,7 +1144,7 @@ function App() {
                 </motion.div>
               )}
             </AnimatePresence>
-            {open && (
+            {open && !cinema && !listening && (
               <>
                 <div className="pet-halo" aria-hidden="true" />
                 {song.artwork && (
@@ -1078,9 +1162,9 @@ function App() {
             <motion.button
               initial={false}
               animate={{
-                width: cinema ? 62 : open ? 192 : 52,
-                height: cinema ? 58 : open ? 180 : 46,
-                left: cinema ? 10 : open ? 0 : 12,
+                width: listening ? 78 : cinema ? 62 : open ? 192 : 52,
+                height: listening ? 72 : cinema ? 58 : open ? 180 : 46,
+                left: listening ? 14 : cinema ? 10 : open ? 0 : 12,
               }}
               transition={{
                 type: "spring",
@@ -1259,11 +1343,7 @@ function App() {
                     aria-label={
                       view === "lyrics" ? "Quay lại nhạc" : "Mở lời bài hát"
                     }
-                    title={
-                      view === "lyrics"
-                        ? "Quay lại"
-                        : "Lời bài hát đồng bộ (LRCLIB)"
-                    }
+                    title={view === "lyrics" ? "Quay lại" : "Lời bài hát (L)"}
                     data-testid="lyrics-btn"
                     onClick={() =>
                       setView((v) => (v === "lyrics" ? "media" : "lyrics"))
@@ -1406,6 +1486,7 @@ function App() {
                         />
                       ) : view === "lyrics" ? (
                         <LyricsView
+                          key={trackId}
                           native={native}
                           song={song}
                           playbackTime={playbackTime}
@@ -1439,6 +1520,11 @@ function App() {
                         />
                       ) : (
                         <MediaView
+                          lyric={
+                            hasSyncedLyrics
+                              ? currentCaption(lyrics, lyricTime)?.line.text
+                              : undefined
+                          }
                           native={native}
                           song={
                             native ? { ...song, position: playbackTime } : song

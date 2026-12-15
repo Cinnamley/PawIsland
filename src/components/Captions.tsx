@@ -55,8 +55,8 @@ export function usePhrase(
     const ctx = document.createElement("canvas").getContext("2d")!;
     ctx.font = compact
       ? '650 15px "Segoe UI",system-ui,sans-serif'
-      : '700 23px "Segoe UI",system-ui,sans-serif';
-    return phrases(line, (s) => ctx.measureText(s).width, compact ? 365 : 676);
+      : '700 26px "Segoe UI",system-ui,sans-serif';
+    return phrases(line, (s) => ctx.measureText(s).width, compact ? 356 : 645);
   }, [line, compact]);
   return parts.find((p) => p.last > index) ?? parts.at(-1);
 }

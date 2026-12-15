@@ -1,6 +1,6 @@
 import { Timeline } from "./Timeline";
-import { useState, useEffect, useRef, useLayoutEffect } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useRef, useLayoutEffect } from "react";
+import { motion } from "motion/react";
 import {
   Play,
   Pause,
@@ -11,8 +11,7 @@ import {
   VolumeX,
   FolderOpen,
   PawPrint,
-  Cpu,
-  MemoryStick,
+  AudioLines,
   ChevronRight,
   AlignLeft,
 } from "lucide-react";
@@ -24,6 +23,11 @@ function TrackName({ name }: { name: string }) {
     const el = ref.current!;
     const over = el.scrollWidth - el.clientWidth;
     if (over <= 1) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.classList.add("shorten");
+      return () => el.classList.remove("shorten");
+    }
+    el.classList.add("marquee");
     const anim = el.firstElementChild!.animate(
       [
         { transform: "translateX(0)", offset: 0 },
@@ -37,7 +41,10 @@ function TrackName({ name }: { name: string }) {
         iterations: Infinity,
       },
     );
-    return () => anim.cancel();
+    return () => {
+      anim.cancel();
+      el.classList.remove("marquee");
+    };
   }, [name]);
   return (
     <strong ref={ref} className="song-name">
@@ -61,6 +68,7 @@ export interface MediaSnapshot {
 }
 
 interface MediaViewProps {
+  lyric?: string;
   native: boolean;
   song: MediaSnapshot;
   muted: boolean;
@@ -74,6 +82,7 @@ interface MediaViewProps {
 }
 
 export function MediaView({
+  lyric,
   native,
   song,
   muted,
@@ -85,12 +94,6 @@ export function MediaView({
   onOpenFiles,
   onOpenLyrics,
 }: MediaViewProps) {
-  const [artFailed, setArtFailed] = useState(false);
-
-  useEffect(() => {
-    setArtFailed(false);
-  }, [song.artwork]);
-
   const hasTimeline = Number.isFinite(song.duration) && song.duration > 0;
   const ratio = hasTimeline
     ? Math.max(0, Math.min(1, song.position / song.duration))
@@ -100,39 +103,13 @@ export function MediaView({
   return (
     <div className="media-view">
       <div className="track-row">
-        <div
-          className={"cover" + (song.playing ? " active" : "")}
-          aria-hidden="true"
-        >
-          <AnimatePresence mode="wait" initial={false}>
-            {song.artwork && !artFailed ? (
-              <motion.img
-                key={song.artwork}
-                src={song.artwork}
-                alt=""
-                referrerPolicy="no-referrer"
-                initial={{ opacity: 0, scale: 0.94 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.96 }}
-                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                onError={() => setArtFailed(true)}
-              />
-            ) : (
-              <motion.span
-                key="fallback"
-                className="cover-fallback"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
-              >
-                <i className={"vinyl " + (song.playing ? "playing" : "")}>
-                  <PawPrint />
-                </i>
-              </motion.span>
-            )}
-          </AnimatePresence>
-        </div>
+        {!song.title && (
+          <div className="cover" aria-hidden="true">
+            <i className="vinyl">
+              <PawPrint />
+            </i>
+          </div>
+        )}
         <motion.div
           key={song.title + song.artist}
           initial={{ opacity: 0, y: 6 }}
@@ -140,6 +117,12 @@ export function MediaView({
           className="track"
           title={song.title || undefined}
         >
+          {song.title && (
+            <small className="play-state">
+              <i />
+              {song.playing ? "Đang phát" : "Tạm dừng"}
+            </small>
+          )}
           <TrackName
             name={
               song.title || (native ? "Chưa có bài hát" : "Chọn một bài hát")
@@ -226,16 +209,30 @@ export function MediaView({
 
       <aside>
         {native ? (
-          <button
-            className="metric-link"
-            title="Mở biểu đồ hiệu năng"
-            onClick={onHub}
-          >
-            <Cpu /> CPU <b>{Math.round(song.cpu)}%</b>
-            <span />
-            <MemoryStick /> RAM <b>{Math.round(song.ram)}%</b>
-            <ChevronRight />
-          </button>
+          song.title ? (
+            <button
+              className="line-preview"
+              onClick={onOpenLyrics}
+              title="Mở lời bài hát"
+            >
+              <AudioLines />
+              <span>
+                <motion.b
+                  key={lyric}
+                  initial={{ y: 7, opacity: 0 }}
+                  animate={{ y: 0, opacity: 1 }}
+                >
+                  {lyric || (hasSyncedLyrics ? "Đoạn nhạc dạo" : "Lời bài hát")}
+                </motion.b>
+              </span>
+              <ChevronRight />
+            </button>
+          ) : (
+            <button className="metric-link" onClick={onHub}>
+              Hiệu năng <span /> CPU {Math.round(song.cpu)}% · RAM{" "}
+              {Math.round(song.ram)}% <ChevronRight />
+            </button>
+          )
         ) : (
           <>
             <button type="button" onClick={onOpenFiles}>

@@ -21,12 +21,19 @@ export function FocusView({
   onReset,
 }: FocusViewProps) {
   const progress = focusProgress(focus);
+  const ends = new Date(
+    Date.now() + focus.remainingSec * 1000,
+  ).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
   return (
     <div className="focus-view">
       <div className="focus-top">
         <span className="focus-label">
-          {focus.completed ? "Xong phiên tập trung" : "Tập trung yên tĩnh"}
+          {focus.completed
+            ? "Hoàn thành"
+            : focus.running
+              ? "Đang tập trung"
+              : "Tập trung"}
         </span>
         <div className="presets" role="group" aria-label="Thời lượng tập trung">
           {FOCUS_PRESETS.map((m) => {
@@ -53,19 +60,48 @@ export function FocusView({
         </div>
       </div>
 
-      <div className="focus-clock" data-testid="focus-countdown">
-        {formatFocusCountdown(focus.remainingSec)}
-      </div>
-
-      <div className="progress-bar" aria-hidden="true">
-        <span className="progress-track">
-          <span
-            className="progress-fill"
-            style={{ width: `${progress * 100}%` }}
+      <div className="interval">
+        <svg viewBox="0 0 100 100" className="dial" aria-hidden="true">
+          {Array.from({ length: 60 }, (_, i) => (
+            <path
+              key={i}
+              transform={`rotate(${i * 6} 50 50)`}
+              d={i % 5 === 0 ? "M50 4v11" : "M50 4v5"}
+              strokeLinecap="round"
+              strokeWidth="1.9"
+              stroke={
+                i / 60 < progress
+                  ? "var(--accent)"
+                  : i % 5 === 0
+                    ? "#fff9"
+                    : "#fff3"
+              }
+            />
+          ))}
+          <circle cx="50" cy="50" r="3" fill="var(--accent)" />
+          <path
+            d="M50 50V20"
+            stroke="var(--accent)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            transform={`rotate(${progress * 360} 50 50)`}
           />
-        </span>
+        </svg>
+        <div>
+          <div className="focus-clock" data-testid="focus-countdown">
+            {formatFocusCountdown(focus.remainingSec)}
+          </div>
+          <small>
+            {focus.completed
+              ? "Đến giờ nghỉ"
+              : focus.running
+                ? "Kết thúc lúc " + ends
+                : progress
+                  ? "Đã tạm dừng"
+                  : "Phiên " + focus.minutes + " phút"}
+          </small>
+        </div>
       </div>
-
       <div className="focus-actions">
         <button type="button" className="focus-primary" onClick={onToggle}>
           {focus.running ? <Pause /> : <Play />}
@@ -85,10 +121,6 @@ export function FocusView({
           <RotateCcw />
         </button>
       </div>
-
-      <aside className="focus-note">
-        <span>Hết giờ bé chỉ vẫy tai nhẹ, không chuông</span>
-      </aside>
     </div>
   );
 }

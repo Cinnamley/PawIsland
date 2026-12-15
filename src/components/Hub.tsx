@@ -225,7 +225,7 @@ export const Hub = memo(function Hub({
         {(
           [
             ["dance", "Theo nhạc", "Pet gật đầu theo âm trầm", AudioLines],
-            ["peek", "Báo bài", "Hiện tên bài mới khi thu gọn", BellRing],
+            ["peek", "Báo bài", "Hiện bài mới và xem tên bài khi rê chuột", BellRing],
             ["fold", "Tự gập", "Thu gọn 4 giây sau khi rời đảo", FoldVertical],
           ] as const
         ).map(([key, label, title, Icon]) => (
