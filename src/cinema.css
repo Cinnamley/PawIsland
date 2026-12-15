@@ -1,115 +1,211 @@
+/* PawIsland · Editorial Cinematic Lyrics Stage */
 .open[data-view="lyrics"] article {
-  left: 16px;
-  top: 49px;
-  width: 428px;
-  height: 249px;
+  left: 18px;
+  top: 48px;
+  width: 448px;
+  height: 274px;
 }
-.open[data-view="lyrics"] .night {
-  width: 100%;
-  mask-image: linear-gradient(0deg, #000 0%, #0006 38%, transparent 100%);
-}
-.open[data-view="lyrics"] .habitat {
-  height: 100%;
-  width: 100%;
-  transform: scale(1, 1.12);
-  transform-origin: center bottom;
-  opacity: 0.46;
-}
-.open[data-view="lyrics"] .art-aura {
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0.22;
-  filter: blur(44px) saturate(1.7);
-}
+
 .open[data-view="lyrics"] .pet {
   z-index: 5;
+  bottom: 0;
 }
-.open[data-view="lyrics"] .pet-halo {
-  opacity: 0.16;
+
+.open[data-view="lyrics"] .panel::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 14%,
+    rgba(255, 255, 255, 0.08) 86%,
+    transparent 100%
+  );
 }
-.cinema-haze {
-  position: absolute;
-  inset: -20%;
-  pointer-events: none;
+
+/* Restrained anamorphic studio wash — warm depth, high legibility, zero visual noise */
+.open[data-view="lyrics"] .sleeve-light {
   background:
     radial-gradient(
-      ellipse 46% 50% at 22% 68%,
-      color-mix(in srgb, var(--accent) 35%, transparent),
-      transparent
+      ellipse 78% 64% at 88% 8%,
+      color-mix(in srgb, var(--sleeve) 24%, transparent) 0%,
+      transparent 72%
     ),
-    radial-gradient(ellipse 45% 55% at 88% 56%, #af729443, transparent),
-    radial-gradient(ellipse 31% 33% at 48% 64%, #9980df40, transparent);
-  animation: aurora 11s ease-in-out infinite alternate;
+    radial-gradient(
+      ellipse 64% 58% at 10% 96%,
+      color-mix(in srgb, var(--accent) 14%, transparent) 0%,
+      transparent 70%
+    ),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.025) 0%,
+      transparent 28%,
+      rgba(4, 6, 12, 0.28) 100%
+    );
 }
-@keyframes aurora {
-  to {
-    transform: translate(7%, -6%) scale(1.18) rotate(-8deg);
+
+.open[data-view="lyrics"] .sleeve-light img {
+  opacity: 0.28;
+  filter: blur(36px) saturate(1.18);
+  transform: scale(1.24);
+  will-change: transform;
+  animation: cinema-breathe 22s ease-in-out alternate infinite;
+}
+
+@keyframes cinema-breathe {
+  0% {
+    transform: scale(1.24) translate(2%, -2%);
+  }
+  100% {
+    transform: scale(1.3) translate(-2%, 2%);
   }
 }
-.lyrics-view .lyrics-head {
-  border-top: 1px solid #ffffff14;
-  padding-top: 9px;
-  height: 37px;
-  gap: 7px;
+
+.open[data-view="lyrics"] .sleeve-light::after {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(9, 11, 18, 0.52) 0%,
+      rgba(9, 11, 18, 0.22) 44%,
+      rgba(8, 9, 15, 0.64) 100%
+    ),
+    radial-gradient(
+      ellipse 92% 86% at 50% 48%,
+      transparent 48%,
+      rgba(5, 6, 11, 0.36) 100%
+    );
 }
+
+/* Editorial Track Header inside Cinema Stage */
+.lyrics-view .lyrics-head {
+  height: 36px;
+  padding: 0 2px;
+  gap: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
 .lyrics-head > img,
 .lyrics-head > svg {
-  width: 21px;
-  height: 21px;
-  border-radius: 6px;
-  color: var(--accent);
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
   object-fit: cover;
   flex: none;
 }
+
+.lyrics-head > img {
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.32),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
 .lyrics-head > svg {
-  padding: 3px;
-  background: #ffffff12;
+  padding: 4px;
+  color: var(--light);
+  background: rgba(255, 255, 255, 0.07);
 }
+
 .lyrics-view .lyrics-title {
-  font-size: 12px;
-  color: #fffcfa;
-  font-weight: 600;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+  font-size: 12.5px;
+  letter-spacing: -0.01em;
+  color: #f6f4ef;
 }
+
+.lyrics-track-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lyrics-sep {
+  color: rgba(246, 244, 239, 0.36);
+  flex: none;
+}
+
 .lyrics-title em {
-  color: #c6c6db;
+  color: rgba(246, 244, 239, 0.6);
   font-style: normal;
   font-weight: 400;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.lyrics-head button {
-  height: 25px;
-  border-radius: 14px;
-  color: #dddcef;
+
+.lyrics-tools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
 }
-.lyrics-head button:hover {
-  background: #fff1;
+
+.lyrics-view .lyrics-head button,
+.lyrics-foot > button:not(.lyrics-play),
+.trim-panel > button {
+  border: 0;
+  background: transparent;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  flex: none;
+  color: rgba(246, 244, 239, 0.62);
+  padding: 0;
+  border-radius: 7px;
+  transition:
+    color 0.16s cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.lyrics-head .pill-switch {
-  font-size: 11px;
-  padding: 0 10px 0 8px;
-  gap: 4px;
-  background: #ffffff0c;
-  border: 1px solid #ffffff22;
+
+.lyrics-view .lyrics-head button svg,
+.lyrics-foot > button:not(.lyrics-play) svg,
+.trim-panel > button svg {
+  width: 14.5px;
+  height: 14.5px;
+  stroke-width: 1.75;
 }
-.pill-switch[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
-  color: var(--accent);
+
+.lyrics-view .lyrics-head button[aria-pressed="true"],
+.lyrics-foot > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--light) 13%, transparent);
+  color: var(--light);
 }
-.lyrics-view .lyrics-meta {
-  font-size: 10px;
-  color: #c0bed5;
+
+.lyrics-view button:not(.verse):not(.lyrics-play):enabled:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.085);
 }
+
+/* Main Projection Stage */
 .lyrics-view .lyrics-stage {
-  mask-image: linear-gradient(transparent, #000 17% 83%, transparent);
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+  mask-image: none;
 }
+
 .lyrics-empty {
-  color: #e4e0f3;
+  color: rgba(246, 244, 239, 0.68);
+  font-size: 13px;
+  letter-spacing: 0.01em;
 }
+
 .reel {
   position: absolute;
   inset: 0;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    #000 14%,
+    #000 86%,
+    transparent 100%
+  );
 }
+
 .verse,
 .reel .interlude {
   position: absolute;
@@ -118,195 +214,331 @@
   width: 100%;
   translate: 0 -50%;
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   align-items: center;
+  text-align: left;
+  transform-origin: left center;
+  padding: 0 8px;
 }
+
 .verse {
-  height: 32px;
+  height: auto;
+  min-height: 30px;
   cursor: pointer;
-  font:
-    500 15px/1.35 "Segoe UI",
-    system-ui,
-    sans-serif;
+  font-family: "Lora", Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  font-size: 14.5px;
+  line-height: 1.45;
+  letter-spacing: 0.005em;
   white-space: normal;
-  color: #f5f2ff;
-  transition: color 0.22s;
+  color: #f7f4ee;
+  border-radius: 6px;
+  transition: color 0.18s ease;
 }
+
 .verse:disabled {
   cursor: default;
 }
+
 .verse:not(.current) > span {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.verse:not(:disabled):hover {
-  color: white;
-  opacity: 1 !important;
+
+.verse:not(:disabled):not(.current):hover {
+  color: #ffffff;
+  opacity: 0.92 !important;
 }
+
 .verse.current {
-  height: 71px;
-  font-size: 23px;
-  font-weight: 700;
-  letter-spacing: -0.48px;
-  line-height: 1.31;
+  min-height: 54px;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.38;
+  color: #faf7f1;
 }
+
 .verse .lead {
   display: block;
-  text-align: center;
+  text-align: left;
   text-wrap: balance;
   overflow-wrap: anywhere;
-  max-width: 412px;
+  max-width: 100%;
+  padding: 4px 0;
+  animation: phrase-settle 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+@keyframes phrase-settle {
+  from {
+    opacity: 0.6;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Diacritic-safe smooth word sweep — crisp contrast paused or playing */
 .sing {
+  display: inline;
   white-space: pre-wrap;
-  transition:
-    color 0.16s,
-    text-shadow 0.22s;
   overflow-wrap: anywhere;
+  padding: 4px 0;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: color 0.18s ease;
 }
+
 .sing.sung {
-  color: #fffefa;
-  text-shadow: 0 1px 11px #fbdef23b;
+  color: #faf7f1;
 }
+
 .sing.waiting {
-  color: #ece8ff90;
+  color: rgba(247, 244, 238, 0.48);
 }
+
+/* Keep the active focal verse luminous and clearly dominant while paused */
+.open[data-playing="false"] .verse.current .sing.waiting {
+  color: rgba(250, 247, 241, 0.9);
+}
+
+.open[data-playing="false"] .verse.current .sing.lit {
+  color: #faf7f1;
+  background-image: none;
+}
+
 .sing.lit {
   color: transparent;
-  background: linear-gradient(
+  background-image: linear-gradient(
     90deg,
-    #fffef4 0%,
-    #fffef4 calc(var(--fill) - 18%),
-    var(--accent) var(--fill),
-    #e1dffa99 calc(var(--fill) + 19%)
+    #faf7f1 0%,
+    #faf7f1 calc(var(--fill) - 10%),
+    var(--light) var(--fill),
+    rgba(247, 244, 238, 0.48) calc(var(--fill) + 12%)
   );
   background-clip: text;
   -webkit-background-clip: text;
-  filter: drop-shadow(
-    0 0 8px color-mix(in srgb, var(--accent) 52%, transparent)
-  );
 }
-.reel .interlude i {
-  width: 7px;
-  height: 7px;
-}
-.reel .interlude i.lit {
-  box-shadow: 0 0 13px var(--accent);
-}
-.lyrics-view .lyrics-foot {
-  height: 43px;
-  margin-left: 62px;
-  padding: 6px 0 0;
+
+/* Minimalist Architectural Interlude Cadence */
+.reel .interlude {
+  height: 34px;
   gap: 10px;
-  border-top-color: #ffffff25;
 }
+
+.reel .interlude .cadence {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.reel .interlude .cadence i {
+  width: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(247, 244, 238, 0.2);
+  transition: background-color 0.28s ease;
+}
+
+.reel .interlude .cadence i.lit {
+  background: var(--light);
+  transform: none;
+  box-shadow: none;
+}
+
+.reel .interlude > span:last-child {
+  font-family: "Lora", Georgia, serif;
+  font-style: italic;
+  font-size: 13px;
+  color: rgba(247, 244, 238, 0.72);
+  letter-spacing: 0.01em;
+}
+
+/* Plain (unsynced) lyrics scroll */
+.lyrics-view .lyrics-plain-scroll {
+  padding: 16px 8px;
+  gap: 10px;
+}
+
+.lyrics-plain-scroll .plain {
+  font-family: "Lora", Georgia, serif;
+  text-align: left;
+  font-size: 15.5px;
+  line-height: 1.62;
+  color: rgba(247, 244, 238, 0.86);
+}
+
+/* Cinema Transport Footer (clears companion pet alcove on the left) */
+.lyrics-view .lyrics-foot {
+  height: 44px;
+  margin-left: 58px;
+  padding: 6px 2px 0;
+  gap: 9px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  position: relative;
+}
+
 .lyrics-view .lyrics-play {
   order: -1;
-  background: var(--accent);
-  color: var(--ink);
-  height: 30px;
+  flex: none;
   width: 30px;
+  min-width: 30px;
+  height: 30px;
   border-radius: 50%;
+  background: #f7f4ee;
+  color: #10121a;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
 }
+
+.lyrics-view .lyrics-play:hover {
+  background: var(--light);
+  color: #0d0f16;
+}
+
+.lyrics-view .lyrics-play svg {
+  width: 13.5px;
+  height: 13.5px;
+  fill: currentColor;
+}
+
 .lyrics-view .lyrics-time {
-  color: #fff;
-  font-size: 12px;
-  min-width: 29px;
-}
-.sync-trim {
-  order: 3;
-  display: flex;
-  padding: 2px;
-  background: #0a0d223d;
-  border-radius: 18px;
-  align-items: center;
-}
-.sync-trim button {
-  color: #fefaff;
+  color: rgba(246, 244, 239, 0.72);
   font-size: 11px;
-  min-width: 22px;
-  height: 22px;
+  font-weight: 500;
+  min-width: 30px;
+  text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.sync-trim button:nth-child(2) {
-  width: 37px;
-}
-.sync-trim button:disabled {
-  opacity: 0.5;
+
+.lyrics-foot > button:disabled {
+  opacity: 0.32;
   cursor: default;
 }
-.sync-trim button:hover {
-  background: #ffffff18;
-  border-radius: 50px;
+
+/* Sync Trim Popover */
+.lyrics-foot .trim-panel {
+  z-index: 8;
+  position: absolute;
+  bottom: 44px;
+  right: 0;
+  display: flex;
+  gap: 10px;
+  padding: 8px 9px 8px 13px;
+  background: #141722;
+  align-items: center;
+  border-radius: 12px;
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
+
+.trim-panel .lyrics-meta {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f6f4ef;
+}
+
+.trim-panel small {
+  display: block;
+  margin-top: 1px;
+  color: rgba(246, 244, 239, 0.56);
+  font-size: 10px;
+  font-weight: 400;
+}
+
+.sync-trim {
+  display: flex;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 9px;
+  align-items: center;
+}
+
+.sync-trim button {
+  color: #f6f4ef;
+  font-size: 11px;
+  font-weight: 500;
+  min-width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sync-trim button:nth-child(2) {
+  width: 40px;
+}
+
+.sync-trim button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.sync-trim button:enabled:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
 .sync-trim button svg {
   width: 13px;
+  height: 13px;
 }
-.lyrics-plain-scroll .plain {
-  text-align: center;
-  font-size: 16px;
-  line-height: 1.55;
-}
-.lyrics-view .lyrics-plain-scroll {
-  padding: 26px 0;
-}
+
+/* Compact Floating Lyric Capsule */
 .lyric-pill {
   position: absolute;
   top: 54px;
   left: 50%;
   translate: -50% 0;
+  transform-origin: 50% 0;
   z-index: 7;
-  border-radius: 30px;
+  border-radius: 99px;
   max-width: 452px;
-  min-width: 90px;
+  min-width: 96px;
   width: max-content;
   height: 38px;
-  padding: 0 20px 0 15px;
-  gap: 10px;
+  padding: 0 18px 0 14px;
+  gap: 9px;
   isolation: isolate;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--accent) 33%, transparent);
-  background: linear-gradient(
-    115deg,
-    color-mix(in srgb, var(--ink) 85%, var(--accent)),
-    var(--ink) 57%,
-    color-mix(in srgb, var(--ink) 89%, #db7896)
-  );
-  color: white;
-  box-shadow:
-    inset 0 1px #ffffff0b,
-    0 4px 13px #04041b40;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, var(--ink-dark, #10131e) 94%, var(--sleeve));
+  color: #faf7f1;
+  box-shadow: 0 10px 26px rgba(4, 6, 14, 0.42);
   transition:
-    border-color 0.2s,
-    box-shadow 0.2s;
+    border-color 0.18s ease,
+    background-color 0.18s ease;
 }
+
 .lyric-pill:hover {
-  border-color: var(--accent);
-  box-shadow:
-    0 4px 14px #05061f52,
-    0 0 14px color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--light) 46%, rgba(255, 255, 255, 0.14));
 }
+
 .lyric-pill > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--accent);
+  width: 15px;
+  height: 15px;
+  color: var(--light);
   flex-shrink: 0;
 }
+
 .pill-line {
   display: block;
   position: relative;
   min-width: 0;
-  max-width: 380px;
+  max-width: 376px;
   text-align: center;
   white-space: nowrap;
-  font:
-    650 15px/1.4 "Segoe UI",
-    system-ui,
-    sans-serif;
-  letter-spacing: -0.14px;
+  font-family: "Lora", Georgia, serif;
+  font-weight: 500;
+  font-size: 14.5px;
+  line-height: 1.45;
+  letter-spacing: -0.005em;
 }
+
 .pill-line > span {
   display: block;
   text-overflow: ellipsis;
@@ -315,67 +547,18 @@
   max-width: 100%;
   padding: 5px 0;
 }
+
 .pill-line .sing {
   white-space: pre;
+  transition: none;
 }
+
 .lyric-pill .waiting {
-  color: #dedaf8b8;
+  color: rgba(247, 244, 238, 0.48);
 }
+
 @media (max-height: 420px) {
   .preview-footer {
     display: none !important;
   }
-}
-.stardust {
-  position: absolute;
-  pointer-events: none;
-  inset: 44px 0 22px;
-  overflow: hidden;
-}
-.stardust i {
-  position: absolute;
-  animation: float-spark 8s ease-in-out infinite;
-  width: 2px;
-  height: 2px;
-  border-radius: 100%;
-  background: #ffe8be;
-  box-shadow: 0 0 6px 1px #f5d2b869;
-}
-.stardust i:nth-child(3n) {
-  width: 1.5px;
-  height: 1.5px;
-  background: #dedfff;
-}
-@keyframes float-spark {
-  0% {
-    transform: translate(0, 8px);
-    opacity: 0;
-  }
-  32% {
-    opacity: 0.72;
-  }
-  76% {
-    opacity: 0.32;
-  }
-  100% {
-    transform: translate(16px, -39px);
-    opacity: 0;
-  }
-}
-.open[data-view="lyrics"] .habitat path[fill="#fff2cd"] {
-  transform: translate(-13px, 30px) scale(0.56, 1);
-}
-.open[data-view="lyrics"] .habitat circle[fill="url(#moonlight)"] {
-  opacity: 0.28;
-}
-.open[data-view="lyrics"] .night {
-  mask-image: linear-gradient(0deg, #000 0%, #0006 55%, transparent 85%);
-}
-.verse .sing.lit {
-  filter: drop-shadow(
-    0 0 9px color-mix(in srgb, var(--accent) 68%, transparent)
-  );
-}
-.lyric-pill {
-  transform-origin: 50% 0;
 }

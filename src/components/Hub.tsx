@@ -13,12 +13,43 @@ import {
 } from "lucide-react";
 import type { Prefs } from "../utils/prefs";
 import { formatFocusCountdown } from "../utils/focusTimer";
+import type { SkyAtmosphere } from "../utils/soundscape";
 
-export const Sky = memo(function Sky({ stars }: { stars: boolean }) {
+const RAIN_STREAKS = [
+  [22, 18, 12],
+  [54, 42, 14],
+  [86, 22, 11],
+  [118, 52, 13],
+  [148, 28, 12],
+  [176, 48, 14],
+  [36, 92, 13],
+  [74, 114, 12],
+  [108, 96, 14],
+  [140, 118, 11],
+  [168, 98, 13],
+  [24, 146, 12],
+  [66, 158, 11],
+  [124, 152, 13],
+  [162, 148, 12],
+] as const;
+
+export const Sky = memo(function Sky({
+  stars,
+  atmosphere,
+}: {
+  stars: boolean;
+  atmosphere?: SkyAtmosphere;
+}) {
+  const rain = atmosphere?.rain ?? 0;
+  const fire = atmosphere?.fire ?? 0;
+  const wind = atmosphere?.wind ?? 0;
   return (
     <svg
       preserveAspectRatio="none"
       className="habitat"
+      data-rain={rain > 0.02 ? "true" : "false"}
+      data-fire={fire > 0.02 ? "true" : "false"}
+      data-wind={wind > 0.12 ? "true" : "false"}
       viewBox="0 0 202 266"
       aria-hidden="true"
     >
@@ -32,6 +63,11 @@ export const Sky = memo(function Sky({ stars }: { stars: boolean }) {
         <radialGradient id="moonlight">
           <stop stopColor="#fff5de" stopOpacity=".40" />
           <stop offset="1" stopColor="#fff5de" stopOpacity="0" />
+        </radialGradient>
+        <radialGradient id="hearthglow" cx="50%" cy="100%" r="72%">
+          <stop stopColor="#ffae68" stopOpacity=".58" />
+          <stop offset=".55" stopColor="#ff8946" stopOpacity=".22" />
+          <stop offset="1" stopColor="#ff8946" stopOpacity="0" />
         </radialGradient>
         <path
           id="pine"
@@ -94,6 +130,34 @@ export const Sky = memo(function Sky({ stars }: { stars: boolean }) {
         ))}
         <path d="M0 179Q100 229 202 166V266H0Z" />
       </g>
+      {fire > 0.02 && (
+        <ellipse
+          className="sky-fire-glow"
+          cx="98"
+          cy="248"
+          rx="108"
+          ry="84"
+          fill="url(#hearthglow)"
+          style={{ opacity: Math.min(0.82, fire * 0.9) }}
+        />
+      )}
+      {rain > 0.02 && (
+        <g
+          className="sky-rain"
+          style={{ opacity: Math.min(0.75, 0.22 + rain * 0.65) }}
+        >
+          {RAIN_STREAKS.map(([x, y, len], i) => (
+            <line
+              key={i}
+              x1={x}
+              y1={y}
+              x2={x - len * 0.42}
+              y2={y + len}
+              style={{ animationDelay: `${-(i * 0.13).toFixed(2)}s` }}
+            />
+          ))}
+        </g>
+      )}
     </svg>
   );
 });

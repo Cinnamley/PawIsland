@@ -119,7 +119,6 @@ export function MediaView({
         >
           {song.title && (
             <small className="play-state">
-              <i />
               {song.playing ? "Đang phát" : "Tạm dừng"}
             </small>
           )}

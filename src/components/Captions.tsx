@@ -2,6 +2,7 @@ import { useMemo, useRef, useLayoutEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { AudioLines } from "lucide-react";
 import { phrases, currentCaption } from "../utils/captions";
+import { computeWordFillPercent } from "../utils/cinemaLayout";
 import type { LyricLine, ActiveLyricState } from "../utils/lyrics";
 
 export function Words({
@@ -9,13 +10,16 @@ export function Words({
   state,
   first = 0,
   last = line.words.length,
+  calm = false,
 }: {
   line: LyricLine;
   state: ActiveLyricState;
   first?: number;
   last?: number;
+  calm?: boolean;
 }) {
   if (!line.words.length) return <>{line.text}</>;
+  const fillPct = computeWordFillPercent(state.wordProgress, calm);
   return (
     <>
       {line.words.slice(first, last).map((w, i) => {
@@ -32,7 +36,7 @@ export function Words({
             style={
               active
                 ? ({
-                    "--fill": state.wordProgress * 100 + "%",
+                    "--fill": fillPct + "%",
                   } as React.CSSProperties)
                 : undefined
             }
@@ -54,9 +58,9 @@ export function usePhrase(
     if (!line) return [];
     const ctx = document.createElement("canvas").getContext("2d")!;
     ctx.font = compact
-      ? '650 15px "Segoe UI",system-ui,sans-serif'
-      : '700 26px "Segoe UI",system-ui,sans-serif';
-    return phrases(line, (s) => ctx.measureText(s).width, compact ? 356 : 645);
+      ? '500 14.5px "Lora", Georgia, serif'
+      : '500 24px "Lora", Georgia, serif';
+    return phrases(line, (s) => ctx.measureText(s).width, compact ? 344 : 680);
   }, [line, compact]);
   return parts.find((p) => p.last > index) ?? parts.at(-1);
 }

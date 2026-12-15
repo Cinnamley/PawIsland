@@ -1,6 +1,7 @@
 import { useRef, useEffect } from "react";
 import { mount } from "./rig";
 import type { PetMood } from "./utils/petMood";
+import type { AiActivityStatus } from "./utils/aiActivity";
 
 export interface GlobalGaze {
   x: number;
@@ -19,6 +20,7 @@ export interface PetProps {
   gaze: GlobalGaze | null;
   celebrateTick: number;
   accent: string;
+  aiStatus?: AiActivityStatus | null;
 }
 
 export function Pet(props: PetProps) {
@@ -33,6 +35,7 @@ export function Pet(props: PetProps) {
       data-testid="pet-canvas"
       data-mood={props.mood}
       data-calm={props.calm ? "true" : "false"}
+      data-ai-status={props.aiStatus ?? "off"}
       width={192}
       height={176}
     />

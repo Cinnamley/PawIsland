@@ -1,0 +1,694 @@
+/* PawIsland · Hoạt động AI (Discord Rich Presence inspired, zero AI slop) */
+
+/* Compact collapsed-bar presence item */
+.ai-compact-btn {
+  position: relative;
+  height: 28px;
+  min-width: 0;
+  max-width: 162px;
+  padding: 0 7px 0 9px;
+  gap: 5px;
+  border-radius: 7px;
+  color: rgba(247, 244, 238, 0.92);
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  flex-shrink: 1;
+}
+.ai-compact-btn::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.14);
+}
+.ai-compact-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+.ai-compact-btn .ai-source-svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.ai-compact-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ai-compact-plus {
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(247, 244, 238, 0.56);
+  flex-shrink: 0;
+}
+
+/* Expanded AI Activity panel layout (keeps left furry mascot spacious and visible) */
+.open[data-view="ai"] article {
+  left: 180px;
+  top: 52px;
+  width: 290px;
+  height: 258px;
+}
+.open[data-view="ai"] .habitat {
+  height: 324px;
+}
+
+.ai-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 8px;
+  min-height: 0;
+}
+
+.ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.ai-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  min-width: 0;
+}
+
+.ai-title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #f7f4ee;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.ai-sep {
+  color: rgba(247, 244, 238, 0.34);
+}
+
+.ai-mock-note {
+  font-size: 9.5px;
+  color: rgba(247, 244, 238, 0.54);
+  white-space: nowrap;
+}
+
+.ai-subtabs {
+  flex-shrink: 0;
+  padding: 2px;
+}
+
+.ai-subtabs button {
+  height: 20px;
+  padding: 0 5.5px;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+/* Semantic tones (always paired with explicit text labels) */
+.ai-tone-idle {
+  color: rgba(247, 244, 238, 0.58);
+}
+.ai-tone-thinking {
+  color: #f3d28c;
+}
+.ai-tone-coding {
+  color: var(--accent);
+}
+.ai-tone-testing {
+  color: #9be0c4;
+}
+.ai-tone-disconnected {
+  color: #f09aa9;
+}
+
+/* Live presence cards */
+.ai-live {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+
+.ai-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ai-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    opacity 0.18s ease;
+}
+
+.ai-card-pinned {
+  background: color-mix(in srgb, var(--accent) 8%, rgba(255, 255, 255, 0.04));
+  border-color: color-mix(in srgb, var(--accent) 32%, rgba(255, 255, 255, 0.1));
+}
+
+.ai-card-offline {
+  opacity: 0.78;
+}
+
+.ai-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-source-id {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ai-source-svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.ai-source-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f7f4ee;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-timer {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: rgba(247, 244, 238, 0.72);
+  flex-shrink: 0;
+}
+
+.ai-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.ai-status-text {
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ai-project-name {
+  color: rgba(247, 244, 238, 0.64);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ai-card-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 1px;
+}
+
+.ai-status-select {
+  height: 23px;
+  font-size: 11px;
+  padding: 0 6px;
+  max-width: 132px;
+  flex: 1;
+  min-width: 0;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #f0f2f8;
+}
+
+.ai-pin-btn {
+  height: 23px;
+  padding: 0 8px;
+  gap: 4px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(247, 244, 238, 0.8);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ai-pin-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ai-pin-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.ai-pin-btn.pinned {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+/* Simulation quick bar inside expanded AI view */
+.ai-sim-bar {
+  margin-top: auto;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  flex-shrink: 0;
+}
+
+.ai-sim-actions,
+.ai-sim-offline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  width: 100%;
+}
+
+.ai-sim-actions .ai-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 10.5px;
+  gap: 3px;
+}
+
+.ai-sim-hint {
+  font-size: 10.5px;
+  color: rgba(247, 244, 238, 0.62);
+  line-height: 1.3;
+  flex: 1;
+  min-width: 0;
+}
+
+.ai-btn {
+  height: 24px;
+  padding: 0 8px;
+  gap: 4px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 500;
+  color: rgba(247, 244, 238, 0.84);
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ai-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.ai-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+}
+
+.ai-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.ai-btn-danger {
+  color: #f4a4b4;
+}
+
+.ai-btn-danger:hover:not(:disabled) {
+  background: rgba(244, 164, 180, 0.15);
+  color: #ffc8d3;
+}
+
+/* Local session transition timeline ("Nhật ký") */
+.ai-log-panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 7px;
+}
+
+.ai-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  padding-right: 2px;
+}
+
+.ai-log-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.ai-log-icon {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+
+.ai-log-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ai-log-source {
+  font-size: 11px;
+  font-weight: 600;
+  color: #f7f4ee;
+  line-height: 1.2;
+}
+
+.ai-log-transition {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ai-log-from {
+  color: rgba(247, 244, 238, 0.52);
+}
+
+.ai-log-arrow {
+  width: 10px;
+  height: 10px;
+  color: rgba(247, 244, 238, 0.36);
+  flex-shrink: 0;
+}
+
+.ai-log-time {
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(247, 244, 238, 0.5);
+  flex-shrink: 0;
+}
+
+.ai-log-empty {
+  margin: auto 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(247, 244, 238, 0.54);
+  padding: 18px 12px;
+}
+
+.ai-log-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  flex-shrink: 0;
+}
+
+.ai-log-caption {
+  font-size: 10px;
+  color: rgba(247, 244, 238, 0.52);
+  min-width: 0;
+}
+
+/* AI Activity & MCAI Settings */
+.ai-settings-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+  padding-right: 2px;
+}
+
+.ai-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ai-setting-block {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.ai-check {
+  font-size: 11.5px;
+  color: #e6e8f0;
+  gap: 6px;
+}
+
+.ai-check-wide {
+  font-size: 11px;
+  color: rgba(230, 232, 240, 0.88);
+  padding: 0 0 1px;
+}
+
+.ai-mcai-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.085);
+}
+
+.ai-mcai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-mcai-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ai-mcai-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: #f7f4ee;
+}
+
+.ai-mcai-state {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.ai-mcai-disabled {
+  color: rgba(247, 244, 238, 0.56);
+}
+.ai-mcai-connecting {
+  color: #f3d28c;
+}
+.ai-mcai-connected {
+  color: #9be0c4;
+}
+.ai-mcai-disconnected {
+  color: #f09aa9;
+}
+
+.ai-inline-switch {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: #dcdde5;
+  cursor: pointer;
+}
+
+.ai-mcai-note {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.42;
+  color: rgba(247, 244, 238, 0.64);
+}
+
+.ai-mcai-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ai-mcai-feed {
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 10.5px;
+  line-height: 1.38;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ai-mcai-feed-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.ai-mcai-feed-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.ai-link-btn {
+  height: 19px;
+  padding: 0 5px;
+  gap: 3px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 500;
+  color: rgba(247, 244, 238, 0.72);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.ai-link-btn svg {
+  width: 10px;
+  height: 10px;
+}
+
+.ai-link-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.ai-mcai-feed-label {
+  color: rgba(247, 244, 238, 0.54);
+  min-width: 0;
+}
+
+.ai-mcai-feed-value {
+  color: rgba(247, 244, 238, 0.86);
+  word-break: break-word;
+}
+
+.ai-json-pre {
+  margin: 0;
+  padding: 6px 7px;
+  max-height: 92px;
+  overflow: auto;
+  border-radius: 7px;
+  background: rgba(7, 9, 16, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  line-height: 1.38;
+  color: rgba(235, 240, 250, 0.88);
+  white-space: pre;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.ai-mcai-feed-idle {
+  color: rgba(247, 244, 238, 0.5);
+}
+
+/* Compact variant inside SettingsView ("Tuỳ chỉnh" -> "Hoạt động AI") */
+.ai-settings-compact {
+  gap: 6px;
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+.ai-settings-compact .ai-mcai-box {
+  padding: 7px 9px;
+  gap: 5px;
+}
+.ai-settings-compact .ai-mcai-note {
+  font-size: 10px;
+}
+
+/* Preview-only floating simulation strip above preview-footer (so collapsed bar can be tested live) */
+.preview-ai-dock {
+  position: absolute;
+  bottom: 74px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: rgba(14, 17, 28, 0.82);
+  box-shadow:
+    0 12px 28px rgba(4, 6, 14, 0.34),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  color: #f7f4ee;
+  font-size: 11.5px;
+}
+
+.preview-ai-dock-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(247, 244, 238, 0.68);
+  padding-right: 4px;
+}
+
+.preview-ai-dock select {
+  height: 24px;
+  font-size: 11px;
+  max-width: 118px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-card,
+  .ai-compact-btn,
+  .ai-pin-btn,
+  .ai-btn {
+    transition-duration: 0.001ms !important;
+  }
+}

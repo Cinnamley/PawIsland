@@ -40,7 +40,7 @@ export function Timeline({
               ? "Ứng dụng phát không hỗ trợ tua"
               : label
         }
-        style={{ backgroundSize: 100 * value + "% 4px,100% 4px" }}
+        style={{ backgroundSize: 100 * value + "% 3px,100% 3px" }}
         disabled={!enabled}
         value={value}
         onPointerMove={(e) => {

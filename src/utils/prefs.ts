@@ -11,6 +11,10 @@ export interface Prefs {
   hideFullscreen: boolean;
   monitor: number;
   focusMinutes: number;
+  aiActivityEnabled: boolean;
+  aiShowProject: boolean;
+  aiPinnedSource: "codex" | "antigravity";
+  aiAutoFollow: boolean;
 }
 
 export const THEMES = [
@@ -73,6 +77,10 @@ export const DEFAULT_PREFS: Prefs = {
   hideFullscreen: true,
   monitor: 0,
   focusMinutes: 25,
+  aiActivityEnabled: true,
+  aiShowProject: false,
+  aiPinnedSource: "codex",
+  aiAutoFollow: false,
 };
 
 function clampNumber(
@@ -110,6 +118,14 @@ export function normalizePrefs(raw: unknown): Prefs {
       5,
       90,
     ),
+    aiActivityEnabled:
+      typeof obj.aiActivityEnabled === "boolean"
+        ? obj.aiActivityEnabled
+        : DEFAULT_PREFS.aiActivityEnabled,
+    aiShowProject: obj.aiShowProject === true,
+    aiPinnedSource:
+      obj.aiPinnedSource === "antigravity" ? "antigravity" : "codex",
+    aiAutoFollow: obj.aiAutoFollow === true,
   };
 }
 

@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Play, Pause, RotateCcw } from "lucide-react";
+import { Play, Pause, Pin, RotateCcw } from "lucide-react";
 import {
   FOCUS_PRESETS,
   type FocusState,
@@ -9,6 +9,7 @@ import {
 
 interface FocusViewProps {
   focus: FocusState;
+  pinnedTask?: string | null;
   onSelectPreset: (minutes: number) => void;
   onToggle: () => void;
   onReset: () => void;
@@ -16,6 +17,7 @@ interface FocusViewProps {
 
 export function FocusView({
   focus,
+  pinnedTask,
   onSelectPreset,
   onToggle,
   onReset,
@@ -87,7 +89,7 @@ export function FocusView({
             transform={`rotate(${progress * 360} 50 50)`}
           />
         </svg>
-        <div>
+        <div style={{ minWidth: 0 }}>
           <div className="focus-clock" data-testid="focus-countdown">
             {formatFocusCountdown(focus.remainingSec)}
           </div>
@@ -100,6 +102,16 @@ export function FocusView({
                   ? "Đã tạm dừng"
                   : "Phiên " + focus.minutes + " phút"}
           </small>
+          {pinnedTask && (
+            <div
+              className="focus-pinned-line"
+              data-testid="focus-pinned-task"
+              title={pinnedTask}
+            >
+              <Pin aria-hidden="true" />
+              <span>{pinnedTask}</span>
+            </div>
+          )}
         </div>
       </div>
       <div className="focus-actions">

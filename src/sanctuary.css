@@ -1,0 +1,569 @@
+/* PawIsland · Không gian (Ambient Soundscape Mixer, Living Sky & Focus Tasks) */
+
+.open[data-view="sanctuary"] article {
+  left: 180px;
+  top: 52px;
+  width: 290px;
+  height: 258px;
+}
+
+.open[data-view="sanctuary"] .habitat {
+  height: 324px;
+}
+
+/* Living sky weather layers inside left twilight mascot habitat */
+.sky-rain {
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+
+.sky-rain line {
+  stroke: #dfeaff;
+  stroke-width: 0.9;
+  stroke-linecap: round;
+  animation: sky-rain-fall 1.15s linear infinite;
+}
+
+@keyframes sky-rain-fall {
+  from {
+    transform: translate(10px, -22px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.72;
+  }
+  85% {
+    opacity: 0.55;
+  }
+  to {
+    transform: translate(-14px, 34px);
+    opacity: 0;
+  }
+}
+
+.sky-fire-glow {
+  pointer-events: none;
+  transition: opacity 0.5s ease;
+  animation: sky-hearth 3.2s ease-in-out infinite alternate;
+}
+
+@keyframes sky-hearth {
+  from {
+    opacity: 0.82;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.habitat[data-wind="true"] .wisps {
+  animation-duration: 7.5s;
+}
+
+/* Collapsed-bar subtle ambient quick-toggle (only rendered while playing) */
+.ambient-compact-btn {
+  width: 24px;
+  min-width: 24px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  flex-shrink: 0;
+}
+
+.ambient-compact-btn:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: #ffffff;
+}
+
+.ambient-compact-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Sanctuary panel layout */
+.sanctuary-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 8px;
+  min-height: 0;
+}
+
+.sanctuary-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.sanctuary-title-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sanctuary-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #f7f4ee;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.sanctuary-sep {
+  color: rgba(247, 244, 238, 0.34);
+}
+
+.sanctuary-sub {
+  font-size: 10.5px;
+  color: rgba(247, 244, 238, 0.58);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sanctuary-tabs {
+  flex-shrink: 0;
+  padding: 2px;
+}
+
+.sanctuary-tabs button {
+  height: 20px;
+  padding: 0 7px;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+/* Ambient Soundscape tab */
+.sanctuary-ambient {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+
+.sanctuary-master-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sanctuary-play-btn {
+  height: 28px;
+  padding: 0 10px;
+  gap: 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f7f4ee;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.sanctuary-play-btn svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.sanctuary-play-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.sanctuary-play-btn.active {
+  background: var(--accent);
+  color: var(--ink);
+  border-color: transparent;
+}
+
+.sanctuary-master-slider {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  color: rgba(247, 244, 238, 0.72);
+}
+
+.sanctuary-master-slider svg {
+  width: 13px;
+  height: 13px;
+  color: rgba(247, 244, 238, 0.56);
+  flex-shrink: 0;
+}
+
+.sanctuary-master-slider input[type="range"],
+.sanctuary-layer-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 16px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sanctuary-master-slider input[type="range"]::-webkit-slider-runnable-track,
+.sanctuary-layer-row input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--val, 0%),
+    rgba(255, 255, 255, 0.14) var(--val, 0%)
+  );
+}
+
+.sanctuary-master-slider input[type="range"]::-webkit-slider-thumb,
+.sanctuary-layer-row input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: #f7f4ee;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.sanctuary-master-slider .num,
+.sanctuary-layer-row .num {
+  width: 28px;
+  text-align: right;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(247, 244, 238, 0.64);
+  flex-shrink: 0;
+}
+
+.sanctuary-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.sanctuary-preset-btn {
+  height: 24px;
+  padding: 0 4px;
+  border-radius: 8px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: rgba(247, 244, 238, 0.78);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+
+.sanctuary-preset-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+
+.sanctuary-preset-btn.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  color: var(--accent);
+}
+
+.sanctuary-layers {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sanctuary-layer-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 22px;
+  color: rgba(247, 244, 238, 0.56);
+  transition: color 0.16s ease;
+}
+
+.sanctuary-layer-row.lit {
+  color: rgba(247, 244, 238, 0.92);
+}
+
+.sanctuary-layer-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 90px;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.sanctuary-layer-name svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: rgba(247, 244, 238, 0.52);
+}
+
+.sanctuary-layer-row.lit .sanctuary-layer-name svg {
+  color: var(--accent);
+}
+
+.sanctuary-foot {
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.sanctuary-sync-check {
+  font-size: 11px;
+  color: rgba(247, 244, 238, 0.78);
+  gap: 6px;
+}
+
+/* Focus Task Checklist tab */
+.sanctuary-tasks {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 7px;
+}
+
+.sanctuary-task-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sanctuary-task-input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  background: rgba(255, 255, 255, 0.06);
+  color: #f7f4ee;
+  font: inherit;
+  font-size: 11.5px;
+  outline: none;
+}
+
+.sanctuary-task-input::placeholder {
+  color: rgba(247, 244, 238, 0.42);
+}
+
+.sanctuary-task-input:focus {
+  border-color: color-mix(in srgb, var(--accent) 55%, rgba(255, 255, 255, 0.2));
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.sanctuary-add-btn {
+  height: 28px;
+  padding: 0 9px;
+  gap: 3px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+.sanctuary-add-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sanctuary-add-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+.sanctuary-task-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  padding-right: 2px;
+}
+
+.sanctuary-task-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.075);
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    opacity 0.16s ease;
+}
+
+.sanctuary-task-row.pinned {
+  background: color-mix(in srgb, var(--accent) 9%, rgba(255, 255, 255, 0.04));
+  border-color: color-mix(in srgb, var(--accent) 30%, rgba(255, 255, 255, 0.1));
+}
+
+.sanctuary-task-row.done {
+  opacity: 0.56;
+}
+
+.sanctuary-task-check {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.sanctuary-task-check input[type="checkbox"] {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+.sanctuary-task-text {
+  font-size: 11.5px;
+  color: #f4f5fa;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sanctuary-task-row.done .sanctuary-task-text {
+  text-decoration: line-through;
+  color: rgba(247, 244, 238, 0.6);
+}
+
+.sanctuary-task-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.sanctuary-icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: rgba(247, 244, 238, 0.52);
+}
+
+.sanctuary-icon-btn svg {
+  width: 12px;
+  height: 12px;
+}
+
+.sanctuary-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.sanctuary-icon-btn.active {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.sanctuary-task-empty {
+  margin: auto 0;
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(247, 244, 238, 0.54);
+  padding: 16px 12px;
+}
+
+.sanctuary-foot-hint {
+  font-size: 10px;
+  color: rgba(247, 244, 238, 0.5);
+  min-width: 0;
+}
+
+.sanctuary-clear-btn {
+  height: 23px;
+  padding: 0 7px;
+  gap: 4px;
+  border-radius: 7px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: rgba(247, 244, 238, 0.8);
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  flex-shrink: 0;
+}
+
+.sanctuary-clear-btn svg {
+  width: 11px;
+  height: 11px;
+}
+
+.sanctuary-clear-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.13);
+  color: #ffffff;
+}
+
+.sanctuary-clear-btn:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+
+/* Quiet pinned-task caption inside FocusView (zero pill clutter) */
+.focus-pinned-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  font-size: 11px;
+  color: rgba(247, 244, 238, 0.72);
+  min-width: 0;
+}
+
+.focus-pinned-line svg {
+  width: 11px;
+  height: 11px;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+
+.focus-pinned-line span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sky-rain line,
+  .sky-fire-glow,
+  .habitat[data-wind="true"] .wisps {
+    animation: none !important;
+  }
+  .sanctuary-layer-row,
+  .sanctuary-task-row,
+  .sky-rain,
+  .sky-fire-glow {
+    transition-duration: 0.001ms !important;
+  }
+}

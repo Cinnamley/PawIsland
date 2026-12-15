@@ -2,6 +2,12 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import { Check, Power } from "lucide-react";
 import { DEFAULT_PREFS, THEMES, type Prefs } from "../utils/prefs";
+import type {
+  AiActivitySnapshot,
+  McaiBridgeState,
+} from "../utils/aiActivity";
+import type { MockAiActivityControls } from "../utils/aiActivityProvider";
+import { AiActivitySettingsSection } from "./AiActivitySettingsSection";
 
 export interface MonitorOption {
   index: number;
@@ -14,6 +20,14 @@ interface SettingsViewProps {
   prefs: Prefs;
   monitors: MonitorOption[];
   autostart: boolean;
+  aiSnapshot: AiActivitySnapshot;
+  mcai: McaiBridgeState;
+  aiMockControls?: MockAiActivityControls;
+  onToggleAiEnabled: (enabled: boolean) => void;
+  onToggleAiShowProject: (show: boolean) => void;
+  onToggleAiAutoFollow: (autoFollow: boolean) => void;
+  onToggleMcai: (enabled: boolean) => void;
+  onDisconnectMcai: () => void;
   onSave: (next: Prefs) => void;
   onSelectMonitor: (index: number) => void;
   onToggleAutostart: (enabled: boolean) => void;
@@ -25,53 +39,82 @@ export function SettingsView({
   prefs,
   monitors,
   autostart,
+  aiSnapshot,
+  mcai,
+  aiMockControls,
+  onToggleAiEnabled,
+  onToggleAiShowProject,
+  onToggleAiAutoFollow,
+  onToggleMcai,
+  onDisconnectMcai,
   onSave,
   onSelectMonitor,
   onToggleAutostart,
   onQuit,
 }: SettingsViewProps) {
-  const [tab, setTab] = useState<"look" | "system">("look");
+  const [tab, setTab] = useState<"look" | "ai" | "system">("look");
   const currentTheme = THEMES[prefs.theme] || THEMES[3];
 
   const glassPct = ((prefs.glass - 50) / (100 - 50)) * 100;
   const motionPct = ((prefs.motion - 60) / (150 - 60)) * 100;
+  const tabs: Array<{ id: "look" | "ai" | "system"; label: string }> = native
+    ? [
+        { id: "look", label: "Giao diện" },
+        { id: "ai", label: "Hoạt động AI" },
+        { id: "system", label: "Hệ thống" },
+      ]
+    : [
+        { id: "look", label: "Giao diện" },
+        { id: "ai", label: "Hoạt động AI" },
+      ];
 
   return (
     <div className="settings-view">
-      {native && (
-        <div
-          className="settings-tabs"
-          role="tablist"
-          aria-label="Nhóm tuỳ chỉnh"
-        >
-          {(["look", "system"] as const).map((t) => {
-            const active = tab === t;
-            return (
-              <button
-                key={t}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                className={active ? "active" : ""}
-                onClick={() => setTab(t)}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="settings-tab-bg"
-                    className="seg-indicator"
-                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
-                  />
-                )}
-                <span className="seg-text">
-                  {t === "look" ? "Giao diện" : "Hệ thống"}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div
+        className="settings-tabs"
+        role="tablist"
+        aria-label="Nhóm tuỳ chỉnh"
+      >
+        {tabs.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className={active ? "active" : ""}
+              onClick={() => setTab(t.id)}
+            >
+              {active && (
+                <motion.span
+                  layoutId="settings-tab-bg"
+                  className="seg-indicator"
+                  transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                />
+              )}
+              <span className="seg-text">{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
 
-      {tab === "look" ? (
+      {tab === "ai" ? (
+        <AiActivitySettingsSection
+          compact
+          aiEnabled={prefs.aiActivityEnabled}
+          showProject={prefs.aiShowProject}
+          autoFollow={prefs.aiAutoFollow}
+          snapshot={aiSnapshot}
+          mcai={mcai}
+          mockControls={aiMockControls}
+          onToggleAiEnabled={onToggleAiEnabled}
+          onToggleShowProject={onToggleAiShowProject}
+          onToggleAutoFollow={onToggleAiAutoFollow}
+          onToggleMcai={onToggleMcai}
+          onDisconnectMcai={onDisconnectMcai}
+        />
+      ) : tab === "look" ? (
         <div className="settings-group">
           <div className="colors">
             <div className="swatches">

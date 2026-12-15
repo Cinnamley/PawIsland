@@ -17,6 +17,9 @@ import {
   Timer,
   AlignLeft,
   Music,
+  Activity,
+  RotateCcw,
+  CloudRain,
 } from "lucide-react";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
@@ -26,6 +29,9 @@ import { MediaView, type MediaSnapshot } from "./components/MediaView";
 import { LyricsView, type LyricsStatus } from "./components/LyricsView";
 import { FocusView } from "./components/FocusView";
 import { SettingsView, type MonitorOption } from "./components/SettingsView";
+import { AiActivityView } from "./components/AiActivityView";
+import { AiSourceIcon } from "./components/AiSourceIcon";
+import { SanctuaryView } from "./components/SanctuaryView";
 import { PreviewScene } from "./components/PreviewScene";
 import { THEMES, readPrefs, writePrefs, type Prefs } from "./utils/prefs";
 import { formatClock, resolvePetMood } from "./utils/petMood";
@@ -37,13 +43,52 @@ import {
   tickFocus,
   formatFocusCountdown,
 } from "./utils/focusTimer";
+import {
+  AI_STATUS_LABELS,
+  AI_STATUS_ORDER,
+  type AiActivitySnapshot,
+  type AiActivityStatus,
+  type AiSourceId,
+  type McaiBridgeState,
+  areBothSourcesDisconnected,
+  resolveCompactPresence,
+} from "./utils/aiActivity";
+import {
+  type AiActivityProvider,
+  createAiActivityProvider,
+} from "./utils/aiActivityProvider";
+import {
+  type SoundscapeLayerId,
+  type SoundscapePresetId,
+  type SoundscapeState,
+  applySoundscapePreset,
+  computeSkyAtmosphere,
+  getSoundscapeSummary,
+  hasAudibleLayer,
+  readSoundscapeState,
+  setSoundscapeLayerVolume,
+  setSoundscapeMaster,
+  toggleSoundscapePlaying,
+  writeSoundscapeState,
+} from "./utils/soundscape";
+import { AmbientSoundscapeEngine } from "./utils/ambientAudio";
+import {
+  type FocusTask,
+  addFocusTask,
+  clearCompletedFocusTasks,
+  deleteFocusTask,
+  getPinnedFocusTask,
+  pinFocusTask,
+  readFocusTasks,
+  toggleFocusTask,
+  writeFocusTasks,
+} from "./utils/focusTasks";
 import { isAudioFile, readAudioFileMeta } from "./utils/audioMeta";
 import { fetchLrclibLyrics, type ParsedLyrics } from "./utils/lyrics";
 import { WEB_PREVIEW_SAMPLE, loadSampleTrackMeta } from "./utils/sampleTrack";
 import "./style.css";
 import { Sky, Hub, useStats } from "./components/Hub";
 import "./night.css";
-import "./cinema.css";
 import { useShelf, ShelfButton, ShelfView, DropHint } from "./components/Shelf";
 import { LyricPill } from "./components/Captions";
 import { currentCaption, timedLyrics, paperMoon } from "./utils/captions";
@@ -51,6 +96,9 @@ import { currentCaption, timedLyrics, paperMoon } from "./utils/captions";
 import { Record, Tide, useSleeveColor } from "./components/Record";
 import { timing } from "./utils/verses";
 import "./listening.css";
+import "./cinema.css";
+import "./ai-activity.css";
+import "./sanctuary.css";
 
 const native = isTauri();
 
@@ -86,12 +134,40 @@ function ensureWebAudioGraph() {
   void audioContext.resume();
 }
 
-type PanelView = "files" | "hub" | "media" | "lyrics" | "focus" | "studio";
+type PanelView =
+  | "files"
+  | "hub"
+  | "media"
+  | "lyrics"
+  | "focus"
+  | "sanctuary"
+  | "ai"
+  | "studio";
 
 function App() {
   const [open, expand] = useState(!native);
   const [view, setView] = useState<PanelView>(native ? "media" : "lyrics");
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
+  const aiProviderRef = useRef<AiActivityProvider | null>(null);
+  if (!aiProviderRef.current) {
+    aiProviderRef.current = createAiActivityProvider(prefs.aiPinnedSource);
+  }
+  const [aiSnapshot, setAiSnapshot] = useState<AiActivitySnapshot>(() =>
+    aiProviderRef.current!.getSnapshot(),
+  );
+  const [mcai, setMcai] = useState<McaiBridgeState>(() =>
+    aiProviderRef.current!.getMcaiState(),
+  );
+  const [showSimDock, setShowSimDock] = useState(false);
+  const [soundscape, setSoundscape] = useState<SoundscapeState>(
+    readSoundscapeState,
+  );
+  const ambientEngineRef = useRef<AmbientSoundscapeEngine | null>(null);
+  if (!ambientEngineRef.current) {
+    ambientEngineRef.current = new AmbientSoundscapeEngine();
+  }
+  const [focusTasks, setFocusTasks] = useState<FocusTask[]>(readFocusTasks);
+  const prevFocusRunningRef = useRef(false);
   const [time, setTime] = useState(formatClock);
   const [happy, setHappy] = useState(false);
   const [celebrateTick, setCelebrateTick] = useState(0);
@@ -230,6 +306,173 @@ function App() {
     setPrefs(next);
     writePrefs(next);
   }, []);
+
+  useEffect(() => {
+    const provider = aiProviderRef.current;
+    if (!provider) return;
+    const unsubSnap = provider.subscribe(setAiSnapshot);
+    const unsubMcai = provider.subscribeMcai(setMcai);
+    return () => {
+      unsubSnap();
+      unsubMcai();
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      aiProviderRef.current?.dispose();
+    };
+  }, []);
+
+  const handlePinAiSource = useCallback(
+    (sourceId: AiSourceId) => {
+      aiProviderRef.current?.setPinnedSource(sourceId);
+      setPrefs((prev) => {
+        if (prev.aiPinnedSource === sourceId) return prev;
+        const next = { ...prev, aiPinnedSource: sourceId };
+        writePrefs(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleToggleAiEnabled = useCallback(
+    (enabled: boolean) => {
+      setPrefs((prev) => {
+        const next = { ...prev, aiActivityEnabled: enabled };
+        writePrefs(next);
+        return next;
+      });
+      if (!enabled) {
+        aiProviderRef.current?.disconnectMcai();
+        setShowSimDock(false);
+        setView((v) => (v === "ai" ? "media" : v));
+      }
+    },
+    [],
+  );
+
+  const handleToggleAiShowProject = useCallback((show: boolean) => {
+    setPrefs((prev) => {
+      const next = { ...prev, aiShowProject: show };
+      writePrefs(next);
+      return next;
+    });
+  }, []);
+
+  const handleToggleAiAutoFollow = useCallback((autoFollow: boolean) => {
+    setPrefs((prev) => {
+      const next = { ...prev, aiAutoFollow: autoFollow };
+      writePrefs(next);
+      return next;
+    });
+  }, []);
+
+  const handleClearAiEvents = useCallback(() => {
+    aiProviderRef.current?.clearEvents();
+  }, []);
+
+  const handleToggleMcai = useCallback(
+    (enabled: boolean) => {
+      if (!prefs.aiActivityEnabled && enabled) return;
+      aiProviderRef.current?.setMcaiEnabled(enabled);
+    },
+    [prefs.aiActivityEnabled],
+  );
+
+  const handleDisconnectMcai = useCallback(() => {
+    aiProviderRef.current?.disconnectMcai();
+    flash("Đã ngắt kết nối MCAI");
+  }, [flash]);
+
+  useEffect(() => {
+    ambientEngineRef.current?.sync(soundscape);
+    writeSoundscapeState(soundscape);
+  }, [soundscape]);
+
+  useEffect(() => {
+    return () => {
+      ambientEngineRef.current?.dispose();
+    };
+  }, []);
+
+  const handleToggleSoundscape = useCallback(() => {
+    setSoundscape((prev) => toggleSoundscapePlaying(prev));
+  }, []);
+
+  const handleSelectSoundscapePreset = useCallback(
+    (presetId: SoundscapePresetId) => {
+      setSoundscape((prev) => applySoundscapePreset(prev, presetId, true));
+    },
+    [],
+  );
+
+  const handleChangeSoundscapeLayer = useCallback(
+    (layerId: SoundscapeLayerId, value: number) => {
+      setSoundscape((prev) => setSoundscapeLayerVolume(prev, layerId, value));
+    },
+    [],
+  );
+
+  const handleChangeSoundscapeMaster = useCallback((value: number) => {
+    setSoundscape((prev) => setSoundscapeMaster(prev, value));
+  }, []);
+
+  const handleToggleSoundscapeSync = useCallback((enabled: boolean) => {
+    setSoundscape((prev) => ({ ...prev, syncWithFocus: enabled }));
+  }, []);
+
+  const updateFocusTasks = useCallback(
+    (updater: (prev: FocusTask[]) => FocusTask[]) => {
+      setFocusTasks((prev) => {
+        const next = updater(prev);
+        writeFocusTasks(next);
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleAddFocusTask = useCallback(
+    (text: string) => {
+      updateFocusTasks((prev) => addFocusTask(prev, text).tasks);
+    },
+    [updateFocusTasks],
+  );
+
+  const handleToggleFocusTask = useCallback(
+    (id: string) => {
+      let completedNow = false;
+      updateFocusTasks((prev) => {
+        const res = toggleFocusTask(prev, id);
+        completedNow = res.completedNow;
+        return res.tasks;
+      });
+      if (completedNow) {
+        triggerHappy(1200);
+      }
+    },
+    [updateFocusTasks, triggerHappy],
+  );
+
+  const handlePinFocusTask = useCallback(
+    (id: string) => {
+      updateFocusTasks((prev) => pinFocusTask(prev, id));
+    },
+    [updateFocusTasks],
+  );
+
+  const handleDeleteFocusTask = useCallback(
+    (id: string) => {
+      updateFocusTasks((prev) => deleteFocusTask(prev, id));
+    },
+    [updateFocusTasks],
+  );
+
+  const handleClearDoneTasks = useCallback(() => {
+    updateFocusTasks(clearCompletedFocusTasks);
+  }, [updateFocusTasks]);
 
   // Load embedded metadata & cover art for the web-preview sample track (strictly !native)
   useEffect(() => {
@@ -476,6 +719,22 @@ function App() {
     }
   }, [focus.completed, triggerHappy, flash]);
 
+  useEffect(() => {
+    const wasRunning = prevFocusRunningRef.current;
+    prevFocusRunningRef.current = focus.running;
+    if (wasRunning === focus.running) return;
+    setSoundscape((prev) => {
+      if (!prev.syncWithFocus) return prev;
+      if (focus.running && !prev.playing) {
+        return toggleSoundscapePlaying(prev);
+      }
+      if (!focus.running && prev.playing) {
+        return { ...prev, playing: false };
+      }
+      return prev;
+    });
+  }, [focus.running]);
+
   // Collapse resets sub-view back to media so opening feels predictable
   useEffect(() => {
     if (!open) setView("media");
@@ -498,23 +757,63 @@ function App() {
     !notice &&
     (peek || (hoverTrack && !showCompactTimer && !remaining));
   const miniNotice = !open && !!notice;
-  const islandWidth =
-    (open
-      ? 460
-      : previewTrack
-        ? 360
-        : miniNotice
-          ? 302
-          : showCompactTimer || remaining
-            ? 312
-            : 256) + (native && !open ? 38 : 0);
+  const compactAi = resolveCompactPresence(
+    aiSnapshot,
+    prefs.aiActivityEnabled,
+    prefs.aiAutoFollow,
+  );
+  const showCompactAi = !open && !!compactAi && !previewTrack && !miniNotice;
+  const ambientActive = soundscape.playing && hasAudibleLayer(soundscape);
+  const showCompactAmbient =
+    !open && ambientActive && !previewTrack && !miniNotice;
+  const skyAtmosphere = computeSkyAtmosphere(soundscape);
+  const pinnedFocusTask = getPinnedFocusTask(focusTasks);
+  const petAiStatus =
+    prefs.aiActivityEnabled && !areBothSourcesDisconnected(aiSnapshot)
+      ? !open && compactAi
+        ? compactAi.status
+        : aiSnapshot.sources[aiSnapshot.pinnedSource].status
+      : null;
   const listening = open && view === "media" && !!song.title;
   const cinema = open && view === "lyrics";
+  const collapsedBaseWidth = previewTrack
+    ? 360
+    : miniNotice
+      ? 302
+      : showCompactAi
+        ? compactAi.otherActive
+          ? showCompactTimer || remaining
+            ? 454
+            : 408
+          : showCompactTimer || remaining
+            ? 444
+            : 392
+        : showCompactTimer || remaining
+          ? 312
+          : 256;
+  const islandWidth = open
+    ? cinema || view === "ai" || view === "sanctuary"
+      ? 484
+      : 460
+    : Math.min(
+        500,
+        collapsedBaseWidth +
+          (showCompactAmbient ? 28 : 0) +
+          (native ? 38 : 0),
+      );
   const lyricTime = playbackTime + lyricShift / 1000;
   const caption =
     showTimed && song.playing ? currentCaption(lyrics, lyricTime) : null;
   const hitWidth = caption ? pillWidth : 0;
-  const islandHeight = open ? (cinema || view === "files" ? 308 : 266) : 46;
+  const islandHeight = open
+    ? cinema
+      ? 332
+      : view === "ai" || view === "sanctuary"
+        ? 324
+        : view === "files"
+          ? 308
+          : 266
+    : 46;
   const docked = true;
   const islandRadius = open ? 26 : 16;
 
@@ -916,7 +1215,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (!open || (view !== "lyrics" && view !== "media")) return;
+    if (!open) return;
     function shortcuts(e: KeyboardEvent) {
       if (
         e.defaultPrevented ||
@@ -932,7 +1231,17 @@ function App() {
         e.target.closest("input,select,textarea,[contenteditable=true]")
       )
         return;
-      if (e.key.toLowerCase() === "l" && !e.repeat) {
+      const key = e.key.toLowerCase();
+      if (key === "a" && !e.repeat && prefs.aiActivityEnabled) {
+        setView((v) => (v === "ai" ? "media" : "ai"));
+        return;
+      }
+      if (key === "s" && !e.repeat) {
+        setView((v) => (v === "sanctuary" ? "media" : "sanctuary"));
+        return;
+      }
+      if (view !== "lyrics" && view !== "media") return;
+      if (key === "l" && !e.repeat) {
         setView((v) => (v === "lyrics" ? "media" : "lyrics"));
       } else if (
         e.code === "Space" &&
@@ -945,7 +1254,15 @@ function App() {
     }
     window.addEventListener("keydown", shortcuts);
     return () => window.removeEventListener("keydown", shortcuts);
-  }, [open, view, song.title, files, index, usingSample]);
+  }, [
+    open,
+    view,
+    prefs.aiActivityEnabled,
+    song.title,
+    files,
+    index,
+    usingSample,
+  ]);
 
   const mood = resolvePetMood({
     hour: new Date().getHours(),
@@ -1014,6 +1331,98 @@ function App() {
                 Thả tệp âm thanh để phát trên PawIsland
               </div>
             )}
+            {!native &&
+              prefs.aiActivityEnabled &&
+              showSimDock &&
+              aiProviderRef.current?.mockControls && (
+                <div
+                  className="preview-ai-dock"
+                  role="region"
+                  aria-label="Điều khiển mô phỏng Hoạt động AI"
+                  data-testid="preview-ai-dock"
+                >
+                  <span className="preview-ai-dock-title">Mô phỏng AI</span>
+                  <select
+                    aria-label="Mô phỏng trạng thái Codex"
+                    value={aiSnapshot.sources.codex.status}
+                    onChange={(e) =>
+                      aiProviderRef.current?.mockControls?.setSourceStatus(
+                        "codex",
+                        e.target.value as AiActivityStatus,
+                      )
+                    }
+                  >
+                    {AI_STATUS_ORDER.map((st) => (
+                      <option key={st} value={st}>
+                        Codex: {AI_STATUS_LABELS[st]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Mô phỏng trạng thái Antigravity"
+                    value={aiSnapshot.sources.antigravity.status}
+                    onChange={(e) =>
+                      aiProviderRef.current?.mockControls?.setSourceStatus(
+                        "antigravity",
+                        e.target.value as AiActivityStatus,
+                      )
+                    }
+                  >
+                    {AI_STATUS_ORDER.map((st) => (
+                      <option key={st} value={st}>
+                        Antigravity: {AI_STATUS_LABELS[st]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Chọn nguồn AI ghim lên thanh"
+                    value={aiSnapshot.pinnedSource}
+                    onChange={(e) =>
+                      handlePinAiSource(e.target.value as AiSourceId)
+                    }
+                  >
+                    <option value="codex">Ghim: Codex</option>
+                    <option value="antigravity">Ghim: Antigravity</option>
+                  </select>
+                  <button
+                    type="button"
+                    className="ai-btn"
+                    onClick={() =>
+                      aiProviderRef.current?.mockControls?.runConcurrent()
+                    }
+                  >
+                    Chạy song song
+                  </button>
+                  <button
+                    type="button"
+                    className="ai-btn"
+                    onClick={() =>
+                      aiProviderRef.current?.mockControls?.disconnectOne()
+                    }
+                  >
+                    Ngắt 1 nguồn
+                  </button>
+                  <button
+                    type="button"
+                    className="ai-btn"
+                    onClick={() =>
+                      aiProviderRef.current?.mockControls?.disconnectAll()
+                    }
+                  >
+                    Ngắt cả 2
+                  </button>
+                  <button
+                    type="button"
+                    className="ai-btn"
+                    onClick={() =>
+                      aiProviderRef.current?.mockControls?.resetDemo()
+                    }
+                  >
+                    <RotateCcw />
+                    Khôi phục
+                  </button>
+                </div>
+              )}
             <footer className="preview-footer">
               <button type="button" onClick={() => inputRef.current?.click()}>
                 <FolderOpen />
@@ -1029,6 +1438,16 @@ function App() {
                 >
                   <Music />
                   Bài mẫu
+                </button>
+              )}
+              {prefs.aiActivityEnabled && (
+                <button
+                  type="button"
+                  aria-pressed={showSimDock}
+                  onClick={() => setShowSimDock((v) => !v)}
+                >
+                  <Activity />
+                  Mô phỏng AI
                 </button>
               )}
               <input
@@ -1054,7 +1473,7 @@ function App() {
             if (
               e.target instanceof Element &&
               e.target.closest(
-                "select,input,.verse-index,.lyrics-plain-scroll,.settings-group,.shelf-view",
+                "select,input,.verse-index,.lyrics-plain-scroll,.settings-group,.shelf-view,.ai-settings-scroll,.ai-settings-compact,.ai-log-list,.ai-json-pre,.sanctuary-task-list",
               )
             )
               return;
@@ -1099,10 +1518,14 @@ function App() {
             {(cinema || listening) && (
               <div className="sleeve-light" aria-hidden="true">
                 {song.artwork ? (
-                  <img src={song.artwork} alt="" />
-                ) : (
+                  <img
+                    src={song.artwork}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                  />
+                ) : listening ? (
                   <Tide stars={prefs.stars} />
-                )}
+                ) : null}
               </div>
             )}
             <AnimatePresence>
@@ -1115,21 +1538,6 @@ function App() {
                 />
               )}
             </AnimatePresence>
-            {cinema && prefs.stars && (
-              <div className="stardust" aria-hidden="true">
-                {Array.from({ length: 24 }, (_, i) => (
-                  <i
-                    key={i}
-                    style={{
-                      left: ((i * 71) % 97) + "%",
-                      top: 13 + ((i * i * 31) % 77) + "%",
-                      animationDelay: -(i % 12) * 0.76 + "s",
-                      animationDuration: 7 + (i % 4) + "s",
-                    }}
-                  />
-                ))}
-              </div>
-            )}
             <AnimatePresence>
               {open && !cinema && !listening && (
                 <motion.div
@@ -1140,7 +1548,7 @@ function App() {
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.28 / speed }}
                 >
-                  <Sky stars={prefs.stars} />
+                  <Sky stars={prefs.stars} atmosphere={skyAtmosphere} />
                 </motion.div>
               )}
             </AnimatePresence>
@@ -1162,9 +1570,9 @@ function App() {
             <motion.button
               initial={false}
               animate={{
-                width: listening ? 78 : cinema ? 62 : open ? 192 : 52,
-                height: listening ? 72 : cinema ? 58 : open ? 180 : 46,
-                left: listening ? 14 : cinema ? 10 : open ? 0 : 12,
+                width: listening ? 78 : cinema ? 54 : open ? 192 : 52,
+                height: listening ? 72 : cinema ? 50 : open ? 180 : 46,
+                left: listening ? 14 : cinema ? 14 : open ? 0 : 12,
               }}
               transition={{
                 type: "spring",
@@ -1188,6 +1596,7 @@ function App() {
                 gaze={gaze}
                 celebrateTick={celebrateTick}
                 accent={theme.accent}
+                aiStatus={petAiStatus}
               />
             </motion.button>
 
@@ -1326,6 +1735,57 @@ function App() {
                 />
               </button>
 
+              {showCompactAi && compactAi && (
+                <button
+                  type="button"
+                  className="ai-compact-btn"
+                  data-testid="ai-compact-presence"
+                  data-source={compactAi.sourceId}
+                  data-status={compactAi.status}
+                  data-auto-followed={
+                    compactAi.followedAutomatically ? "true" : "false"
+                  }
+                  aria-label={`${compactAi.name}: ${compactAi.statusLabel}${compactAi.otherActive ? ", thêm 1 nguồn đang chạy" : ""}. Mở Hoạt động AI`}
+                  title={`${compactAi.name} · ${compactAi.statusLabel}${compactAi.otherActive ? " (+1 nguồn đang chạy)" : ""}${compactAi.followedAutomatically ? " · Tự theo" : ""}`}
+                  onClick={() => {
+                    expand(true);
+                    setView("ai");
+                  }}
+                >
+                  <AiSourceIcon
+                    source={compactAi.sourceId}
+                    className={`ai-source-svg ai-tone-${compactAi.status}`}
+                  />
+                  <span
+                    className={`ai-compact-label ai-tone-${compactAi.status}`}
+                  >
+                    {compactAi.statusLabel}
+                  </span>
+                  {compactAi.otherActive && (
+                    <span
+                      className="ai-compact-plus"
+                      data-testid="ai-compact-plus"
+                      aria-hidden="true"
+                    >
+                      +1
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {showCompactAmbient && (
+                <button
+                  type="button"
+                  className="ambient-compact-btn"
+                  data-testid="ambient-compact-btn"
+                  aria-label={`Tắt âm thanh nền (${getSoundscapeSummary(soundscape)})`}
+                  title={`Âm thanh nền: ${getSoundscapeSummary(soundscape)} · Bấm để tắt`}
+                  onClick={handleToggleSoundscape}
+                >
+                  <CloudRain />
+                </button>
+              )}
+
               {native && !open && (
                 <ShelfButton
                   count={shelf.paths.length}
@@ -1366,6 +1826,51 @@ function App() {
                   >
                     {view === "focus" ? <ArrowLeft /> : <Timer />}
                   </button>
+                  <button
+                    type="button"
+                    className={
+                      view === "sanctuary" || ambientActive ? "accent-btn" : ""
+                    }
+                    aria-label={
+                      view === "sanctuary" ? "Quay lại nhạc" : "Mở Không gian"
+                    }
+                    title={
+                      view === "sanctuary"
+                        ? "Quay lại"
+                        : "Không gian âm thanh & Việc làm (S)"
+                    }
+                    data-testid="sanctuary-btn"
+                    onClick={() =>
+                      setView((v) => (v === "sanctuary" ? "media" : "sanctuary"))
+                    }
+                  >
+                    {view === "sanctuary" ? <ArrowLeft /> : <CloudRain />}
+                  </button>
+                  {prefs.aiActivityEnabled && (
+                    <button
+                      type="button"
+                      className={
+                        view === "ai" ||
+                        (petAiStatus !== null &&
+                          petAiStatus !== "idle" &&
+                          petAiStatus !== "disconnected")
+                          ? "accent-btn"
+                          : ""
+                      }
+                      aria-label={
+                        view === "ai" ? "Quay lại nhạc" : "Mở Hoạt động AI"
+                      }
+                      title={
+                        view === "ai" ? "Quay lại" : "Hoạt động AI (A)"
+                      }
+                      data-testid="ai-activity-btn"
+                      onClick={() =>
+                        setView((v) => (v === "ai" ? "media" : "ai"))
+                      }
+                    >
+                      {view === "ai" ? <ArrowLeft /> : <Activity />}
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={view === "studio" ? "accent-btn" : ""}
@@ -1463,12 +1968,51 @@ function App() {
                           focusText={formatFocusCountdown(focus.remainingSec)}
                           status={sleepStatus}
                         />
+                      ) : view === "sanctuary" ? (
+                        <SanctuaryView
+                          soundscape={soundscape}
+                          tasks={focusTasks}
+                          onTogglePlay={handleToggleSoundscape}
+                          onSelectPreset={handleSelectSoundscapePreset}
+                          onChangeLayer={handleChangeSoundscapeLayer}
+                          onChangeMaster={handleChangeSoundscapeMaster}
+                          onToggleSyncFocus={handleToggleSoundscapeSync}
+                          onAddTask={handleAddFocusTask}
+                          onToggleTask={handleToggleFocusTask}
+                          onPinTask={handlePinFocusTask}
+                          onDeleteTask={handleDeleteFocusTask}
+                          onClearDoneTasks={handleClearDoneTasks}
+                        />
+                      ) : view === "ai" ? (
+                        <AiActivityView
+                          snapshot={aiSnapshot}
+                          mcai={mcai}
+                          aiEnabled={prefs.aiActivityEnabled}
+                          showProject={prefs.aiShowProject}
+                          autoFollow={prefs.aiAutoFollow}
+                          mockControls={aiProviderRef.current?.mockControls}
+                          onPinSource={handlePinAiSource}
+                          onClearEvents={handleClearAiEvents}
+                          onToggleAiEnabled={handleToggleAiEnabled}
+                          onToggleShowProject={handleToggleAiShowProject}
+                          onToggleAutoFollow={handleToggleAiAutoFollow}
+                          onToggleMcai={handleToggleMcai}
+                          onDisconnectMcai={handleDisconnectMcai}
+                        />
                       ) : view === "studio" ? (
                         <SettingsView
                           native={native}
                           prefs={prefs}
                           monitors={monitors}
                           autostart={autostart}
+                          aiSnapshot={aiSnapshot}
+                          mcai={mcai}
+                          aiMockControls={aiProviderRef.current?.mockControls}
+                          onToggleAiEnabled={handleToggleAiEnabled}
+                          onToggleAiShowProject={handleToggleAiShowProject}
+                          onToggleAiAutoFollow={handleToggleAiAutoFollow}
+                          onToggleMcai={handleToggleMcai}
+                          onDisconnectMcai={handleDisconnectMcai}
                           onSave={savePrefs}
                           onSelectMonitor={handleSelectMonitor}
                           onToggleAutostart={handleToggleAutostart}
@@ -1477,6 +2021,7 @@ function App() {
                       ) : view === "focus" ? (
                         <FocusView
                           focus={focus}
+                          pinnedTask={pinnedFocusTask?.text ?? null}
                           onSelectPreset={(m) => {
                             savePrefs({ ...prefs, focusMinutes: m });
                             setFocus(selectFocusPreset(m));

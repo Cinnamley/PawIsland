@@ -9,6 +9,7 @@ import {
   stepPendulumChain,
   sampleStripOffset,
 } from "./utils/rigPhysics";
+import { computePetEarReaction } from "./utils/aiActivity";
 
 export function mount(canvas, options) {
   let stopped = false,
@@ -80,6 +81,7 @@ export function mount(canvas, options) {
     lastMx: 0,
     strokeEnergy: 0,
     hasPointer: false,
+    lastPointerAt: 0,
     blinkTimer: 2.4,
     blinkPhase: 0,
     saccadeTimer: 2.2,
@@ -91,7 +93,19 @@ export function mount(canvas, options) {
     lastCelebrate: 0,
     lastHappy: false,
     sleepZTimer: 2.8,
+    lastAiStatus: null,
   };
+
+  // Respect OS / browser reduced-motion preference live
+  const reducedMotionQuery =
+    typeof window !== "undefined" && typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-reduced-motion: reduce)")
+      : null;
+  let reducedMotion = reducedMotionQuery ? reducedMotionQuery.matches : false;
+  const onReducedMotionChange = (e) => {
+    reducedMotion = e.matches;
+  };
+  reducedMotionQuery?.addEventListener?.("change", onReducedMotionChange);
 
   // Lightweight canvas particles (soft pastel hearts/sparks on pet/celebrate; quiet z on sleepy)
   const particles = [];
@@ -161,6 +175,7 @@ export function mount(canvas, options) {
       state.mx = nx;
       state.my = ny;
       state.hasPointer = true;
+      state.lastPointerAt = performance.now();
     },
     opt,
   );
@@ -222,8 +237,8 @@ export function mount(canvas, options) {
   function resize() {
     const dpr = clamp(window.devicePixelRatio || 1, 1.5, 3);
     const target = options.current.open
-      ? Math.max(480, Math.min(640, Math.round(210 * dpr)))
-      : Math.max(180, Math.min(240, Math.round(72 * dpr)));
+      ? Math.max(320, Math.min(540, Math.round(200 * dpr)))
+      : Math.max(160, Math.min(220, Math.round(68 * dpr)));
     if (width === target) return;
     width = target;
     canvas.width = eyeBuf.width = target;
@@ -388,7 +403,16 @@ export function mount(canvas, options) {
       gaze = null,
       celebrateTick = 0,
       accent = "#b7c8ff",
+      aiStatus = null,
     } = options.current;
+
+    if (aiStatus !== state.lastAiStatus) {
+      const hadPrev = state.lastAiStatus !== null;
+      state.lastAiStatus = aiStatus;
+      if (hadPrev && aiStatus && !reducedMotion) {
+        twitch(true);
+      }
+    }
 
     if (celebrateTick !== state.lastCelebrate) {
       state.lastCelebrate = celebrateTick;
@@ -403,10 +427,21 @@ export function mount(canvas, options) {
     state.lastHappy = happy;
 
     const activeGlobalGaze = !state.hasPointer && gaze && gaze.active;
-    const frameInterval =
-      open || happy || state.hasPointer || activeGlobalGaze || particles.length
+    const pointerMoving =
+      state.hasPointer && now - state.lastPointerAt < 450;
+    const isInteracting =
+      happy || pointerMoving || state.pointerDown || particles.length > 0;
+    const frameInterval = document.hidden
+      ? 250
+      : isInteracting
         ? 16
-        : 36;
+        : open
+          ? calm
+            ? 45
+            : 28
+          : activeGlobalGaze
+            ? 32
+            : 50;
     if (now - lastT < frameInterval) {
       schedule();
       return;
@@ -602,16 +637,19 @@ export function mount(canvas, options) {
 
     const earDroop = isTired ? -9.5 : isSleepy ? -5.5 : 0;
     const earInertia = clamp(-sp.hrot.v * 0.16, -6, 6);
+    const aiEar = computePetEarReaction(aiStatus, elapsed, reducedMotion, calm);
     const earLTarget =
       -2 * breath +
       earDroop +
-      earInertia -
+      earInertia +
+      aiEar.leftDeg -
       13.5 * wantSquint -
       14.5 * Math.sin(state.twitchL * Math.PI);
     const earRTarget =
       2 * breath -
       earDroop +
       earInertia +
+      aiEar.rightDeg +
       13.5 * wantSquint +
       14.5 * Math.sin(state.twitchR * Math.PI);
     const earL = stepSpring(sp.earL, earLTarget, dt);
@@ -640,7 +678,7 @@ export function mount(canvas, options) {
       bh.tip,
       4.4 * hairWaveScale,
       elapsed * 1.95,
-      24,
+      14,
       pxBack,
       hy * 0.85,
       hrot * 0.85,
@@ -845,7 +883,7 @@ export function mount(canvas, options) {
       fh.tip,
       2.9 * hairWaveScale,
       elapsed * 1.95 + 0.65,
-      20,
+      12,
       pxHair,
       hy,
       hrot * 1.03,
@@ -863,7 +901,7 @@ export function mount(canvas, options) {
       st.tip * 0.72,
       2.0 * hairWaveScale,
       elapsed * 1.95 + 1.25,
-      22,
+      14,
       pxHat,
       hatLagY,
       hrot * 1.06,
@@ -885,6 +923,7 @@ export function mount(canvas, options) {
     stopped = true;
     cancelAnimationFrame(frame);
     events.abort();
+    reducedMotionQuery?.removeEventListener?.("change", onReducedMotionChange);
     clearTimeout(delayed);
   };
 }
