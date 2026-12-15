@@ -1,17 +1,28 @@
 [package]
 name = "pawisland"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 rust-version = "1.94"
+
 [build-dependencies]
 tauri-build = "2"
+
 [dependencies]
 cpal = "0.16"
 rustfft = "6.4"
-tauri = "2"
-serde = {version="1",features=["derive"]}
-sysinfo = {version="0.35",default-features=false, features=["system"]}
-windows = { version="0.61",features=["Media_Control","Foundation","Win32_System_WinRT","Win32_UI_Input_KeyboardAndMouse"] }
+tauri = { version = "2", features = ["tray-icon"] }
+serde = { version = "1", features = ["derive"] }
+sysinfo = { version = "0.35", default-features = false, features = ["system"] }
+windows = { version = "0.61", features = [
+  "Media_Control",
+  "Foundation",
+  "Storage_Streams",
+  "Win32_System_WinRT",
+  "Win32_UI_Input_KeyboardAndMouse",
+  "Win32_UI_Shell",
+  "Win32_System_Registry",
+] }
+
 [profile.release]
 opt-level = 1
 strip = true

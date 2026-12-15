@@ -1,12 +1,38 @@
 import { useRef, useEffect } from "react";
 import { mount } from "./rig";
-type Props = { happy: boolean; open: boolean; speed: number };
-export function Pet(props: Props) {
+import type { PetMood } from "./utils/petMood";
+
+export interface GlobalGaze {
+  x: number;
+  y: number;
+  active: boolean;
+}
+
+export interface PetProps {
+  happy: boolean;
+  open: boolean;
+  speed: number;
+  calm: boolean;
+  mood: PetMood;
+  gaze: GlobalGaze | null;
+  celebrateTick: number;
+  accent: string;
+}
+
+export function Pet(props: PetProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const options = useRef(props);
   options.current = props;
   useEffect(() => mount(ref.current!, options), []);
   return (
-    <canvas ref={ref} aria-label="Mèo cáo mũ cá mập" width={160} height={146} />
+    <canvas
+      ref={ref}
+      aria-label="Mèo cáo mũ cá mập"
+      data-testid="pet-canvas"
+      data-mood={props.mood}
+      data-calm={props.calm ? "true" : "false"}
+      width={192}
+      height={176}
+    />
   );
 }

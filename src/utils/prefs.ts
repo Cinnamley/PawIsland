@@ -1,0 +1,111 @@
+export interface Prefs {
+  theme: number;
+  glass: number;
+  motion: number;
+  stars: boolean;
+  calm: boolean;
+  hideFullscreen: boolean;
+  monitor: number;
+  focusMinutes: number;
+}
+
+export const THEMES = [
+  {
+    name: "Sakura",
+    accent: "#ffb7c6",
+    ink: "#241925",
+    sky: "#524964",
+    horizon: "#e9cad4",
+    sun: "#fff1e6",
+    hillFar: "#7c6d87",
+    hillMid: "#574b66",
+    hillNear: "#372e45",
+  },
+  {
+    name: "Mint",
+    accent: "#99dfc5",
+    ink: "#122326",
+    sky: "#446270",
+    horizon: "#cde2dc",
+    sun: "#f4fff7",
+    hillFar: "#5d7e87",
+    hillMid: "#3e5c66",
+    hillNear: "#243b45",
+  },
+  {
+    name: "Peach",
+    accent: "#ffb58d",
+    ink: "#271b1c",
+    sky: "#625368",
+    horizon: "#f0d2c2",
+    sun: "#fff5df",
+    hillFar: "#8c727c",
+    hillMid: "#624d5a",
+    hillNear: "#3d2f3a",
+  },
+  {
+    name: "Moon",
+    accent: "#b7c8ff",
+    ink: "#141724",
+    sky: "#47577c",
+    horizon: "#cbd4e4",
+    sun: "#fff7e6",
+    hillFar: "#6c7c9e",
+    hillMid: "#4b5978",
+    hillNear: "#2d3752",
+  },
+] as const;
+
+export const DEFAULT_PREFS: Prefs = {
+  theme: 3,
+  glass: 98,
+  motion: 100,
+  stars: true,
+  calm: true,
+  hideFullscreen: true,
+  monitor: 0,
+  focusMinutes: 25,
+};
+
+function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
+  const n = typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+export function normalizePrefs(raw: unknown): Prefs {
+  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  return {
+    theme: clampNumber(obj.theme, DEFAULT_PREFS.theme, 0, THEMES.length - 1),
+    glass: clampNumber(obj.glass, DEFAULT_PREFS.glass, 55, 100),
+    motion: clampNumber(obj.motion, DEFAULT_PREFS.motion, 60, 150),
+    stars: typeof obj.stars === "boolean" ? obj.stars : DEFAULT_PREFS.stars,
+    calm: typeof obj.calm === "boolean" ? obj.calm : DEFAULT_PREFS.calm,
+    hideFullscreen:
+      typeof obj.hideFullscreen === "boolean"
+        ? obj.hideFullscreen
+        : DEFAULT_PREFS.hideFullscreen,
+    monitor: clampNumber(obj.monitor, DEFAULT_PREFS.monitor, 0, 16),
+    focusMinutes: clampNumber(obj.focusMinutes, DEFAULT_PREFS.focusMinutes, 5, 90),
+  };
+}
+
+export function readPrefs(storage?: Pick<Storage, "getItem">): Prefs {
+  try {
+    const store = storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
+    if (!store) return DEFAULT_PREFS;
+    const raw = store.getItem("pawIsland");
+    if (!raw) return DEFAULT_PREFS;
+    return normalizePrefs(JSON.parse(raw));
+  } catch {
+    return DEFAULT_PREFS;
+  }
+}
+
+export function writePrefs(prefs: Prefs, storage?: Pick<Storage, "setItem">): void {
+  try {
+    const store = storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
+    store?.setItem("pawIsland", JSON.stringify(prefs));
+  } catch {
+    // Ignore storage quota or private-mode restrictions.
+  }
+}
