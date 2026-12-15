@@ -1,0 +1,264 @@
+.tray-key {
+  position: relative;
+  margin: 0 3px;
+  color: var(--accent);
+  background: #ffffff10;
+  border-radius: 10px;
+}
+.tray-key[aria-pressed="true"] {
+  color: var(--ink);
+  background: var(--accent);
+}
+.tray-key b {
+  position: absolute;
+  top: -4px;
+  right: -6px;
+  padding: 1px 4px;
+  border-radius: 10px;
+  font: 700 10px/12px system-ui;
+  background: #fed0cc;
+  color: #262238;
+}
+.native .hub-head {
+  width: 169px;
+  left: 10px;
+}
+.native .hub-button {
+  padding: 0 7px;
+}
+.native .date {
+  font-size: 10.5px;
+}
+.drop-shelf {
+  position: absolute;
+  inset: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-weight: 600;
+  z-index: 10;
+  background: color-mix(in srgb, var(--ink) 94%, transparent);
+  border: 1px dashed var(--accent);
+  border-radius: 13px;
+  pointer-events: none;
+}
+.drop-shelf svg {
+  color: var(--accent);
+  width: 21px;
+}
+.open[data-view="files"] article {
+  left: 16px;
+  top: 50px;
+  width: 428px;
+  height: 247px;
+}
+.open[data-view="files"] .night {
+  opacity: 0.12 !important;
+}
+.open[data-view="files"] .pet {
+  display: none;
+}
+.open[data-view="files"] .hub-head {
+  pointer-events: auto;
+}
+.shelf-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+.shelf-tabs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.shelf-tabs button {
+  padding: 0 11px;
+  font-size: 12px;
+  height: 28px;
+  color: #c9cadd;
+  border-radius: 12px;
+}
+.shelf-tabs .chosen {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+.file-list {
+  overflow-y: auto;
+  min-height: 0;
+  flex: 1;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff45 transparent;
+  overscroll-behavior: contain;
+}
+.file-tile,
+.grip-zone,
+.file-icon {
+  display: flex;
+  align-items: center;
+}
+.file-tile {
+  background: #ffffff09;
+  border-radius: 11px;
+  margin-bottom: 4px;
+  border: 1px solid #ffffff0f;
+  padding-right: 6px;
+}
+.file-tile:hover {
+  background: #ffffff15;
+}
+.grip-zone {
+  min-width: 0;
+  flex: 1;
+  gap: 9px;
+  cursor: grab;
+  height: 54px;
+  touch-action: none;
+}
+.grip-zone:active {
+  cursor: grabbing;
+}
+.grip-zone > * {
+  pointer-events: none;
+}
+.file-grip {
+  width: 13px;
+  flex: none;
+  margin: 0 -4px 0 5px;
+  color: #a8aec7;
+}
+.file-icon {
+  width: 39px;
+  height: 39px;
+  flex: none;
+  background: #ffffff0d;
+  justify-content: center;
+  border-radius: 8px;
+  overflow: hidden;
+  color: var(--accent);
+}
+.file-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.file-icon svg {
+  width: 19px;
+}
+.file-label {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.file-label > * {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.file-label b {
+  font-weight: 600;
+}
+.file-label small {
+  font-size: 11px;
+  color: #b1b6cb;
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+.file-tile button {
+  color: #bbc0d5;
+}
+.file-tile button:hover {
+  color: #ffd1cf;
+  background: #ffffff10;
+}
+.file-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 7px;
+  color: #bdc2d8;
+  font-size: 12px;
+}
+.file-empty b {
+  font-size: 14px;
+  color: white;
+}
+.file-empty > svg {
+  color: var(--accent);
+  height: 34px;
+  width: 34px;
+  margin-bottom: 5px;
+  stroke-width: 1.6;
+}
+.file-foot {
+  font-size: 11px;
+  color: #bfc2d9;
+  line-height: 17px;
+}
+.shelf-tabs b {
+  font-size: 10px;
+  border-radius: 8px;
+  padding: 1px 5px;
+  background: #ffffff15;
+}
+.watch-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #c9cadd;
+}
+.watch-controls span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+.watch-controls svg,
+.file-empty button svg {
+  width: 15px;
+  height: 15px;
+}
+.watch-controls button,
+.file-empty button {
+  font-weight: 600;
+  font-size: 12px;
+  border-radius: 10px;
+  background: #ffffff12;
+  color: var(--accent);
+  padding: 0 10px;
+  height: 26px;
+}
+.watch-controls button:last-child {
+  color: #ffd1cf;
+}
+.file-empty button {
+  margin-top: 5px;
+  background: var(--accent);
+  color: var(--ink);
+  height: 31px;
+  padding: 0 13px;
+}
+.shelf-view button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.shelf-view button:hover:not(:disabled) {
+  filter: brightness(1.2);
+}
+.watch-controls + .file-list .grip-zone {
+  height: 44px;
+}
+.watch-controls + .file-list .file-icon {
+  height: 32px;
+  width: 32px;
+}

@@ -6,6 +6,7 @@ import {
 } from "../utils/rigPhysics";
 
 interface SpectrumProps {
+  bass: { current: number };
   native: boolean;
   player: HTMLAudioElement;
   accent: string;
@@ -16,6 +17,7 @@ const BANDS = 24;
 
 export function Spectrum({
   native,
+  bass,
   player,
   accent,
   getAnalyser,
@@ -57,7 +59,10 @@ export function Spectrum({
 
       const color = previousLost ? "#e18c72" : accentRef.current;
       const gap = (cssW - BANDS * 2) / Math.max(1, BANDS - 1);
-      const barW = Math.max(1.6, Math.min(2.2, (cssW - (BANDS - 1) * 1.1) / BANDS));
+      const barW = Math.max(
+        1.6,
+        Math.min(2.2, (cssW - (BANDS - 1) * 1.1) / BANDS),
+      );
       const step = (cssW - barW) / Math.max(1, BANDS - 1);
       const midY = cssH / 2;
       const maxBarH = cssH - 4;
@@ -141,6 +146,7 @@ export function Spectrum({
       }
 
       const active = stepSpectrumPhysics(physics, values, dt);
+      bass.current = Math.max(0, ...physics.levels.slice(0, 5));
       draw();
 
       if (active || (values && values.some((v) => v > 0.01))) {

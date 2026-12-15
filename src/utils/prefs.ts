@@ -1,4 +1,8 @@
 export interface Prefs {
+  dance: boolean;
+  pill: boolean;
+  peek: boolean;
+  fold: boolean;
   theme: number;
   glass: number;
   motion: number;
@@ -57,6 +61,10 @@ export const THEMES = [
 ] as const;
 
 export const DEFAULT_PREFS: Prefs = {
+  dance: true,
+  pill: true,
+  peek: true,
+  fold: false,
   theme: 3,
   glass: 98,
   motion: 100,
@@ -67,16 +75,27 @@ export const DEFAULT_PREFS: Prefs = {
   focusMinutes: 25,
 };
 
-function clampNumber(value: unknown, fallback: number, min: number, max: number): number {
-  const n = typeof value === "number" && Number.isFinite(value) ? value : fallback;
+function clampNumber(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const n =
+    typeof value === "number" && Number.isFinite(value) ? value : fallback;
   return Math.max(min, Math.min(max, Math.round(n)));
 }
 
 export function normalizePrefs(raw: unknown): Prefs {
-  const obj = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const obj =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   return {
+    dance: obj.dance !== false,
+    pill: obj.pill !== false,
+    peek: obj.peek !== false,
+    fold: obj.fold === true,
     theme: clampNumber(obj.theme, DEFAULT_PREFS.theme, 0, THEMES.length - 1),
-    glass: clampNumber(obj.glass, DEFAULT_PREFS.glass, 55, 100),
+    glass: clampNumber(obj.glass, DEFAULT_PREFS.glass, 50, 100),
     motion: clampNumber(obj.motion, DEFAULT_PREFS.motion, 60, 150),
     stars: typeof obj.stars === "boolean" ? obj.stars : DEFAULT_PREFS.stars,
     calm: typeof obj.calm === "boolean" ? obj.calm : DEFAULT_PREFS.calm,
@@ -85,13 +104,20 @@ export function normalizePrefs(raw: unknown): Prefs {
         ? obj.hideFullscreen
         : DEFAULT_PREFS.hideFullscreen,
     monitor: clampNumber(obj.monitor, DEFAULT_PREFS.monitor, 0, 16),
-    focusMinutes: clampNumber(obj.focusMinutes, DEFAULT_PREFS.focusMinutes, 5, 90),
+    focusMinutes: clampNumber(
+      obj.focusMinutes,
+      DEFAULT_PREFS.focusMinutes,
+      5,
+      90,
+    ),
   };
 }
 
 export function readPrefs(storage?: Pick<Storage, "getItem">): Prefs {
   try {
-    const store = storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
+    const store =
+      storage ??
+      (typeof localStorage !== "undefined" ? localStorage : undefined);
     if (!store) return DEFAULT_PREFS;
     const raw = store.getItem("pawIsland");
     if (!raw) return DEFAULT_PREFS;
@@ -101,9 +127,14 @@ export function readPrefs(storage?: Pick<Storage, "getItem">): Prefs {
   }
 }
 
-export function writePrefs(prefs: Prefs, storage?: Pick<Storage, "setItem">): void {
+export function writePrefs(
+  prefs: Prefs,
+  storage?: Pick<Storage, "setItem">,
+): void {
   try {
-    const store = storage ?? (typeof localStorage !== "undefined" ? localStorage : undefined);
+    const store =
+      storage ??
+      (typeof localStorage !== "undefined" ? localStorage : undefined);
     store?.setItem("pawIsland", JSON.stringify(prefs));
   } catch {
     // Ignore storage quota or private-mode restrictions.

@@ -48,15 +48,7 @@ pub fn get_autostart() -> bool {
         {
             return false;
         }
-        let exists = RegQueryValueExW(
-            hkey,
-            PCWSTR(value.as_ptr()),
-            None,
-            None,
-            None,
-            None,
-        )
-        .is_ok();
+        let exists = RegQueryValueExW(hkey, PCWSTR(value.as_ptr()), None, None, None, None).is_ok();
         let _ = RegCloseKey(hkey);
         exists
     }
@@ -74,6 +66,7 @@ pub fn set_autostart(enabled: bool) -> Result<bool, String> {
             KEY_SET_VALUE,
             &mut hkey,
         )
+        .ok()
         .map_err(|e| e.to_string())?;
 
         let result = if enabled {
@@ -81,14 +74,9 @@ pub fn set_autostart(enabled: bool) -> Result<bool, String> {
             let command = format!("\"{}\"", exe.display());
             let wide = to_wide(&command);
             let bytes = std::slice::from_raw_parts(wide.as_ptr() as *const u8, wide.len() * 2);
-            RegSetValueExW(
-                hkey,
-                PCWSTR(value.as_ptr()),
-                Some(0),
-                REG_SZ,
-                Some(bytes),
-            )
-            .map_err(|e| e.to_string())
+            RegSetValueExW(hkey, PCWSTR(value.as_ptr()), Some(0), REG_SZ, Some(bytes))
+                .ok()
+                .map_err(|e| e.to_string())
         } else {
             let _ = RegDeleteValueW(hkey, PCWSTR(value.as_ptr()));
             Ok(())

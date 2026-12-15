@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { Timeline } from "./Timeline";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   Play,
@@ -9,10 +10,41 @@ import {
   Volume2,
   VolumeX,
   FolderOpen,
-  Disc3,
+  PawPrint,
+  Cpu,
+  MemoryStick,
+  ChevronRight,
   AlignLeft,
 } from "lucide-react";
 import { formatDuration } from "../utils/petMood";
+
+function TrackName({ name }: { name: string }) {
+  const ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    const over = el.scrollWidth - el.clientWidth;
+    if (over <= 1) return;
+    const anim = el.firstElementChild!.animate(
+      [
+        { transform: "translateX(0)", offset: 0 },
+        { transform: "translateX(0)", offset: 0.18 },
+        { transform: "translateX(-" + over + "px)", offset: 0.82 },
+        { transform: "translateX(-" + over + "px)", offset: 1 },
+      ],
+      {
+        duration: Math.max(4600, over * 48),
+        direction: "alternate",
+        iterations: Infinity,
+      },
+    );
+    return () => anim.cancel();
+  }, [name]);
+  return (
+    <strong ref={ref} className="song-name">
+      <b>{name}</b>
+    </strong>
+  );
+}
 
 export interface MediaSnapshot {
   title: string;
@@ -20,6 +52,9 @@ export interface MediaSnapshot {
   cpu: number;
   ram: number;
   playing: boolean;
+  seekable?: boolean;
+  sampled?: number;
+  rate?: number;
   position: number;
   duration: number;
   artwork?: string;
@@ -33,6 +68,7 @@ interface MediaViewProps {
   hasSyncedLyrics: boolean;
   onMedia: (action: string) => void;
   onSeek: (ratio: number) => void;
+  onHub: () => void;
   onOpenFiles: () => void;
   onOpenLyrics: () => void;
 }
@@ -45,6 +81,7 @@ export function MediaView({
   hasSyncedLyrics,
   onMedia,
   onSeek,
+  onHub,
   onOpenFiles,
   onOpenLyrics,
 }: MediaViewProps) {
@@ -58,12 +95,15 @@ export function MediaView({
   const ratio = hasTimeline
     ? Math.max(0, Math.min(1, song.position / song.duration))
     : 0;
-  const canSeek = !native && hasTimeline;
+  const canSeek = (!native || !!song.seekable) && hasTimeline;
 
   return (
     <div className="media-view">
       <div className="track-row">
-        <div className={"cover" + (song.playing ? " active" : "")} aria-hidden="true">
+        <div
+          className={"cover" + (song.playing ? " active" : "")}
+          aria-hidden="true"
+        >
           <AnimatePresence mode="wait" initial={false}>
             {song.artwork && !artFailed ? (
               <motion.img
@@ -86,48 +126,40 @@ export function MediaView({
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
               >
-                <Disc3 className={song.playing ? "spin" : ""} />
+                <i className={"vinyl " + (song.playing ? "playing" : "")}>
+                  <PawPrint />
+                </i>
               </motion.span>
             )}
           </AnimatePresence>
         </div>
-        <div className="track" title={song.title || undefined}>
-          <strong>
-            {song.title || (native ? "Chưa có bài hát" : "Chọn một bài hát")}
-          </strong>
+        <motion.div
+          key={song.title + song.artist}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="track"
+          title={song.title || undefined}
+        >
+          <TrackName
+            name={
+              song.title || (native ? "Chưa có bài hát" : "Chọn một bài hát")
+            }
+          />
           <span>
             {song.artist ||
               (native ? "Âm thanh hệ thống" : "Kéo thả hoặc mở tệp nhạc")}
           </span>
-        </div>
+        </motion.div>
       </div>
 
       <div className="timeline">
-        <button
-          type="button"
-          className={"progress-bar" + (canSeek ? " seekable" : "")}
-          aria-label="Tiến trình bài hát"
-          disabled={!canSeek}
-          onClick={(e) => {
-            if (!canSeek) return;
-            const rect = e.currentTarget.getBoundingClientRect();
-            if (rect.width <= 0) return;
-            onSeek(Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)));
-          }}
-        >
-          <span className="progress-track">
-            <span
-              className="progress-fill"
-              style={{ width: `${ratio * 100}%` }}
-            />
-          </span>
-          {canSeek && (
-            <span
-              className="progress-thumb"
-              style={{ left: `${ratio * 100}%` }}
-            />
-          )}
-        </button>
+        <Timeline
+          key={song.title + ":" + song.artist}
+          ratio={ratio}
+          duration={song.duration}
+          enabled={canSeek}
+          seek={onSeek}
+        />
         <div className="time-row">
           <span>{hasTimeline ? formatDuration(song.position) : ""}</span>
           <span>{hasTimeline ? formatDuration(song.duration) : ""}</span>
@@ -194,11 +226,16 @@ export function MediaView({
 
       <aside>
         {native ? (
-          <>
-            <span>CPU {Math.round(song.cpu)}%</span>
-            <span className="sep" aria-hidden="true">·</span>
-            <span>RAM {Math.round(song.ram)}%</span>
-          </>
+          <button
+            className="metric-link"
+            title="Mở biểu đồ hiệu năng"
+            onClick={onHub}
+          >
+            <Cpu /> CPU <b>{Math.round(song.cpu)}%</b>
+            <span />
+            <MemoryStick /> RAM <b>{Math.round(song.ram)}%</b>
+            <ChevronRight />
+          </button>
         ) : (
           <>
             <button type="button" onClick={onOpenFiles}>

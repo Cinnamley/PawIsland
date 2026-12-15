@@ -2,7 +2,14 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
+  Power,
   Settings2,
+  LayoutGrid,
+  MoonStar,
+  Headphones,
+  PawPrint,
+  Pause,
+  Play,
   ChevronDown,
   ChevronUp,
   ArrowLeft,
@@ -34,6 +41,12 @@ import { isAudioFile, readAudioFileMeta } from "./utils/audioMeta";
 import { fetchLrclibLyrics, type ParsedLyrics } from "./utils/lyrics";
 import { WEB_PREVIEW_SAMPLE, loadSampleTrackMeta } from "./utils/sampleTrack";
 import "./style.css";
+import { Sky, Hub, useStats } from "./components/Hub";
+import "./night.css";
+import "./cinema.css";
+import { useShelf, ShelfButton, ShelfView, DropHint } from "./components/Shelf";
+import { LyricPill } from "./components/Captions";
+import { currentCaption, timedLyrics, paperMoon } from "./utils/captions";
 
 const native = isTauri();
 
@@ -69,11 +82,11 @@ function ensureWebAudioGraph() {
   void audioContext.resume();
 }
 
-type PanelView = "media" | "lyrics" | "focus" | "studio";
+type PanelView = "files" | "hub" | "media" | "lyrics" | "focus" | "studio";
 
 function App() {
   const [open, expand] = useState(!native);
-  const [view, setView] = useState<PanelView>("media");
+  const [view, setView] = useState<PanelView>(native ? "media" : "lyrics");
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const [time, setTime] = useState(formatClock);
   const [happy, setHappy] = useState(false);
@@ -107,6 +120,81 @@ function App() {
   const [lyricsRetry, setLyricsRetry] = useState(0);
   const [playbackTime, setPlaybackTime] = useState(0);
 
+  const wheelTime = useRef(0);
+  const bass = useRef(0);
+  const series = useStats(song.cpu, song.ram, native);
+  const [sleepEnd, setEnd] = useState(0);
+  const [remaining, setRemaining] = useState(0);
+  const [sleepStatus, setStatus] = useState("");
+  const [notice, notify] = useState("");
+  const [peek, showPeek] = useState(false);
+  const [hovered, hover] = useState(false);
+  const prevSong = useRef("");
+  const noticeTimer = useRef(0);
+  const flash = useCallback((msg: string) => {
+    clearTimeout(noticeTimer.current);
+    notify(msg);
+    noticeTimer.current = window.setTimeout(() => notify(""), 2400);
+  }, []);
+  const revealShelf = useCallback(() => {
+    expand(true);
+    setView("files");
+  }, []);
+  const shelf = useShelf(native, revealShelf, flash);
+  const toggleShelf = () => {
+    if (open && view === "files") setView("media");
+    else revealShelf();
+  };
+  function setSleep(m: number) {
+    setEnd(m ? Date.now() + m * 60000 : 0);
+    setRemaining(m * 60);
+    setStatus("");
+    flash(m ? "Dừng sau " + m + " phút" : "Đã hủy hẹn giờ");
+  }
+  useEffect(() => {
+    if (!sleepEnd) return;
+    const id = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((sleepEnd - Date.now()) / 1000));
+      setRemaining(seconds);
+      if (seconds > 0) return;
+      clearInterval(id);
+      setEnd(0);
+      function done(ok: boolean) {
+        const msg = ok ? "Đã hết giờ" : "Không thể dừng";
+        setStatus(msg);
+        flash(msg);
+      }
+      if (native)
+        void invoke<boolean>("pause_current")
+          .then(done)
+          .catch(() => done(false));
+      else {
+        player.pause();
+        done(true);
+      }
+    }, 400);
+    return () => clearInterval(id);
+  }, [sleepEnd, flash]);
+  useEffect(() => {
+    const key = song.title + "\0" + song.artist;
+    if (!song.title || !song.playing || key === prevSong.current) return;
+    prevSong.current = key;
+    if (!open && prefs.peek) showPeek(true);
+  }, [song.title, song.artist, song.playing, open, prefs.peek]);
+  useEffect(() => {
+    if (open || !prefs.peek) {
+      showPeek(false);
+      return;
+    }
+    if (!peek) return;
+    const id = setTimeout(() => showPeek(false), 3500);
+    return () => clearTimeout(id);
+  }, [open, peek, prefs.peek, song.title]);
+  useEffect(() => {
+    if (!open || hovered || shelf.busy || shelf.incoming || !prefs.fold) return;
+    const id = setTimeout(() => expand(false), 4000);
+    return () => clearTimeout(id);
+  }, [open, hovered, prefs.fold, view, shelf.busy, shelf.incoming]);
   const mainRef = useRef<HTMLElement>(null);
   const happyTimer = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -114,6 +202,7 @@ function App() {
   const dragDepthRef = useRef(0);
   const playIdRef = useRef(0);
   const objectUrlRef = useRef<string | null>(null);
+  const pendingSeek = useRef({ until: 0, key: "" });
   const nativeAnchorRef = useRef<{ pos: number; at: number }>({
     pos: 0,
     at: performance.now(),
@@ -206,18 +295,29 @@ function App() {
       if (native) {
         invoke<MediaSnapshot>("snapshot")
           .then((snap) => {
-            nativeAnchorRef.current = {
-              pos: snap.position || 0,
-              at: performance.now(),
-            };
-            setSong(snap);
-            setPlaybackTime(snap.position || 0);
+            const now = performance.now();
+            const pending = pendingSeek.current;
+            if (
+              now < pending.until &&
+              pending.key === snap.title + "\0" + snap.artist
+            )
+              return;
+            const age = snap.sampled
+              ? Math.max(0, Date.now() / 1000 - snap.sampled)
+              : 0;
+            const pos = Math.min(
+              snap.duration,
+              snap.position + (snap.playing ? age * (snap.rate || 1) : 0),
+            );
+            nativeAnchorRef.current = { pos, at: now };
+            setSong({ ...snap, position: pos });
+            setPlaybackTime(pos);
           })
           .catch(() => {});
       }
     }
     refresh();
-    const id = window.setInterval(refresh, 1300);
+    const id = window.setInterval(refresh, native ? 500 : 1300);
 
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") expand(false);
@@ -229,6 +329,17 @@ function App() {
     };
   }, []);
 
+  const [pillWidth, measurePill] = useState(0);
+  const [custom, setCustom] = useState<{
+    track: string;
+    lyrics: ParsedLyrics;
+  } | null>(null);
+  const [lyricShift, shift] = useState(0);
+  const trackId = JSON.stringify([song.title, song.artist]);
+  useEffect(() => {
+    shift(0);
+    setCustom((old) => (old?.track === trackId ? old : null));
+  }, [trackId]);
   // Fetch synced lyrics from LRCLIB whenever the active track changes
   const trackTitle = song.title.trim();
   const trackArtist = song.artist.trim();
@@ -238,6 +349,16 @@ function App() {
       : 0;
 
   useEffect(() => {
+    if (custom?.track === trackId) {
+      setLyrics(custom.lyrics);
+      setLyricsStatus("ready");
+      return;
+    }
+    if (!native && usingSample) {
+      setLyrics(timedLyrics(paperMoon, 42));
+      setLyricsStatus("ready");
+      return;
+    }
     if (!trackTitle) {
       setLyrics(null);
       setLyricsStatus("idle");
@@ -245,6 +366,7 @@ function App() {
     }
 
     const controller = new AbortController();
+    setLyrics(null);
     setLyricsStatus("loading");
 
     fetchLrclibLyrics({
@@ -268,21 +390,42 @@ function App() {
     return () => {
       controller.abort();
     };
-  }, [trackTitle, trackArtist, roundedDuration, lyricsRetry]);
+  }, [
+    trackTitle,
+    trackArtist,
+    roundedDuration,
+    lyricsRetry,
+    usingSample,
+    custom,
+    trackId,
+  ]);
 
-  // Smooth 60fps playback clock while Lyrics view is open & audio is playing
+  const showTimed =
+    !open && prefs.pill && lyricsStatus === "ready" && !!lyrics?.lines.length;
+  // Keep interpolation running while the compact lyric capsule is visible.
   useEffect(() => {
-    if (view !== "lyrics" || !song.playing) {
+    if (
+      !song.playing ||
+      (native && !song.duration) ||
+      (!showTimed &&
+        !(open && (view === "lyrics" || (native && view === "media"))))
+    ) {
       setPlaybackTime(song.position || 0);
       return;
     }
 
     let rafId = 0;
-    const step = () => {
+    let lastFrame = 0;
+    const step = (now: number) => {
+      if (view !== "lyrics" && now - lastFrame < (showTimed ? 30 : 45)) {
+        rafId = requestAnimationFrame(step);
+        return;
+      }
+      lastFrame = now;
       if (native) {
-        const elapsed =
-          (performance.now() - nativeAnchorRef.current.at) / 1000;
-        const estimated = nativeAnchorRef.current.pos + Math.max(0, elapsed);
+        const elapsed = (performance.now() - nativeAnchorRef.current.at) / 1000;
+        const estimated =
+          nativeAnchorRef.current.pos + Math.max(0, elapsed) * (song.rate || 1);
         setPlaybackTime(
           song.duration > 0 ? Math.min(song.duration, estimated) : estimated,
         );
@@ -295,23 +438,35 @@ function App() {
     };
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
-  }, [view, song.playing, song.position, song.duration]);
+  }, [
+    showTimed,
+    open,
+    view,
+    song.playing,
+    song.position,
+    song.duration,
+    song.rate,
+  ]);
 
-  // Quiet Focus countdown loop
+  // Use a deadline so a throttled window never loses focus minutes.
   useEffect(() => {
     if (!focus.running) return;
-    const id = window.setInterval(() => {
-      setFocus((prev) => {
-        const { state, justCompleted } = tickFocus(prev, 1);
-        if (justCompleted) {
-          setCelebrateTick((n) => n + 1);
-          triggerHappy(2600);
-        }
-        return state;
-      });
-    }, 1000);
+    let last = Date.now();
+    const id = setInterval(() => {
+      const delta = Math.floor((Date.now() - last) / 1000);
+      if (delta <= 0) return;
+      last += delta * 1000;
+      setFocus((old) => tickFocus(old, delta).state);
+    }, 250);
     return () => clearInterval(id);
-  }, [focus.running, triggerHappy]);
+  }, [focus.running, focus.minutes]);
+  useEffect(() => {
+    if (focus.completed) {
+      setCelebrateTick((n) => n + 1);
+      triggerHappy(2600);
+      flash("Xong phiên rồi!");
+    }
+  }, [focus.completed, triggerHappy, flash]);
 
   // Collapse resets sub-view back to media so opening feels predictable
   useEffect(() => {
@@ -320,19 +475,47 @@ function App() {
 
   // Compute exact island dimensions and sync with Rust click-through hit-tester
   const showCompactTimer = !open && focus.running;
-  const islandWidth = open ? 452 : showCompactTimer ? 312 : 256;
-  const islandHeight = open ? 218 : 46;
-  const islandRadius = open ? 24 : 16;
+  const previewTrack = !open && peek && !notice;
+  const miniNotice = !open && !!notice;
+  const islandWidth =
+    (open
+      ? 460
+      : previewTrack
+        ? 360
+        : miniNotice
+          ? 302
+          : showCompactTimer || remaining
+            ? 312
+            : 256) + (native && !open ? 38 : 0);
+  const cinema = open && view === "lyrics";
+  const lyricTime = playbackTime + lyricShift / 1000;
+  const caption =
+    showTimed && song.playing ? currentCaption(lyrics, lyricTime) : null;
+  const hitWidth = caption ? pillWidth : 0;
+  const islandHeight = open ? (cinema || view === "files" ? 308 : 266) : 46;
+  const [docked,setDocked]=useState(true);
+  const islandRadius = open ? 26 : 16;
 
   useEffect(() => {
     if (native) {
-      void invoke("set_layout", {
-        width: islandWidth,
-        height: islandHeight,
-        radius: islandRadius,
-      }).catch(() => {});
+      const node=mainRef.current?.querySelector("section");
+      if(!node)return;
+      const sync=()=>{
+        const rect = node.getBoundingClientRect();
+        const { width, height } = rect;
+        // Snap the painted edges without resizing the observed layout.
+        const dpr = window.devicePixelRatio;
+        const offset = (v: number) => Math.round(v * dpr) / dpr - v;
+        node.style.setProperty("--panel-inset",
+          `0 ${-offset(rect.right)}px ${-offset(rect.bottom)}px ${offset(rect.left)}px`);
+        void invoke("set_layout",{width,height,radius:islandRadius,pillWidth:hitWidth,docked}).catch(()=>{});
+      };
+      const resize=new ResizeObserver(sync);
+      resize.observe(node);
+      sync();
+      return ()=>resize.disconnect();
     }
-  }, [islandWidth, islandHeight, islandRadius]);
+  }, [islandWidth, islandHeight, islandRadius, hitWidth, docked]);
 
   // Sync Windows desktop features
   useEffect(() => {
@@ -358,6 +541,9 @@ function App() {
       .then(setAutostart)
       .catch(() => {});
 
+    const hoverListener = listen<boolean>("island-hover", (e) =>
+      hover(e.payload),
+    );
     let unlistenGaze: (() => void) | undefined;
     let unlistenTray: (() => void) | undefined;
 
@@ -369,7 +555,9 @@ function App() {
     });
 
     void listen<string>("tray-action", (e) => {
-      if (e.payload === "toggle") {
+      if (e.payload === "dock-top" || e.payload === "float") {
+        setDocked(e.payload === "dock-top");
+      } else if (e.payload === "toggle") {
         expand((v) => !v);
       } else if (e.payload === "focus") {
         expand(true);
@@ -383,6 +571,7 @@ function App() {
     });
 
     return () => {
+      void hoverListener.then((fn) => fn());
       unlistenGaze?.();
       unlistenTray?.();
     };
@@ -427,10 +616,8 @@ function App() {
       setUsingSample(true);
       clearBlobUrl();
 
-      const expectedSrc = new URL(
-        WEB_PREVIEW_SAMPLE.url,
-        window.location.origin,
-      ).href;
+      const expectedSrc = new URL(WEB_PREVIEW_SAMPLE.url, window.location.href)
+        .href;
       const isAlreadyLoaded = player.src === expectedSrc;
 
       if (!isAlreadyLoaded) {
@@ -579,6 +766,14 @@ function App() {
   );
 
   function handleMedia(action: string) {
+    if (action === "up" || action === "down" || action === "mute")
+      flash(
+        action === "up"
+          ? "Tăng âm lượng"
+          : action === "down"
+            ? "Giảm âm lượng"
+            : "Bật / tắt tiếng",
+      );
     if (native) {
       void invoke("media", { action });
       return;
@@ -632,8 +827,31 @@ function App() {
   }
 
   function handleSeekTime(seconds: number) {
-    if (native) return;
     const clamped = Math.max(0, Math.min(song.duration || seconds, seconds));
+    if (native) {
+      if (!song.seekable || !song.duration || !Number.isFinite(clamped)) return;
+      const now = performance.now();
+      const request = {
+        until: now + 1500,
+        key: song.title + "\0" + song.artist,
+      };
+      pendingSeek.current = request;
+      nativeAnchorRef.current = { pos: clamped, at: now };
+      setPlaybackTime(clamped);
+      setSong((s) => ({ ...s, position: clamped }));
+      void invoke<boolean>("seek", {
+        seconds: clamped,
+        title: song.title,
+        artist: song.artist,
+      })
+        .then((ok) => {
+          if (!ok) request.until = 0;
+        })
+        .catch(() => {
+          request.until = 0;
+        });
+      return;
+    }
     if (usingSample && !player.src) {
       activateSampleTrack(false, clamped);
       return;
@@ -649,7 +867,7 @@ function App() {
   }
 
   function handleSeek(ratio: number) {
-    if (native || !Number.isFinite(song.duration) || song.duration <= 0) return;
+    if (!Number.isFinite(song.duration) || song.duration <= 0) return;
     handleSeekTime(ratio * song.duration);
   }
 
@@ -768,6 +986,24 @@ function App() {
         )}
 
         <motion.section
+          onPointerEnter={() => hover(true)}
+          onPointerLeave={() => hover(false)}
+          onWheel={(e) => {
+            if (
+              e.target instanceof Element &&
+              e.target.closest(
+                "select,input,.lyrics-plain-scroll,.settings-group,.shelf-view",
+              )
+            )
+              return;
+            if (
+              Math.abs(e.deltaY) < 1 ||
+              performance.now() - wheelTime.current < 85
+            )
+              return;
+            wheelTime.current = performance.now();
+            handleMedia(e.deltaY < 0 ? "up" : "down");
+          }}
           initial={false}
           animate={{ width: islandWidth, height: islandHeight }}
           transition={{
@@ -776,11 +1012,56 @@ function App() {
             damping: 32 * speed,
           }}
           className={open ? "open" : "closed"}
+          data-docked={native && docked}
           data-testid="island"
           data-view={view}
           data-calm={prefs.calm ? "true" : "false"}
         >
+          <AnimatePresence>
+            {caption && (
+              <LyricPill
+                key={trackId}
+                caption={caption}
+                measure={measurePill}
+                open={() => {
+                  expand(true);
+                  setView("lyrics");
+                }}
+              />
+            )}
+          </AnimatePresence>
           <div className="panel">
+            {!!shelf.incoming && <DropHint count={shelf.incoming} />}
+            {cinema && <div className="cinema-haze" aria-hidden="true" />}
+            {cinema && prefs.stars && (
+              <div className="stardust" aria-hidden="true">
+                {Array.from({ length: 24 }, (_, i) => (
+                  <i
+                    key={i}
+                    style={{
+                      left: ((i * 71) % 97) + "%",
+                      top: 13 + ((i * i * 31) % 77) + "%",
+                      animationDelay: -(i % 12) * 0.76 + "s",
+                      animationDuration: 7 + (i % 4) + "s",
+                    }}
+                  />
+                ))}
+              </div>
+            )}
+            <AnimatePresence>
+              {open && (
+                <motion.div
+                  key="night"
+                  className="night"
+                  initial={{ opacity: 0, x: -18 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.28 / speed }}
+                >
+                  <Sky stars={prefs.stars} />
+                </motion.div>
+              )}
+            </AnimatePresence>
             {open && (
               <>
                 <div className="pet-halo" aria-hidden="true" />
@@ -796,7 +1077,18 @@ function App() {
               </>
             )}
 
-            <button
+            <motion.button
+              initial={false}
+              animate={{
+                width: cinema ? 62 : open ? 192 : 52,
+                height: cinema ? 58 : open ? 180 : 46,
+                left: cinema ? 10 : open ? 0 : 12,
+              }}
+              transition={{
+                type: "spring",
+                stiffness: 335 * speed * speed,
+                damping: 29 * speed,
+              }}
               type="button"
               className="pet"
               aria-label="Xoa đầu mèo cáo"
@@ -804,6 +1096,8 @@ function App() {
               onClick={() => triggerHappy(1200)}
             >
               <Pet
+                bass={bass}
+                dance={prefs.dance && song.playing}
                 speed={speed}
                 open={open}
                 happy={happy}
@@ -813,15 +1107,92 @@ function App() {
                 celebrateTick={celebrateTick}
                 accent={theme.accent}
               />
-            </button>
+            </motion.button>
 
-            {open && prefs.stars && (
-              <div className="stars" aria-hidden="true">
-                ✦<i>✧</i>
-              </div>
+            {open && (
+              <motion.div
+                className="hub-head"
+                initial={{ opacity: 0, y: -12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.12 / speed }}
+              >
+                <button
+                  type="button"
+                  className="hub-button"
+                  title={view === "hub" ? "Quay lại nhạc" : "Mở Hub"}
+                  aria-pressed={view === "hub"}
+                  onClick={() => setView(view === "hub" ? "media" : "hub")}
+                >
+                  {view === "hub" ? <ArrowLeft /> : <LayoutGrid />}{" "}
+                  {view === "hub" ? "Nhạc" : "Hub"}
+                </button>
+                {native && (
+                  <ShelfButton
+                    count={shelf.paths.length}
+                    active={view === "files"}
+                    click={toggleShelf}
+                  />
+                )}
+                <button
+                  className="date"
+                  onClick={() => setView(remaining ? "hub" : "focus")}
+                  title={remaining ? "Hẹn dừng nhạc" : "Mở bộ đếm"}
+                >
+                  {remaining ? (
+                    <>
+                      <MoonStar />
+                      {formatFocusCountdown(remaining)}
+                    </>
+                  ) : focus.running ? (
+                    <>
+                      <Timer />
+                      {formatFocusCountdown(focus.remainingSec)}
+                    </>
+                  ) : (
+                    new Date()
+                      .toLocaleDateString("vi-VN", {
+                        weekday: "short",
+                        day: "2-digit",
+                        month: "2-digit",
+                      })
+                      .replace(",", "")
+                  )}
+                </button>
+                <AnimatePresence>
+                  {notice && view !== "files" && (
+                    <motion.span
+                      className="toast"
+                      key={notice}
+                      initial={{ opacity: 0, y: 7 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -5 }}
+                    >
+                      <PawPrint />
+                      {notice}
+                    </motion.span>
+                  )}
+                </AnimatePresence>
+              </motion.div>
             )}
 
-            <header>
+            <motion.header
+              initial={false}
+              animate={{ left: open ? 190 : 72 }}
+              transition={{
+                type: "spring",
+                stiffness: 390 * speed * speed,
+                damping: 32 * speed,
+              }}
+            >
+              {previewTrack && (
+                <button
+                  className="peek-play"
+                  title={song.playing ? "Tạm dừng" : "Phát"}
+                  onClick={() => handleMedia("play")}
+                >
+                  {song.playing ? <Pause /> : <Play />}
+                </button>
+              )}
               <button
                 type="button"
                 className="toggle"
@@ -829,15 +1200,43 @@ function App() {
                 title={open ? "Thu gọn" : "Mở PawIsland"}
                 onClick={() => expand(!open)}
               >
-                <span className="clock-wrap">
-                  <b>{time}</b>
-                  {showCompactTimer && (
-                    <em className="mini-focus" data-testid="mini-focus">
-                      {formatFocusCountdown(focus.remainingSec)}
-                    </em>
-                  )}
-                </span>
+                {previewTrack ? (
+                  <motion.span
+                    key={song.title}
+                    className="peek"
+                    initial={{ opacity: 0, x: 9 }}
+                    animate={{ opacity: 1, x: 0 }}
+                  >
+                    {song.artwork ? (
+                      <img src={song.artwork} alt="" />
+                    ) : (
+                      <Headphones />
+                    )}
+                    <span>
+                      <strong>{song.title}</strong>
+                      <small>{song.artist}</small>
+                    </span>
+                  </motion.span>
+                ) : miniNotice ? (
+                  <span className="mini-notice">{notice}</span>
+                ) : (
+                  <span className="clock-wrap">
+                    <b>{time}</b>
+                    {showCompactTimer && (
+                      <em className="mini-focus" data-testid="mini-focus">
+                        {formatFocusCountdown(focus.remainingSec)}
+                      </em>
+                    )}
+                    {!open && !showCompactTimer && remaining > 0 && (
+                      <em className="mini-focus">
+                        <MoonStar />
+                        {formatFocusCountdown(remaining)}
+                      </em>
+                    )}
+                  </span>
+                )}
                 <Spectrum
+                  bass={bass}
                   native={native}
                   player={player}
                   accent={theme.accent}
@@ -845,6 +1244,13 @@ function App() {
                 />
               </button>
 
+              {native && !open && (
+                <ShelfButton
+                  count={shelf.paths.length}
+                  active={false}
+                  click={toggleShelf}
+                />
+              )}
               {open && (
                 <>
                   <button
@@ -895,6 +1301,17 @@ function App() {
                   >
                     {view === "studio" ? <ArrowLeft /> : <Settings2 />}
                   </button>
+                  {native && (
+                    <button
+                      type="button"
+                      className="power-btn"
+                      title="Thoát PawIsland"
+                      aria-label="Thoát PawIsland"
+                      onClick={() => void invoke("quit")}
+                    >
+                      <Power />
+                    </button>
+                  )}
                 </>
               )}
 
@@ -906,72 +1323,143 @@ function App() {
               >
                 {open ? <ChevronUp /> : <ChevronDown />}
               </button>
-            </header>
-
-            {open && (
-              <article>
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={view}
-                    className="view-shell"
-                    initial={{ opacity: 0, y: 6, scale: 0.988 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -4, scale: 0.99 }}
-                    transition={{
-                      duration: 0.18 / speed,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                  >
-                    {view === "studio" ? (
-                      <SettingsView
-                        native={native}
-                        prefs={prefs}
-                        monitors={monitors}
-                        autostart={autostart}
-                        onSave={savePrefs}
-                        onSelectMonitor={handleSelectMonitor}
-                        onToggleAutostart={handleToggleAutostart}
-                        onQuit={() => void invoke("quit")}
-                      />
-                    ) : view === "focus" ? (
-                      <FocusView
-                        focus={focus}
-                        onSelectPreset={(m) => {
-                          savePrefs({ ...prefs, focusMinutes: m });
-                          setFocus(selectFocusPreset(m));
-                        }}
-                        onToggle={() => setFocus((prev) => toggleFocus(prev))}
-                        onReset={() => setFocus((prev) => resetFocus(prev))}
-                      />
-                    ) : view === "lyrics" ? (
-                      <LyricsView
-                        native={native}
-                        song={song}
-                        playbackTime={playbackTime}
-                        lyrics={lyrics}
-                        status={lyricsStatus}
-                        calm={prefs.calm}
-                        onTogglePlay={() => handleMedia("play")}
-                        onSeekTime={handleSeekTime}
-                        onRetry={() => setLyricsRetry((n) => n + 1)}
-                      />
-                    ) : (
-                      <MediaView
-                        native={native}
-                        song={song}
-                        muted={muted}
-                        fileCount={files.length}
-                        hasSyncedLyrics={hasSyncedLyrics}
-                        onMedia={handleMedia}
-                        onSeek={handleSeek}
-                        onOpenFiles={() => inputRef.current?.click()}
-                        onOpenLyrics={() => setView("lyrics")}
-                      />
-                    )}
-                  </motion.div>
-                </AnimatePresence>
-              </article>
+            </motion.header>
+            {!open && song.duration > 0 && (
+              <div
+                className="mini-track"
+                style={{
+                  transform:
+                    "scaleX(" +
+                    Math.min(1, Math.max(0, song.position / song.duration)) +
+                    ")",
+                }}
+              />
             )}
+
+            <AnimatePresence initial={false}>
+              {open && (
+                <motion.article
+                  key="content"
+                  exit={{
+                    opacity: 0,
+                    x: 20,
+                    y: 8,
+                    transition: { duration: 0.1 / speed },
+                  }}
+                  initial={{ opacity: 0, x: 14, y: 6 }}
+                  animate={{ opacity: 1, x: 0, y: 0 }}
+                  transition={{ delay: 0.1 / speed, duration: 0.23 / speed }}
+                >
+                  <AnimatePresence mode="sync" initial={false}>
+                    <motion.div
+                      key={view}
+                      className="view-shell"
+                      initial={{
+                        opacity: 0,
+                        x: view === "media" ? -20 : 20,
+                        scale: 0.965,
+                      }}
+                      animate={{ opacity: 1, x: 0, scale: 1 }}
+                      exit={{
+                        opacity: 0,
+                        x: view === "media" ? -16 : 16,
+                        scale: 0.97,
+                        pointerEvents: "none",
+                      }}
+                      transition={{
+                        duration: 0.22 / speed,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                    >
+                      {view === "files" ? (
+                        <ShelfView shelf={shelf} notice={notice} />
+                      ) : view === "hub" ? (
+                        <Hub
+                          native={native}
+                          series={series}
+                          prefs={prefs}
+                          save={savePrefs}
+                          remaining={remaining}
+                          setSleep={setSleep}
+                          focus={() => setView("focus")}
+                          focusText={formatFocusCountdown(focus.remainingSec)}
+                          status={sleepStatus}
+                        />
+                      ) : view === "studio" ? (
+                        <SettingsView
+                          native={native}
+                          prefs={prefs}
+                          monitors={monitors}
+                          autostart={autostart}
+                          onSave={savePrefs}
+                          onSelectMonitor={handleSelectMonitor}
+                          onToggleAutostart={handleToggleAutostart}
+                          onQuit={() => void invoke("quit")}
+                        />
+                      ) : view === "focus" ? (
+                        <FocusView
+                          focus={focus}
+                          onSelectPreset={(m) => {
+                            savePrefs({ ...prefs, focusMinutes: m });
+                            setFocus(selectFocusPreset(m));
+                          }}
+                          onToggle={() => setFocus((prev) => toggleFocus(prev))}
+                          onReset={() => setFocus((prev) => resetFocus(prev))}
+                        />
+                      ) : view === "lyrics" ? (
+                        <LyricsView
+                          native={native}
+                          song={song}
+                          playbackTime={playbackTime}
+                          shift={lyricShift}
+                          onShift={shift}
+                          pill={prefs.pill}
+                          togglePill={() =>
+                            savePrefs({ ...prefs, pill: !prefs.pill })
+                          }
+                          onLoadLrc={async (file) => {
+                            try {
+                              if (file.size > 1500000) throw Error();
+                              const parsed = timedLyrics(
+                                await file.text(),
+                                song.duration,
+                              );
+                              if (!parsed) throw Error();
+                              setCustom({ track: trackId, lyrics: parsed });
+                              shift(0);
+                              flash("Đã nạp lời");
+                            } catch {
+                              flash("LRC không hợp lệ");
+                            }
+                          }}
+                          lyrics={lyrics}
+                          status={lyricsStatus}
+                          calm={prefs.calm}
+                          onTogglePlay={() => handleMedia("play")}
+                          onSeekTime={handleSeekTime}
+                          onRetry={() => setLyricsRetry((n) => n + 1)}
+                        />
+                      ) : (
+                        <MediaView
+                          native={native}
+                          song={
+                            native ? { ...song, position: playbackTime } : song
+                          }
+                          muted={muted}
+                          fileCount={files.length}
+                          hasSyncedLyrics={hasSyncedLyrics}
+                          onMedia={handleMedia}
+                          onSeek={handleSeek}
+                          onHub={() => setView("hub")}
+                          onOpenFiles={() => inputRef.current?.click()}
+                          onOpenLyrics={() => setView("lyrics")}
+                        />
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </motion.article>
+              )}
+            </AnimatePresence>
           </div>
         </motion.section>
       </main>

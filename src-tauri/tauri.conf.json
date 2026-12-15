@@ -1,6 +1,6 @@
 {
   "productName": "PawIsland",
-  "version": "0.3.0",
+  "version": "0.7.3",
   "identifier": "app.cin.pawisland",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -12,6 +12,7 @@
     "windows": [
       {
         "label": "main",
+        "dragDropEnabled": true,
         "title": "PawIsland",
         "width": 500,
         "height": 350,

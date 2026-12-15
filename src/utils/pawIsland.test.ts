@@ -87,7 +87,7 @@ test("focusTimer transitions through start, tick, completion, and reset", () => 
 test("normalizePrefs migrates legacy saved settings and clamps out-of-range values", () => {
   const migrated = normalizePrefs({ theme: 99, glass: 10, motion: 999, stars: false });
   assert.equal(migrated.theme, 3);
-  assert.equal(migrated.glass, 55);
+  assert.equal(migrated.glass, 50);
   assert.equal(migrated.motion, 150);
   assert.equal(migrated.stars, false);
   assert.equal(migrated.calm, DEFAULT_PREFS.calm);
@@ -128,4 +128,22 @@ test("parseId3v2 extracts UTF-8 title and artist frames and falls back cleanly",
   const parsed = parseId3v2(tag.buffer, "fallback.mp3");
   assert.equal(parsed.title, "Night Fox");
   assert.equal(parsed.artist, "Kemono Lo-Fi");
+});
+
+test("Hub preferences migrate without enabling automatic collapse", () => {
+  const old=normalizePrefs({theme:1, motion:125});
+  assert.equal(old.dance,true);
+  assert.equal(old.peek,true);
+  assert.equal(old.fold,false);
+  const custom=normalizePrefs({...old,dance:false,peek:false,fold:true});
+  assert.deepEqual(custom,{...old,dance:false,peek:false,fold:true});
+});
+
+test("focus countdown catches up after suspension and completes once", () => {
+  const started=toggleFocus(createFocusState(15));
+  const resumed=tickFocus(started,825);
+  assert.equal(resumed.state.remainingSec,75);
+  const end=tickFocus(resumed.state,100);
+  assert.equal(end.justCompleted,true);
+  assert.equal(tickFocus(end.state,1).justCompleted,false);
 });

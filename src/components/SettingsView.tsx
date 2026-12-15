@@ -33,7 +33,7 @@ export function SettingsView({
   const [tab, setTab] = useState<"look" | "system">("look");
   const currentTheme = THEMES[prefs.theme] || THEMES[3];
 
-  const glassPct = ((prefs.glass - 55) / (100 - 55)) * 100;
+  const glassPct = ((prefs.glass - 50) / (100 - 50)) * 100;
   const motionPct = ((prefs.motion - 60) / (150 - 60)) * 100;
 
   return (
@@ -131,7 +131,7 @@ export function SettingsView({
             <span>Độ đục</span>
             <input
               type="range"
-              min={55}
+              min={50}
               max={100}
               value={prefs.glass}
               style={{ "--val": `${glassPct}%` } as React.CSSProperties}

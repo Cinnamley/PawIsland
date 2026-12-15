@@ -9,6 +9,8 @@ export interface GlobalGaze {
 }
 
 export interface PetProps {
+  bass: { current: number };
+  dance: boolean;
   happy: boolean;
   open: boolean;
   speed: number;

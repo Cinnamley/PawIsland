@@ -373,7 +373,9 @@ export function mount(canvas, options) {
   }
 
   let lastT = performance.now();
-  let elapsed = 0;
+  let elapsed = 0,
+    pulse = 0,
+    bassFloor = 0;
 
   function loop(now) {
     if (stopped) return;
@@ -519,7 +521,9 @@ export function mount(canvas, options) {
 
     if (!state.hasPointer && !activeGlobalGaze) {
       tgtGx = (state.saccadeX * 12 + Math.sin(u) * 4.5 * swayScale) * moodScale;
-      tgtGy = (state.saccadeY * 6.5 + Math.cos(u * 1.3) * 2.0 * swayScale) * moodScale;
+      tgtGy =
+        (state.saccadeY * 6.5 + Math.cos(u * 1.3) * 2.0 * swayScale) *
+        moodScale;
       tgtHx += state.saccadeX * 4.5 * moodScale;
       tgtHrot += state.saccadeX * 1.7 * moodScale;
     }
@@ -549,23 +553,37 @@ export function mount(canvas, options) {
       tgtHrot += Math.sin(elapsed * 5.6) * rotAmp;
     }
 
+    const low = options.current.dance ? options.current.bass.current : 0;
+    bassFloor += (low - bassFloor) * (1 - Math.exp(-dt * 3));
+    pulse = Math.max(
+      pulse * Math.exp(-dt * 9),
+      Math.min(1, Math.max(0, low - bassFloor) * 2.8),
+    );
+    if (!state.pointerDown && !isSleepy && options.current.dance) {
+      tgtHy += pulse * (calm ? 9 : 19);
+      tgtHrot += Math.sin(elapsed * 3.5) * pulse * (calm ? 2 : 4);
+    }
     tgtHy += petSquish * 14;
     tgtHrot += petLean;
 
     const gx = stepSpring(sp.gx, tgtGx, dt);
     const gy = stepSpring(sp.gy, tgtGy, dt);
-    const catchX = stepSpring(sp.catchX, gx * 0.28 + Math.sin(elapsed * 2.4) * 1.2, dt);
-    const catchY = stepSpring(sp.catchY, gy * 0.25 + Math.cos(elapsed * 1.9) * 1.0, dt);
+    const catchX = stepSpring(
+      sp.catchX,
+      gx * 0.28 + Math.sin(elapsed * 2.4) * 1.2,
+      dt,
+    );
+    const catchY = stepSpring(
+      sp.catchY,
+      gy * 0.25 + Math.cos(elapsed * 1.9) * 1.0,
+      dt,
+    );
     const hx = stepSpring(sp.hx, tgtHx, dt);
     const hy = stepSpring(sp.hy, tgtHy, dt);
     const hrot = stepSpring(sp.hrot, tgtHrot, dt);
     const sq = stepSpring(sp.squint, wantSquint, dt);
     const bl = stepSpring(sp.blink, blinkRaw, dt);
-    const droop = stepSpring(
-      sp.droop,
-      isSleepy ? 1 : isTired ? 0.65 : 0,
-      dt,
-    );
+    const droop = stepSpring(sp.droop, isSleepy ? 1 : isTired ? 0.65 : 0, dt);
     const blush = stepSpring(
       sp.blush,
       clamp(sq * 0.85 + petSquish * 0.55, 0, 1),
@@ -573,21 +591,13 @@ export function mount(canvas, options) {
     );
 
     // 2-bone pendulum sway chains for fluffy kemono hair & shark-hat strap
-    const bh = stepPendulumChain(
-      chains.backHair,
-      -hx * 1.45 - hrot * 2.35,
-      dt,
-    );
+    const bh = stepPendulumChain(chains.backHair, -hx * 1.45 - hrot * 2.35, dt);
     const fh = stepPendulumChain(
       chains.frontHair,
       -hx * 0.95 - hrot * 1.75,
       dt,
     );
-    const st = stepPendulumChain(
-      chains.strap,
-      -hx * 1.95 - hrot * 4.1,
-      dt,
-    );
+    const st = stepPendulumChain(chains.strap, -hx * 1.95 - hrot * 4.1, dt);
     const hatLagY = stepSpring(sp.hatLag, hy + petSquish * 5, dt);
 
     const earDroop = isTired ? -9.5 : isSleepy ? -5.5 : 0;

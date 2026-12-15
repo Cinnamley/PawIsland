@@ -1,7 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
 mod desktop;
+mod files;
+mod recent;
+mod shelf;
 mod spectrum;
+mod thumb;
 
 use std::{
     sync::{
@@ -36,24 +40,31 @@ struct Snapshot {
     title: String,
     artist: String,
     playing: bool,
+    seekable: bool,
+    rate: f64,
     position: f64,
+    sampled: f64,
     duration: f64,
     artwork: Option<String>,
 }
 
 #[derive(Clone, Copy)]
 struct Layout {
+    docked: bool,
     width: f64,
     height: f64,
     radius: f64,
+    pill_width: f64,
 }
 
 impl Default for Layout {
     fn default() -> Self {
         Self {
+            docked: true,
             width: 256.,
             height: 46.,
             radius: 16.,
+            pill_width: 0.,
         }
     }
 }
@@ -88,26 +99,138 @@ fn read_thumbnail(session: &MediaSession) -> Option<String> {
     desktop::bytes_to_data_uri(&bytes)
 }
 
-fn read_timeline(session: &MediaSession) -> (f64, f64) {
-    let Ok(tl) = session.GetTimelineProperties() else {
-        return (0., 0.);
-    };
-    let pos = tl.Position().map(|t| t.Duration as f64 / 10_000_000.).unwrap_or(0.);
-    let end = tl.EndTime().map(|t| t.Duration as f64 / 10_000_000.).unwrap_or(0.);
-    (pos.max(0.), end.max(0.))
+fn now_seconds() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs_f64()
+}
+
+struct Apartment;
+impl Drop for Apartment {
+    fn drop(&mut self) {
+        unsafe {
+            windows::Win32::System::WinRT::RoUninitialize();
+        }
+    }
+}
+impl Apartment {
+    fn initialize() -> Option<Self> {
+        unsafe { RoInitialize(RO_INIT_MULTITHREADED) }
+            .ok()
+            .map(|_| Apartment)
+    }
+}
+
+#[tauri::command]
+async fn pause_current() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || -> windows::core::Result<bool> {
+        let _apartment = Apartment::initialize();
+        let session = Sessions::RequestAsync()?.get()?.GetCurrentSession()?;
+        if session.GetPlaybackInfo()?.PlaybackStatus()? != Status::Playing {
+            return Ok(true);
+        }
+        session.TryPauseAsync()?.get()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn seek(seconds: f64, title: String, artist: String) -> Result<bool, String> {
+    if !seconds.is_finite() || seconds < 0. {
+        return Ok(false);
+    }
+    tauri::async_runtime::spawn_blocking(move || -> windows::core::Result<bool> {
+        let _apartment = Apartment::initialize();
+        let session = Sessions::RequestAsync()?.get()?.GetCurrentSession()?;
+        let props = session.TryGetMediaPropertiesAsync()?.get()?;
+        if props.Title()?.to_string() != title
+            || props.Artist()?.to_string() != artist
+            || !session
+                .GetPlaybackInfo()?
+                .Controls()?
+                .IsPlaybackPositionEnabled()?
+        {
+            return Ok(false);
+        }
+        let tl = session.GetTimelineProperties()?;
+        let start = tl.StartTime()?.Duration;
+        let end = tl.EndTime()?.Duration;
+        if end <= start {
+            return Ok(false);
+        }
+        let target = start
+            .saturating_add((seconds * 1e7).round() as i64)
+            .min(end);
+        session.TryChangePlaybackPositionAsync(target)?.get()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|e| e.to_string())
 }
 
 fn track(
     manager: &Sessions,
     last_key: &mut String,
     last_art: &mut Option<String>,
-) -> windows::core::Result<(String, String, bool, f64, f64, Option<String>)> {
+) -> windows::core::Result<(
+    String,
+    String,
+    bool,
+    f64,
+    f64,
+    bool,
+    f64,
+    f64,
+    Option<String>,
+)> {
     let session = manager.GetCurrentSession()?;
     let props = session.TryGetMediaPropertiesAsync()?.get()?;
     let title = props.Title()?.to_string();
     let artist = props.Artist()?.to_string();
     let playing = session.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing;
-    let (position, duration) = read_timeline(&session);
+    let info = session.GetPlaybackInfo()?;
+    let rate = info
+        .PlaybackRate()
+        .and_then(|v| v.Value())
+        .ok()
+        .filter(|v| v.is_finite() && *v > 0.)
+        .unwrap_or(1.);
+    let seekable = info
+        .Controls()
+        .and_then(|v| v.IsPlaybackPositionEnabled())
+        .unwrap_or(false);
+    let sampled = now_seconds();
+    let (position, duration) = session
+        .GetTimelineProperties()
+        .map(|tl| {
+            let start = tl.StartTime().map(|v| v.Duration).unwrap_or(0);
+            let duration = tl
+                .EndTime()
+                .map(|v| v.Duration.saturating_sub(start))
+                .unwrap_or(0)
+                .max(0) as f64
+                / 1e7;
+            let pos = tl
+                .Position()
+                .map(|v| v.Duration.saturating_sub(start))
+                .unwrap_or(0)
+                .max(0) as f64
+                / 1e7;
+            let age = tl
+                .LastUpdatedTime()
+                .map(|v| sampled - (v.UniversalTime as f64 / 1e7 - 11644473600.))
+                .unwrap_or(0.);
+            let delta = if playing && age >= 0. && age <= duration {
+                age * rate
+            } else {
+                0.
+            };
+            ((pos + delta).min(duration), duration)
+        })
+        .unwrap_or_default();
 
     let key = format!("{title}\0{artist}");
     if *last_key != key {
@@ -115,7 +238,17 @@ fn track(
         *last_art = read_thumbnail(&session);
     }
 
-    Ok((title, artist, playing, position, duration, last_art.clone()))
+    Ok((
+        title,
+        artist,
+        playing,
+        position,
+        duration,
+        seekable,
+        rate,
+        sampled,
+        last_art.clone(),
+    ))
 }
 
 fn sample(data: Shared) {
@@ -130,10 +263,11 @@ fn sample(data: Shared) {
     loop {
         sys.refresh_cpu_usage();
         sys.refresh_memory();
-        let (title, artist, playing, position, duration, artwork) = manager
-            .as_ref()
-            .and_then(|m| track(m, &mut last_key, &mut last_art).ok())
-            .unwrap_or_default();
+        let (title, artist, playing, position, duration, seekable, rate, sampled, artwork) =
+            manager
+                .as_ref()
+                .and_then(|m| track(m, &mut last_key, &mut last_art).ok())
+                .unwrap_or_default();
 
         *data.lock().unwrap() = Snapshot {
             cpu: sys.global_cpu_usage(),
@@ -141,11 +275,14 @@ fn sample(data: Shared) {
             title,
             artist,
             playing,
+            seekable,
+            rate,
+            sampled,
             position,
             duration,
             artwork,
         };
-        thread::sleep(Duration::from_millis(1300));
+        thread::sleep(Duration::from_millis(650));
     }
 }
 
@@ -172,12 +309,56 @@ fn quit(app: tauri::AppHandle) {
 }
 
 #[tauri::command]
-fn set_layout(state: State<SharedLayout>, width: f64, height: f64, radius: f64) {
-    *state.lock().unwrap() = Layout {
+fn set_layout(
+    window: WebviewWindow,
+    state: State<SharedLayout>,
+    width: f64,
+    height: f64,
+    radius: f64,
+    pill_width: f64,
+    docked: bool,
+) {
+    let layout = Layout {
+        docked,
         width: width.clamp(120., 500.),
         height: height.clamp(36., 340.),
         radius: radius.clamp(8., 32.),
+        pill_width: pill_width.clamp(0., 460.),
     };
+    shape(&window, layout);
+    *state.lock().unwrap() = layout;
+}
+
+fn shape(w: &WebviewWindow, l: Layout) {
+    use windows::Win32::Graphics::Gdi::*;
+    let (Ok(hwnd), Ok(scale)) = (w.hwnd(), w.scale_factor()) else {
+        return;
+    };
+    let px = |v: f64| (v * scale).round() as i32;
+    unsafe {
+        // Leave one physical pixel for WebView antialiasing at fractional DPI.
+        let region = |width: f64, y: f64, height: f64, r: f64| {
+            CreateRoundRectRgn(
+                px(250. - width / 2.) - 1,
+                px(y) - 1,
+                px(250. + width / 2.) + 2,
+                px(y + height) + 2,
+                px(r * 2.),
+                px(r * 2.),
+            )
+        };
+        // Put the upper arcs outside the client area when attached to the top edge.
+        let extra = if l.docked { l.radius } else { 0. };
+        let main = region(l.width, -extra, l.height + extra, l.radius);
+        if l.pill_width > 0. {
+            let lyric = region(l.pill_width, 54., 38., 19.);
+            CombineRgn(Some(main), Some(main), Some(lyric), RGN_OR);
+            let _ = DeleteObject(lyric.into());
+        }
+        if SetWindowRgn(windows::Win32::Foundation::HWND(hwnd.0), Some(main), true) == 0 {
+            let _ = DeleteObject(main.into());
+        }
+    }
 }
 
 #[tauri::command]
@@ -203,6 +384,7 @@ fn snap_to_monitor(w: &WebviewWindow, index: usize) -> tauri::Result<()> {
             m.position().x + (m.size().width as i32 - w.outer_size()?.width as i32) / 2,
             m.position().y,
         ))?;
+        let _ = w.emit("tray-action", "dock-top");
     }
     Ok(())
 }
@@ -244,13 +426,28 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let toggle = MenuItem::with_id(app, "toggle", "Mở / Thu gọn", true, None::<&str>)?;
     let focus = MenuItem::with_id(app, "focus", "Tập trung yên tĩnh", true, None::<&str>)?;
     let settings = MenuItem::with_id(app, "settings", "Tuỳ chỉnh", true, None::<&str>)?;
+    let position = MenuItem::with_id(app, "place", "Đổi vị trí trên / dưới", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Thoát PawIsland", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&toggle, &focus, &settings, &quit_item])?;
+    let menu = Menu::with_items(app, &[&toggle, &focus, &settings, &position, &quit_item])?;
 
     let mut builder = TrayIconBuilder::new()
         .menu(&menu)
         .tooltip("PawIsland")
         .on_menu_event(|app, event| match event.id.as_ref() {
+            "place" => {
+                if let Some(w) = app.get_webview_window("main") {
+                    if let (Ok(Some(m)), Ok(p), Ok(size)) =
+                        (w.current_monitor(), w.outer_position(), w.outer_size())
+                    {
+                        let top = m.position().y;
+                        let bottom = top + (m.size().height as i32 - size.height as i32).max(0);
+                        let y = if p.y == top { bottom } else { top };
+                        if w.set_position(PhysicalPosition::new(p.x, y)).is_ok() {
+                            let _ = w.emit("tray-action", if y == top { "dock-top" } else { "float" });
+                        }
+                    }
+                }
+            }
             "quit" => app.exit(0),
             id @ ("toggle" | "focus" | "settings") => {
                 if let Some(w) = app.get_webview_window("main") {
@@ -286,18 +483,30 @@ fn main() {
     let data = Shared::default();
     let meter = audio::Meter::default();
     let layout = SharedLayout::default();
+    let files = files::SharedFiles::default();
     let hide_fullscreen = Arc::new(AtomicBool::new(true));
 
     tauri::Builder::default()
         .manage(data.clone())
+        .manage(files.clone())
         .manage(meter.clone())
         .manage(layout.clone())
         .manage(hide_fullscreen.clone())
         .invoke_handler(tauri::generate_handler![
             audio::spectrum,
+            files::shelf_list,
+            files::shelf_drag,
+            files::shelf_thumb,
+            files::shelf_forget,
+            files::recent_choose,
+            files::recent_list,
+            files::recent_stop,
+            files::shelf_pin,
             snapshot,
             media,
             quit,
+            seek,
+            pause_current,
             set_layout,
             set_hide_fullscreen,
             monitors,
@@ -307,8 +516,9 @@ fn main() {
         ])
         .setup(move |app| {
             let w = app.get_webview_window("main").unwrap();
+            files::install(&w, files.clone())?;
             let _ = snap_to_monitor(&w, 0);
-            w.set_ignore_cursor_events(true)?;
+            shape(&w, Layout::default());
             w.show()?;
             let _ = setup_tray(app);
 
@@ -320,6 +530,7 @@ fn main() {
             thread::spawn(move || {
                 let mut ignored = true;
                 let mut hidden_for_fs = false;
+                // Native file drags use OLE mouse capture, independent of web pointer events.
                 let mut tick: u32 = 0;
                 let mut last_gaze: (f64, f64, bool) = (0., 0., false);
 
@@ -334,9 +545,11 @@ fn main() {
                         if should_hide != hidden_for_fs {
                             hidden_for_fs = should_hide;
                             if hidden_for_fs {
+                                let _ = w.emit("island-hover", false);
                                 let _ = w.hide();
                             } else {
                                 let _ = w.show();
+                                let _ = w.emit("island-hover", !ignored);
                             }
                         }
                     }
@@ -352,10 +565,20 @@ fn main() {
                         let (x, y) = ((c.x - p.x as f64) / s - 250., (c.y - p.y as f64) / s);
                         let half = l.width / 2.;
                         let dx = (x.abs() - half + l.radius).max(0.);
-                        let dy = (y - l.height + l.radius).max(0.);
-                        let outside = y < 0. || dx * dx + dy * dy > l.radius * l.radius;
-                        if ignored != outside && w.set_ignore_cursor_events(outside).is_ok() {
+                        let dy = if l.docked {
+                            (y - l.height + l.radius).max(0.)
+                        } else {
+                            ((y - l.height / 2.).abs() - l.height / 2. + l.radius).max(0.)
+                        };
+                        // Separate 38px lyric capsule beneath the 46px compact island. The 8px gap stays click-through.
+                        let px = (x.abs() - l.pill_width * 0.5 + 19.).max(0.);
+                        let py = y - 73.;
+                        let in_caption = l.pill_width > 0. && px * px + py * py <= 19. * 19.;
+                        let outside =
+                            !in_caption && (y < 0. || dx * dx + dy * dy > l.radius * l.radius);
+                        if ignored != outside {
                             ignored = outside;
+                            let _ = w.emit("island-hover", !outside);
                         }
 
                         // Soft global gaze tracking (~16Hz when cursor moves near top zone)

@@ -1,0 +1,570 @@
+/* PawIsland • Night sky */
+.panel {
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, var(--accent) 6%, var(--bg)),
+    var(--bg) 55%,
+    color-mix(in srgb, var(--bg) 95%, black)
+  );
+  transition: border-radius 0.3s;
+}
+.open .panel {
+  border-radius: 0 0 26px 26px;
+}
+.night {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 208px;
+  mask-image: linear-gradient(to right, black 60%, transparent 99%);
+  pointer-events: none;
+}
+.habitat {
+  height: 266px;
+  width: 202px;
+  display: block;
+}
+.habitat :is(circle:not(:first-of-type), use[href="#shine"]) {
+  animation: glint calc(3s / var(--speed)) ease-in-out infinite alternate;
+}
+@keyframes glint {
+  from {
+    opacity: 0.22;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.wisps {
+  animation: drift 16s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  from {
+    transform: translateX(-9px);
+  }
+  to {
+    transform: translateX(12px);
+  }
+}
+.comet {
+  animation: comet 10s infinite linear;
+  opacity: 0;
+}
+@keyframes comet {
+  0%,
+  80% {
+    opacity: 0;
+    transform: translate(176px, 38px);
+  }
+  81% {
+    opacity: 0.8;
+  }
+  86%,
+  100% {
+    opacity: 0;
+    transform: translate(23px, 98px);
+  }
+}
+.pet {
+  transform-origin: bottom center;
+}
+.pet-halo {
+  bottom: -15px;
+  background: radial-gradient(
+    ellipse at 50% 50%,
+    var(--accent),
+    transparent 70%
+  );
+  opacity: 0.3;
+}
+.hub-head {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  width: 162px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hub-button,
+.date {
+  font-size: 12px;
+  height: 27px;
+  border-radius: 16px;
+  color: white;
+}
+.hub-button {
+  padding: 0 11px;
+  letter-spacing: 0.15px;
+  font-weight: 600;
+  background: #ffffff15;
+  box-shadow: inset 0 0 0 1px #ffffff1c;
+}
+.hub-button:hover,
+.hub-button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--ink);
+}
+.hub-button svg,
+.date svg,
+.mini-focus svg,
+.toast svg {
+  width: 14px;
+  height: 14px;
+}
+.date {
+  font-size: 11px;
+  font-weight: 500;
+  color: #eef0ff;
+  font-variant-numeric: tabular-nums;
+  gap: 4px;
+}
+.toast {
+  position: absolute;
+  top: 39px;
+  right: 1px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 16px;
+  background: #15182ae8;
+  color: #fff;
+  font-size: 11px;
+  pointer-events: none;
+}
+.toast svg {
+  color: var(--accent);
+}
+.open header {
+  right: 14px;
+  height: 48px;
+  gap: 3px;
+}
+.open header button:not(.toggle) {
+  width: 25px;
+  min-width: 25px;
+  height: 27px;
+  border-radius: 8px;
+}
+.open header .accent-btn {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.open .wave-canvas {
+  width: 53px;
+}
+.open .toggle {
+  gap: 4px;
+  padding-right: 3px;
+}
+.open .toggle b {
+  font-size: 14px;
+}
+.open article {
+  top: 55px;
+  left: 190px;
+  width: 254px;
+  height: 196px;
+}
+.view-shell {
+  position: absolute;
+  inset: 0;
+}
+.media-view .track-row {
+  height: 56px;
+  gap: 12px;
+}
+.media-view .cover {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+}
+.cover:has(.vinyl) {
+  background: none;
+  box-shadow: none;
+  overflow: visible;
+}
+.cover-fallback:has(.vinyl) {
+  background: none;
+  width: 100%;
+  height: 100%;
+}
+.vinyl {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 51px;
+  height: 51px;
+  border-radius: 100%;
+  background:
+    repeating-radial-gradient(
+      circle,
+      transparent 0 1px,
+      #ffffff14 1px 1.6px,
+      transparent 2.4px
+    ),
+    conic-gradient(
+      #0f1020,
+      #555774 14%,
+      #0b0c17 24% 49%,
+      #494967 65%,
+      #0a0c18 78%,
+      #0f1020
+    );
+  box-shadow:
+    0 3px 7px #03051275,
+    0 0 0 1px #ffffff38;
+  animation: spin 9s linear infinite paused;
+}
+.vinyl.playing {
+  animation-play-state: running;
+}
+.vinyl:before {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+.cover .vinyl svg {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  color: var(--ink);
+  fill: currentColor;
+}
+.track strong {
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.28px;
+}
+.track span {
+  margin-top: 4px;
+  color: #c1c6de;
+}
+.timeline {
+  margin-top: 12px;
+}
+input.scrub {
+  height: 15px;
+  opacity: 1;
+}
+input.scrub::-webkit-slider-thumb {
+  background: var(--accent);
+  box-shadow: 0 0 8px #ffffff44;
+  transition: transform 0.15s;
+}
+input.scrub:not(:disabled):hover::-webkit-slider-thumb {
+  transform: scale(1.35);
+}
+.time-row {
+  font-size: 11.5px;
+  color: #babfd7;
+}
+.controls {
+  margin: 7px -3px 0;
+  height: 41px;
+}
+.controls .play,
+.controls .play:hover {
+  background: var(--accent);
+  color: var(--ink);
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.controls .play:hover {
+  transform: scale(1.06);
+}
+.controls .play:active {
+  transform: scale(0.93);
+}
+.media-view aside {
+  padding-top: 8px;
+}
+aside .metric-link {
+  padding: 0 1px;
+  width: 100%;
+  font-size: 11px;
+  gap: 6px;
+  letter-spacing: 0.25px;
+}
+.metric-link b {
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+}
+.metric-link svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.metric-link span {
+  flex: 1;
+}
+.metric-link svg:nth-last-of-type(2) {
+  color: #87e3c9;
+}
+.metric-link svg:last-child {
+  margin-left: 9px;
+  color: #c7c9da;
+}
+.mini-track {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.55s linear;
+  opacity: 0.9;
+}
+.mini-focus,
+.mini-notice,
+.peek {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mini-notice {
+  font-size: 12px;
+  color: var(--accent);
+}
+.peek {
+  min-width: 0;
+  text-align: left;
+  gap: 9px;
+}
+.peek > span {
+  min-width: 0;
+}
+.peek img,
+.peek svg {
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+  flex: none;
+}
+.peek svg {
+  width: 17px;
+  color: var(--accent);
+}
+.peek strong,
+.peek small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+}
+.peek small {
+  font-size: 10px;
+  color: #b6bfdc;
+}
+.peek-play {
+  color: var(--accent);
+  background: #ffffff0b;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+.peek-play svg {
+  fill: currentColor;
+  width: 12px;
+}
+.hub-view {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.meters,
+.shortcuts,
+.sleeps,
+.sleep-line,
+.meter > div,
+.focus-link {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.meter,
+.focus-link,
+.shortcuts button,
+.sleeps button {
+  background: #ffffff0b;
+  border: 1px solid #ffffff0e;
+  border-radius: 12px;
+}
+.meter {
+  flex: 1;
+  padding: 7px 8px 3px;
+  font-size: 11px;
+  min-width: 0;
+}
+.meter b,
+.sleep-line b,
+.focus-link b {
+  margin-left: auto;
+  font-size: 12px;
+  color: #fff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.meter > div svg {
+  height: 14px;
+  width: 14px;
+}
+.meter > svg {
+  width: 100%;
+  display: block;
+  margin-top: 2px;
+}
+.sleep-line {
+  font-size: 12px;
+  font-weight: 550;
+  padding: 3px 1px 0;
+}
+.sleep-line svg {
+  width: 15px;
+  height: 15px;
+  color: #f6d192;
+}
+.sleep-line b {
+  font-size: 11px;
+  color: #ffde9e;
+}
+.sleeps button {
+  flex: 1;
+  height: 26px;
+  border-radius: 8px;
+  font-size: 11.5px;
+}
+.sleeps button[title] {
+  flex: none;
+  width: 30px;
+}
+.shortcuts button {
+  height: 58px;
+  flex-direction: column;
+  gap: 6px;
+  position: relative;
+  flex: 1;
+  color: #c3c7db;
+  font-size: 11px;
+}
+.shortcuts button > svg {
+  width: 18px;
+  height: 18px;
+}
+.shortcuts button .check {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 11px;
+  height: 11px;
+}
+.shortcuts button[aria-pressed="true"] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.hub-view button:hover {
+  background: #ffffff18;
+}
+.focus-link {
+  height: 50px;
+  padding: 0 12px;
+  width: 100%;
+}
+.focus-clock {
+  font-size: 44px;
+  letter-spacing: -1.6px;
+  margin-top: 16px;
+}
+.focus-actions {
+  margin-top: 13px;
+}
+.focus-actions button {
+  height: 35px;
+}
+.focus-note {
+  font-size: 11px;
+}
+.settings-tabs {
+  margin-bottom: 9px;
+}
+.settings-tabs button {
+  height: 23px;
+}
+.settings-group {
+  gap: 6px;
+  min-height: 0;
+}
+.settings-group > * {
+  flex-shrink: 0;
+}
+.settings-group .options {
+  height: 27px;
+}
+.system-group {
+  padding-top: 5px;
+  gap: 10px;
+}
+.song-name {
+  overflow: hidden;
+  text-overflow: clip;
+}
+.song-name b {
+  display: block;
+  white-space: nowrap;
+  min-width: max-content;
+  font: inherit;
+}
+.open header button:not(.toggle) {
+  animation: tool-in calc(0.32s / var(--speed)) both
+    cubic-bezier(0.17, 0.8, 0.3, 1);
+}
+.open header button:nth-child(3) {
+  animation-delay: calc(0.04s / var(--speed));
+}
+.open header button:nth-child(4) {
+  animation-delay: calc(0.08s / var(--speed));
+}
+.open header button:nth-child(5) {
+  animation-delay: calc(0.12s / var(--speed));
+}
+@keyframes tool-in {
+  0%,
+  18% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.closed article {
+  pointer-events: none;
+}
+.hub-head .date:hover {
+  color: var(--accent);
+}
+/* Clip the entire animated compositing layer, including the mascot. */
+.native section::before,.native section::after {content:none}
+.native section {filter:none}
+.native section { --corner:16px; --top-corner:var(--corner); }
+.native section.open { --corner:26px; }
+.native section[data-docked="true"] { --top-corner:0px; }
+.native section .panel {
+  --corners:var(--top-corner) var(--top-corner) var(--corner) var(--corner);
+  /* Clip once so translucent corner pixels retain their coverage. */
+  inset:var(--panel-inset, 0);
+  border-radius:0;
+  clip-path:inset(0 round var(--corners));
+  background:var(--bg);
+  box-shadow:none;
+  transition:none;
+}

@@ -1,10 +1,11 @@
 {
   "name": "pawisland",
-  "version": "0.3.0",
+  "version": "0.7.3",
   "description": "",
   "main": "index.js",
   "scripts": {
     "dev": "vite",
+    "preview:build": "vite build --mode preview --outDir demo-build",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri"
   },

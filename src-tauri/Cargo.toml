@@ -1,6 +1,6 @@
 [package]
 name = "pawisland"
-version = "0.4.0"
+version = "0.7.3"
 edition = "2021"
 rust-version = "1.94"
 
@@ -8,16 +8,20 @@ rust-version = "1.94"
 tauri-build = "2"
 
 [dependencies]
+windows-core="0.61"
+image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","webp","bmp","ico"] }
 cpal = "0.16"
 rustfft = "6.4"
 tauri = { version = "2", features = ["tray-icon"] }
 serde = { version = "1", features = ["derive"] }
 sysinfo = { version = "0.35", default-features = false, features = ["system"] }
 windows = { version = "0.61", features = [
+"Win32_Graphics_Gdi","Win32_System_SystemServices","Win32_System_Com_StructuredStorage","Win32_System_DataExchange",
   "Media_Control",
   "Foundation",
   "Storage_Streams",
   "Win32_System_WinRT",
+  "Win32_System_Ole","Win32_System_Com","Win32_UI_Shell_Common","Win32_UI_WindowsAndMessaging",
   "Win32_UI_Input_KeyboardAndMouse",
   "Win32_UI_Shell",
   "Win32_System_Registry",

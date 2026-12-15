@@ -1181,3 +1181,14 @@ footer.preview-footer button:hover {
     scale: 0.65;
   }
 }
+input.scrub {
+  appearance:none; display:block; margin:0; height:14px; border:0; touch-action:none;
+  background:linear-gradient(var(--accent),var(--accent)) left center no-repeat,
+    linear-gradient(#ffffff30,#ffffff30) left center no-repeat;
+  cursor:pointer;
+}
+input.scrub:disabled {cursor:default}
+input.scrub::-webkit-slider-thumb {appearance:none;width:10px;height:10px;border-radius:50%;background:white}
+input.scrub:disabled::-webkit-slider-thumb {opacity:0}
+.open header .power-btn { color:#ffb1bd }
+.open header .power-btn:hover { background:#ff596630!important }

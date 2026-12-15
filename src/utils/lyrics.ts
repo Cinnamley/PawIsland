@@ -16,7 +16,7 @@ export interface LyricLine {
 
 export interface ParsedLyrics {
   mode: LyricSyncMode;
-  source: "lrclib";
+  source: "lrclib" | "local";
   trackName?: string;
   artistName?: string;
   lines: LyricLine[];
@@ -53,7 +53,11 @@ const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
 
 const lyricsCache = new Map<string, ParsedLyrics | null>();
 
-function parseTimestamp(minStr: string, secStr: string, fracStr?: string): number {
+function parseTimestamp(
+  minStr: string,
+  secStr: string,
+  fracStr?: string,
+): number {
   const min = Number(minStr) || 0;
   const sec = Number(secStr) || 0;
   let frac = 0;
@@ -108,7 +112,10 @@ export function segmentLineIntoTokens(text: string): string[] {
         // Merge standalone punctuation / spaces onto the neighboring token so highlights stay calm
         const merged: string[] = [];
         for (const tok of rawTokens) {
-          if (/^[\s、。,.!?！？・」』）】》]+$/.test(tok) && merged.length > 0) {
+          if (
+            /^[\s、。,.!?！？・」』）】》]+$/.test(tok) &&
+            merged.length > 0
+          ) {
             merged[merged.length - 1] += tok;
           } else if (
             merged.length > 0 &&
@@ -305,7 +312,8 @@ export function parseLrclibLyricsfile(
         const key = kv.slice(0, colonIdx).trim();
         const val = kv.slice(colonIdx + 1);
         if (key === "text") currentLine.text = unquoteYamlScalar(val);
-        else if (key === "start_ms") currentLine.start = Number(val.trim()) / 1000;
+        else if (key === "start_ms")
+          currentLine.start = Number(val.trim()) / 1000;
         else if (key === "end_ms") currentLine.end = Number(val.trim()) / 1000;
       }
       continue;
@@ -327,7 +335,8 @@ export function parseLrclibLyricsfile(
         const key = kv.slice(0, colonIdx).trim();
         const val = kv.slice(colonIdx + 1);
         if (key === "text") currentWord.text = unquoteYamlScalar(val);
-        else if (key === "start_ms") currentWord.start = Number(val.trim()) / 1000;
+        else if (key === "start_ms")
+          currentWord.start = Number(val.trim()) / 1000;
         else if (key === "end_ms") currentWord.end = Number(val.trim()) / 1000;
       }
       continue;
@@ -339,7 +348,8 @@ export function parseLrclibLyricsfile(
       const key = trimmed.slice(0, colonIdx).trim();
       const val = trimmed.slice(colonIdx + 1);
       if (key === "text") currentWord.text = unquoteYamlScalar(val);
-      else if (key === "start_ms") currentWord.start = Number(val.trim()) / 1000;
+      else if (key === "start_ms")
+        currentWord.start = Number(val.trim()) / 1000;
       else if (key === "end_ms") currentWord.end = Number(val.trim()) / 1000;
       continue;
     }
@@ -352,7 +362,8 @@ export function parseLrclibLyricsfile(
       const key = trimmed.slice(0, colonIdx).trim();
       const val = trimmed.slice(colonIdx + 1);
       if (key === "text") currentLine.text = unquoteYamlScalar(val);
-      else if (key === "start_ms") currentLine.start = Number(val.trim()) / 1000;
+      else if (key === "start_ms")
+        currentLine.start = Number(val.trim()) / 1000;
       else if (key === "end_ms") currentLine.end = Number(val.trim()) / 1000;
     }
   }
@@ -375,6 +386,7 @@ export function parseLrc(
   const rawLines: Array<{
     text: string;
     start: number;
+    end?: number;
     words?: Array<{ text: string; start: number }>;
   }> = [];
 
@@ -400,6 +412,9 @@ export function parseLrc(
 
     if (wordMatches.length > 0) {
       const words: Array<{ text: string; start: number }> = [];
+      const prefix = body.slice(0, wordMatches[0].index);
+      if (prefix.trim()) words.push({ text: prefix, start: timestamps[0] });
+      let explicitEnd: number | undefined;
       for (let wi = 0; wi < wordMatches.length; wi++) {
         const wm = wordMatches[wi];
         const wStart = parseTimestamp(wm[1], wm[2], wm[3]);
@@ -411,14 +426,27 @@ export function parseLrc(
         const wText = body.slice(textStart, textEnd);
         if (wText.length > 0) {
           words.push({ text: wText, start: wStart });
-        }
+        } else if (wi === wordMatches.length - 1) explicitEnd = wStart;
       }
-      const plainText = words.map((w) => w.text).join("").trim();
+      const plainText = words
+        .map((w) => w.text)
+        .join("")
+        .trim();
       for (const ts of timestamps) {
         rawLines.push({
           text: plainText,
           start: ts,
-          words: words.length > 0 ? words : undefined,
+          end:
+            explicitEnd === undefined
+              ? undefined
+              : explicitEnd + (ts - timestamps[0]),
+          words:
+            words.length > 0
+              ? words.map((w) => ({
+                  ...w,
+                  start: w.start + (ts - timestamps[0]),
+                }))
+              : undefined,
         });
       }
     } else {
@@ -428,6 +456,18 @@ export function parseLrc(
     }
   }
 
+  const offset =
+    Number(lrc.match(/\[offset:\s*([+-]?\d+)\s*\]/i)?.[1] ?? 0) / 1000;
+  if (offset)
+    for (const l of rawLines) {
+      l.start = Math.max(0, l.start - offset);
+      if (l.end !== undefined) l.end = Math.max(0, l.end - offset);
+      if (l.words)
+        l.words = l.words.map((w) => ({
+          ...w,
+          start: Math.max(0, w.start - offset),
+        }));
+    }
   const lines = finalizeLineEnds(rawLines, trackDuration);
   const hasWordSync = lines.some((l) => l.hasNativeWordTiming);
   return { lines, hasWordSync };
@@ -439,7 +479,12 @@ export function parseLrclibRecord(
 ): ParsedLyrics | null {
   const duration = record.duration || fallbackDuration;
 
-  if (record.instrumental && !record.syncedLyrics && !record.plainLyrics && !record.lyricsfile) {
+  if (
+    record.instrumental &&
+    !record.syncedLyrics &&
+    !record.plainLyrics &&
+    !record.lyricsfile
+  ) {
     return {
       mode: "instrumental",
       source: "lrclib",
@@ -542,7 +587,8 @@ export function pickBestLrclibCandidate(
 
   const normTitle = normalizeMatchText(query.title);
   const normArtist = normalizeMatchText(query.artist || "");
-  const wantsInstrumental = normTitle.includes("instrumental") || normTitle.includes("off vocal");
+  const wantsInstrumental =
+    normTitle.includes("instrumental") || normTitle.includes("off vocal");
 
   let best: LrclibRecord | null = null;
   let bestScore = -Infinity;
@@ -556,7 +602,9 @@ export function pickBestLrclibCandidate(
       Boolean(item.hasWordSync) ||
       Boolean(item.lyricsfile && item.lyricsfile.includes("\n  words:")) ||
       hasEnhancedWordTags(item.syncedLyrics);
-    const hasSynced = Boolean(item.syncedLyrics?.trim() || item.lyricsfile?.includes("start_ms:"));
+    const hasSynced = Boolean(
+      item.syncedLyrics?.trim() || item.lyricsfile?.includes("start_ms:"),
+    );
     const hasPlain = Boolean(item.plainLyrics?.trim());
 
     if (isWordSynced) score += 200;
@@ -567,13 +615,20 @@ export function pickBestLrclibCandidate(
     // Penalize accidental instrumental variants when searching for vocal track
     if (
       !wantsInstrumental &&
-      (item.instrumental || itemTitle.includes("instrumental") || itemTitle.includes("off vocal"))
+      (item.instrumental ||
+        itemTitle.includes("instrumental") ||
+        itemTitle.includes("off vocal"))
     ) {
       score -= 45;
     }
 
     // Duration proximity is the strongest signal for sync alignment
-    if (query.duration && query.duration > 10 && item.duration && item.duration > 10) {
+    if (
+      query.duration &&
+      query.duration > 10 &&
+      item.duration &&
+      item.duration > 10
+    ) {
       const diff = Math.abs(item.duration - query.duration);
       if (diff <= 1.5) score += 45;
       else if (diff <= 3.5) score += 32;
@@ -585,7 +640,8 @@ export function pickBestLrclibCandidate(
     // Title overlap
     if (normTitle && itemTitle) {
       if (itemTitle === normTitle) score += 28;
-      else if (itemTitle.includes(normTitle) || normTitle.includes(itemTitle)) score += 18;
+      else if (itemTitle.includes(normTitle) || normTitle.includes(itemTitle))
+        score += 18;
       else {
         const tokens = normTitle.split(" ").filter((t) => t.length >= 2);
         const hits = tokens.filter((t) => itemTitle.includes(t)).length;
@@ -596,12 +652,18 @@ export function pickBestLrclibCandidate(
     // Artist match
     if (normArtist && itemArtist) {
       if (itemArtist === normArtist) score += 22;
-      else if (itemArtist.includes(normArtist) || normArtist.includes(itemArtist)) score += 14;
+      else if (
+        itemArtist.includes(normArtist) ||
+        normArtist.includes(itemArtist)
+      )
+        score += 14;
     }
 
     // Slightly favor finer-grained synced lines (more line breaks = cleaner phrase pacing)
     if (!isWordSynced && item.syncedLyrics) {
-      const lineCount = item.syncedLyrics.split(/\r?\n/).filter((l) => l.trim()).length;
+      const lineCount = item.syncedLyrics
+        .split(/\r?\n/)
+        .filter((l) => l.trim()).length;
       score += Math.min(12, Math.floor(lineCount / 6));
     }
 
@@ -630,7 +692,8 @@ export function buildSearchQueries(title: string, artist?: string): string[] {
   const queries: string[] = [];
   const pushUnique = (q: string) => {
     const trimmed = q.replace(/\s+/g, " ").trim();
-    if (trimmed.length >= 2 && !queries.includes(trimmed)) queries.push(trimmed);
+    if (trimmed.length >= 2 && !queries.includes(trimmed))
+      queries.push(trimmed);
   };
 
   // Extract subtitle between dashes or brackets (e.g. "-Looking for Edge of Ground-" or "[Looking for Edge of Ground]")
@@ -645,7 +708,8 @@ export function buildSearchQueries(title: string, artist?: string): string[] {
     pushUnique(`${title} ${cleanArtist}`);
     if (dashSub?.[1]) pushUnique(`${dashSub[1].trim()} ${cleanArtist}`);
     if (bracketSub?.[1]) pushUnique(`${bracketSub[1].trim()} ${cleanArtist}`);
-    if (primaryPart && primaryPart !== title) pushUnique(`${primaryPart} ${cleanArtist}`);
+    if (primaryPart && primaryPart !== title)
+      pushUnique(`${primaryPart} ${cleanArtist}`);
   } else {
     pushUnique(title);
   }
@@ -740,7 +804,7 @@ export async function fetchLrclibLyrics(params: {
   });
 
   const parsed = best ? parseLrclibRecord(best, duration) : null;
-  lyricsCache.set(cacheKey, parsed);
+  if (parsed && !params.signal?.aborted) lyricsCache.set(cacheKey, parsed);
   return parsed;
 }
 
