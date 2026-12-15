@@ -4,7 +4,7 @@ Giải nén toàn bộ gói Windows vào một thư mục. Giữ WebView2Loader.
 
 ## Nghe nhạc
 
-- Khi có nhạc, bấm bìa đĩa hoặc câu hát bên dưới nút phát để mở lời. Phím L chuyển giữa nhạc và lời khi cửa sổ đang mở và nhận bàn phím.
+- Khi có nhạc, bấm bìa đĩa hoặc câu hát bên dưới nút phát để mở lời. PawIsland không còn dùng A, S, L, Space hoặc Esc làm phím tắt chung cho cửa sổ.
 - Bấm kính lúp để tìm cả câu không dấu. Bấm biểu tượng đánh dấu cạnh câu để lưu, hoặc biểu tượng bên ô tìm kiếm để lọc các câu đã lưu. Bấm một dòng để tua, nhấn Esc để đóng tìm kiếm.
 - Trong màn hình lời, rê chuột trên thanh tua để xem trước câu hát. Bấm nút lặp có số 1 để tập một câu từ 0,8 giây trở lên. Tua thủ công, đổi bài hoặc rời màn hình lời sẽ kết thúc lặp. Các thao tác tua và lặp cần trình phát hỗ trợ tua. Có thể có độ trễ tùy trình phát.
 - Nút thanh trượt bên phải mở phần căn lời. Mốc đánh dấu và độ lệch được lưu cục bộ theo tên bài và nghệ sĩ, tối đa 100 bài đánh dấu và 64 bài căn lời. Không lưu nội dung lời vào danh sách đánh dấu.

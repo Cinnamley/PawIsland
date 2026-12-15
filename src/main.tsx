@@ -527,10 +527,8 @@ function App() {
       setIdleMs(0);
     };
     window.addEventListener("pointerdown", bump);
-    window.addEventListener("keydown", bump);
     return () => {
       window.removeEventListener("pointerdown", bump);
-      window.removeEventListener("keydown", bump);
     };
   }, []);
 
@@ -566,15 +564,7 @@ function App() {
     refresh();
     const id = window.setInterval(refresh, native ? 500 : 1300);
 
-    function onKey(e: KeyboardEvent) {
-      if (e.defaultPrevented || e.isComposing) return;
-      if (e.key === "Escape") expand(false);
-    }
-    window.addEventListener("keydown", onKey);
-    return () => {
-      clearInterval(id);
-      window.removeEventListener("keydown", onKey);
-    };
+    return () => clearInterval(id);
   }, []);
 
   const [pillWidth, measurePill] = useState(0);
@@ -1214,56 +1204,6 @@ function App() {
     }
   }
 
-  useEffect(() => {
-    if (!open) return;
-    function shortcuts(e: KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        e.isComposing ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        e.shiftKey
-      )
-        return;
-      if (
-        e.target instanceof Element &&
-        e.target.closest("input,select,textarea,[contenteditable=true]")
-      )
-        return;
-      const key = e.key.toLowerCase();
-      if (key === "a" && !e.repeat && prefs.aiActivityEnabled) {
-        setView((v) => (v === "ai" ? "media" : "ai"));
-        return;
-      }
-      if (key === "s" && !e.repeat) {
-        setView((v) => (v === "sanctuary" ? "media" : "sanctuary"));
-        return;
-      }
-      if (view !== "lyrics" && view !== "media") return;
-      if (key === "l" && !e.repeat) {
-        setView((v) => (v === "lyrics" ? "media" : "lyrics"));
-      } else if (
-        e.code === "Space" &&
-        !e.repeat &&
-        !(e.target instanceof HTMLButtonElement)
-      ) {
-        e.preventDefault();
-        handleMedia("play");
-      }
-    }
-    window.addEventListener("keydown", shortcuts);
-    return () => window.removeEventListener("keydown", shortcuts);
-  }, [
-    open,
-    view,
-    prefs.aiActivityEnabled,
-    song.title,
-    files,
-    index,
-    usingSample,
-  ]);
-
   const mood = resolvePetMood({
     hour: new Date().getHours(),
     cpu: song.cpu,
@@ -1803,7 +1743,7 @@ function App() {
                     aria-label={
                       view === "lyrics" ? "Quay lại nhạc" : "Mở lời bài hát"
                     }
-                    title={view === "lyrics" ? "Quay lại" : "Lời bài hát (L)"}
+                    title={view === "lyrics" ? "Quay lại" : "Lời bài hát"}
                     data-testid="lyrics-btn"
                     onClick={() =>
                       setView((v) => (v === "lyrics" ? "media" : "lyrics"))
@@ -1837,7 +1777,7 @@ function App() {
                     title={
                       view === "sanctuary"
                         ? "Quay lại"
-                        : "Không gian âm thanh & Việc làm (S)"
+                        : "Không gian âm thanh & Việc làm"
                     }
                     data-testid="sanctuary-btn"
                     onClick={() =>
@@ -1861,7 +1801,7 @@ function App() {
                         view === "ai" ? "Quay lại nhạc" : "Mở Hoạt động AI"
                       }
                       title={
-                        view === "ai" ? "Quay lại" : "Hoạt động AI (A)"
+                        view === "ai" ? "Quay lại" : "Hoạt động AI"
                       }
                       data-testid="ai-activity-btn"
                       onClick={() =>
