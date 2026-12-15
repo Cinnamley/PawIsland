@@ -1,6 +1,6 @@
 {
   "productName": "PawIsland",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "identifier": "app.cin.pawisland",
   "build": {
     "beforeDevCommand": "npm run dev",

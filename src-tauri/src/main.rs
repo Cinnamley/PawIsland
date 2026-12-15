@@ -329,6 +329,22 @@ fn set_layout(
     *state.lock().unwrap() = layout;
 }
 
+// Windows can paint the native caption behind a translucent WebView even
+// when the framework removes the non-client area. Clear it after showing.
+fn clear_caption(w: &WebviewWindow) {
+    use windows::Win32::UI::WindowsAndMessaging::*;
+    let Ok(raw) = w.hwnd() else { return };
+    let hwnd = windows::Win32::Foundation::HWND(raw.0);
+    unsafe {
+        let style = GetWindowLongW(hwnd, GWL_STYLE) as u32;
+        if style & WS_CAPTION.0 != 0 {
+            SetWindowLongW(hwnd, GWL_STYLE, ((style & !WS_OVERLAPPEDWINDOW.0) | WS_POPUP.0) as i32);
+            let _ = SetWindowPos(hwnd, None, 0, 0, 0, 0,
+                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
+}
+
 fn shape(w: &WebviewWindow, l: Layout) {
     use windows::Win32::Graphics::Gdi::*;
     let (Ok(hwnd), Ok(scale)) = (w.hwnd(), w.scale_factor()) else {
@@ -452,6 +468,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
             id @ ("toggle" | "focus" | "settings") => {
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.show();
+                    clear_caption(&w);
                     let _ = w.emit("tray-action", id);
                 }
             }
@@ -467,6 +484,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
                 let app = tray.app_handle();
                 if let Some(w) = app.get_webview_window("main") {
                     let _ = w.show();
+                    clear_caption(&w);
                     let _ = w.emit("tray-action", "toggle");
                 }
             }
@@ -520,6 +538,7 @@ fn main() {
             let _ = snap_to_monitor(&w, 0);
             shape(&w, Layout::default());
             w.show()?;
+            clear_caption(&w);
             let _ = setup_tray(app);
 
             thread::spawn(move || sample(data));
@@ -549,6 +568,7 @@ fn main() {
                                 let _ = w.hide();
                             } else {
                                 let _ = w.show();
+                                clear_caption(&w);
                                 let _ = w.emit("island-hover", !ignored);
                             }
                         }

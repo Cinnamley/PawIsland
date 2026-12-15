@@ -1,6 +1,8 @@
-# PawIsland 0.7.3 • Windows 10/11 x64
+# PawIsland 0.7.4 • Windows 10/11 x64
 
 Giải nén toàn bộ gói Windows vào một thư mục. Giữ WebView2Loader.dll cạnh PawIsland.exe rồi mở PawIsland.exe. Cần Microsoft Edge WebView2 Runtime. Bản thử chưa ký số.
+
+Bản 0.7.4 bỏ thanh tiêu đề Windows phía sau nền bán trong suốt.
 
 ## Vị trí và kéo thả trên Windows
 
