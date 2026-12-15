@@ -329,12 +329,18 @@ fn set_layout(
     *state.lock().unwrap() = layout;
 }
 
+// Keep Windows caption repaints outside the visible region. Match main.native in night.css.
+const TOP_INSET: f64 = 64.;
+
 unsafe extern "system" fn borderless(
     hwnd: windows::Win32::Foundation::HWND, msg: u32,
     wp: windows::Win32::Foundation::WPARAM, lp: windows::Win32::Foundation::LPARAM,
     id: usize, _: usize,
 ) -> windows::Win32::Foundation::LRESULT {
     use windows::Win32::UI::{Shell::*, WindowsAndMessaging::*};
+    if msg == WM_NCPAINT || msg == WM_NCACTIVATE {
+        return windows::Win32::Foundation::LRESULT(1);
+    }
     if msg == WM_STYLECHANGING && wp.0 as i32 == GWL_STYLE.0 && lp.0 != 0 {
         // WM_STYLECHANGING supplies a writable STYLESTRUCT for this call.
         let style = &mut *(lp.0 as *mut STYLESTRUCT);
@@ -372,9 +378,9 @@ fn shape(w: &WebviewWindow, l: Layout) {
         let region = |width: f64, y: f64, height: f64, r: f64| {
             CreateRoundRectRgn(
                 px(250. - width / 2.) - 1,
-                px(y) - 1,
+                px(TOP_INSET + y) - 1,
                 px(250. + width / 2.) + 2,
-                px(y + height) + 2,
+                px(TOP_INSET + y + height) + 2,
                 px(r * 2.),
                 px(r * 2.),
             )
@@ -382,6 +388,10 @@ fn shape(w: &WebviewWindow, l: Layout) {
         // Put the upper arcs outside the client area when attached to the top edge.
         let extra = if l.docked { l.radius } else { 0. };
         let main = region(l.width, -extra, l.height + extra, l.radius);
+        // Exclude the entire gutter, including on vertically stacked monitors.
+        let viewport = CreateRectRgn(0, px(TOP_INSET), px(500.), px(TOP_INSET + 350.));
+        CombineRgn(Some(main), Some(main), Some(viewport), RGN_AND);
+        let _ = DeleteObject(viewport.into());
         if l.pill_width > 0. {
             let lyric = region(l.pill_width, 54., 38., 19.);
             CombineRgn(Some(main), Some(main), Some(lyric), RGN_OR);
@@ -414,7 +424,7 @@ fn snap_to_monitor(w: &WebviewWindow, index: usize) -> tauri::Result<()> {
     if let Some(m) = target {
         w.set_position(PhysicalPosition::new(
             m.position().x + (m.size().width as i32 - w.outer_size()?.width as i32) / 2,
-            m.position().y,
+            m.position().y - (TOP_INSET * m.scale_factor()).round() as i32,
         ))?;
         let _ = w.emit("tray-action", "dock-top");
     }
@@ -597,7 +607,7 @@ fn main() {
                         (w.cursor_position(), w.inner_position(), w.scale_factor())
                     {
                         let l = *layout_ref.lock().unwrap();
-                        let (x, y) = ((c.x - p.x as f64) / s - 250., (c.y - p.y as f64) / s);
+                        let (x, y) = ((c.x - p.x as f64) / s - 250., (c.y - p.y as f64) / s - TOP_INSET);
                         let half = l.width / 2.;
                         let dx = (x.abs() - half + l.radius).max(0.);
                         let dy = if l.docked {

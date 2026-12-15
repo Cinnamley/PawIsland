@@ -554,6 +554,8 @@ aside .metric-link {
 }
 /* Clip the entire animated compositing layer, including the mascot. */
 .native section::before,.native section::after {content:none}
+/* Match TOP_INSET in main.rs. The native window starts above the monitor. */
+main.native { padding-top:64px; }
 .native section {filter:none}
 .native section { --corner:16px; --top-corner:var(--corner); }
 .native section.open { --corner:26px; }
