@@ -8,6 +8,7 @@ const isTauriCli = Boolean(
 
 export default defineConfig(({ mode }) => ({
   define: {
+    __PAW_SIGNED__: JSON.stringify(process.env.PAW_SIGNED === "1"),
     __PAW_DEMO__: JSON.stringify(
       mode === "production"
         ? ""

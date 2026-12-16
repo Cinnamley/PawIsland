@@ -1,3 +1,4 @@
+import { UpdateControls } from "./Updates";
 import { useState } from "react";
 import { motion } from "motion/react";
 import { Check, Power } from "lucide-react";
@@ -285,6 +286,7 @@ export function SettingsView({
             Khởi động cùng Windows
           </label>
 
+          <UpdateControls />
           <div className="options system-footer">
             <button type="button" onClick={() => onSave({...prefs, horizontal:50, gap:0})}>Về giữa</button>
             <button

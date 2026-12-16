@@ -8,6 +8,7 @@ rust-version = "1.94"
 tauri-build = "2"
 
 [dependencies]
+tauri-plugin-updater = "2"
 windows-core="0.61"
 image = { version = "0.25", default-features = false, features = ["png","jpeg","gif","webp","bmp","ico"] }
 cpal = "0.16"

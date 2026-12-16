@@ -78,3 +78,18 @@ npm run tauri build -- --no-bundle
 Để tạo HTML độc lập, chạy `npm run preview:build` rồi mở `demo-build/index.html`. Lệnh `npm run build` tạo frontend dùng cho Tauri trong `dist`.
 
 Quy trình GitHub Actions **PawIsland Windows** chạy kiểm thử TypeScript, thử giao diện trên Edge, biên dịch Rust, chạy kiểm thử Rust và khởi động gói Windows. Thử nghiệm Edge dùng dữ liệu kiểm thử cố định cho phiên nhạc và LRCLIB. Để kiểm tra âm thanh thực, phát một bài trong trình phát hỗ trợ Windows Media Control rồi thử tạm dừng, chuyển bài và tua. Nếu không có sóng âm, kiểm tra thiết bị phát mặc định của Windows.
+
+## Cập nhật Windows
+
+Cài bộ setup mới nhất tại https://github.com/Cinnamley/PawIsland/releases/tag/windows-auto sau khi thoát bản portable ở khay. Trong Tuỳ chỉnh → Hệ thống, ứng dụng đã cài kiểm tra sau 8 giây và mỗi 30 phút, có thể tự tải và xác minh chữ ký. Chọn Cài và mở lại để áp dụng. Bản portable và HTML không tự cập nhật. Chữ ký cập nhật Tauri độc lập với Authenticode của Windows.
+
+Chủ kho tạo khóa một lần nếu chưa có khóa. Giữ bản sao ngoại tuyến của khóa và mật khẩu. Không commit khóa hoặc gửi qua chat. Trong PowerShell tại thư mục dự án đã chạy npm ci, dùng GitHub CLI đã đăng nhập.
+
+```powershell
+npm run tauri -- signer generate -w "$HOME/paw-updater.key"
+Get-Content -Raw "$HOME/paw-updater.key" | gh secret set TAURI_SIGNING_PRIVATE_KEY -R Cinnamley/PawIsland
+gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD -R Cinnamley/PawIsland
+Get-Content -Raw "$HOME/paw-updater.key.pub" | gh variable set PAW_PUBLIC_KEY -R Cinnamley/PawIsland
+```
+
+Dùng cùng mật khẩu ở hai bước. Chạy lại workflow Windows mới nhất trên main. Nếu chưa có khóa, workflow vẫn kiểm thử và tạo bản portable. Giữ bộ đếm run_number tăng dần cho phiên bản 0.9.N. Mỗi push thay đổi mã nguồn thuộc bộ lọc workflow sẽ phát hành sau khi kiểm thử thành công và có khóa.

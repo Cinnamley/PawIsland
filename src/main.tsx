@@ -1,3 +1,4 @@
+import { useUpdates } from "./components/Updates";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
@@ -214,6 +215,7 @@ function App() {
     notify(msg);
     noticeTimer.current = window.setTimeout(() => notify(""), 2400);
   }, []);
+  useUpdates(native, flash);
   const revealShelf = useCallback(() => {
     expand(true);
     setView("files");

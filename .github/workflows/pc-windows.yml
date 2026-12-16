@@ -5,7 +5,10 @@ on:
     paths: ['demo/**', 'src/**', 'src-tauri/**', 'scripts/**', 'package*.json', 'index.html', '*.config.ts', 'tsconfig.json', '.github/workflows/pc-windows.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: windows-auto
+  cancel-in-progress: false
 jobs:
   windows-x64:
     runs-on: windows-2025
@@ -88,3 +91,49 @@ jobs:
             windows/*.dll
             windows/README.md
           if-no-files-found: error
+      - name: Build and publish signed Windows updates
+        if: github.ref == 'refs/heads/main' && github.repository == 'Cinnamley/PawIsland'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          PAW_PUBLIC_KEY: ${{ vars.PAW_PUBLIC_KEY }}
+          PAW_SIGNED: '1'
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (!$env:TAURI_SIGNING_PRIVATE_KEY) {
+            Write-Host "::warning::Windows updater disabled until signing keys are configured."
+            exit 0
+          }
+          if (!$env:PAW_PUBLIC_KEY) { throw 'Missing PAW_PUBLIC_KEY' }
+          $head = gh api "repos/$env:GITHUB_REPOSITORY/commits/main" --jq .sha
+          if ($LASTEXITCODE) { throw 'Cannot verify branch' }
+          if ($head -ne $env:GITHUB_SHA) { exit 0 }
+          $version = "0.9.$env:GITHUB_RUN_NUMBER"
+          $root = "https://github.com/Cinnamley/PawIsland/releases/download/windows-auto"
+          $config = @{
+            version = $version
+            bundle = @{ active = $true; targets = @('nsis'); createUpdaterArtifacts = $true }
+            plugins = @{ updater = @{ pubkey = $env:PAW_PUBLIC_KEY.Trim(); endpoints = @("$root/latest.json") } }
+          }
+          $file = "$env:RUNNER_TEMP/updates.json"
+          $config | ConvertTo-Json -Depth 8 | Set-Content -Encoding utf8NoBOM $file
+          npm run tauri -- build --ci --config "$file"
+          if ($LASTEXITCODE) { throw 'Signed bundle failed' }
+          $bundle = @(Get-ChildItem "src-tauri/target/release/bundle/nsis/*_${version}_x64-setup.exe")
+          if ($bundle.Count -ne 1) { throw 'Expected one Windows installer' }
+          $name = "PawIsland-$version-setup.exe"
+          Copy-Item $bundle[0].FullName $name
+          $sig = (Get-Content -Raw ($bundle[0].FullName + '.sig')).Trim()
+          if (!$sig) { throw 'Missing update signature' }
+          @{
+            version = $version
+            platforms = @{ 'windows-x86_64' = @{ signature = $sig; url = "$root/$name" } }
+          } | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8NoBOM latest.json
+          gh release view windows-auto
+          if ($LASTEXITCODE) {
+            gh release create windows-auto --target $env:GITHUB_SHA --title 'PawIsland Windows' --notes 'Install the latest numbered setup once to enable automatic updates.' --latest=false
+            if ($LASTEXITCODE) { throw 'Release creation failed' }
+          }
+          gh release upload windows-auto $name --clobber
+          if ($LASTEXITCODE) { throw 'Installer upload failed' }
+          gh release upload windows-auto latest.json --clobber

@@ -506,6 +506,7 @@ fn main() {
     let hide_fullscreen = Arc::new(AtomicBool::new(true));
 
     tauri::Builder::default()
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(data.clone())
         .manage(pool.clone())
         .manage(files.clone())
