@@ -158,7 +158,7 @@ function App() {
   const [mcai, setMcai] = useState<McaiBridgeState>(() =>
     aiProviderRef.current!.getMcaiState(),
   );
-  const [showSimDock, setShowSimDock] = useState(false);
+
   const [soundscape, setSoundscape] = useState<SoundscapeState>(
     readSoundscapeState,
   );
@@ -346,7 +346,6 @@ function App() {
       });
       if (!enabled) {
         aiProviderRef.current?.disconnectMcai();
-        setShowSimDock(false);
         setView((v) => (v === "ai" ? "media" : v));
       }
     },
@@ -1271,98 +1270,6 @@ function App() {
                 Thả tệp âm thanh để phát trên PawIsland
               </div>
             )}
-            {!native &&
-              prefs.aiActivityEnabled &&
-              showSimDock &&
-              aiProviderRef.current?.mockControls && (
-                <div
-                  className="preview-ai-dock"
-                  role="region"
-                  aria-label="Điều khiển mô phỏng Hoạt động AI"
-                  data-testid="preview-ai-dock"
-                >
-                  <span className="preview-ai-dock-title">Mô phỏng AI</span>
-                  <select
-                    aria-label="Mô phỏng trạng thái Codex"
-                    value={aiSnapshot.sources.codex.status}
-                    onChange={(e) =>
-                      aiProviderRef.current?.mockControls?.setSourceStatus(
-                        "codex",
-                        e.target.value as AiActivityStatus,
-                      )
-                    }
-                  >
-                    {AI_STATUS_ORDER.map((st) => (
-                      <option key={st} value={st}>
-                        Codex: {AI_STATUS_LABELS[st]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Mô phỏng trạng thái Antigravity"
-                    value={aiSnapshot.sources.antigravity.status}
-                    onChange={(e) =>
-                      aiProviderRef.current?.mockControls?.setSourceStatus(
-                        "antigravity",
-                        e.target.value as AiActivityStatus,
-                      )
-                    }
-                  >
-                    {AI_STATUS_ORDER.map((st) => (
-                      <option key={st} value={st}>
-                        Antigravity: {AI_STATUS_LABELS[st]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Chọn nguồn AI ghim lên thanh"
-                    value={aiSnapshot.pinnedSource}
-                    onChange={(e) =>
-                      handlePinAiSource(e.target.value as AiSourceId)
-                    }
-                  >
-                    <option value="codex">Ghim: Codex</option>
-                    <option value="antigravity">Ghim: Antigravity</option>
-                  </select>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.runConcurrent()
-                    }
-                  >
-                    Chạy song song
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.disconnectOne()
-                    }
-                  >
-                    Ngắt 1 nguồn
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.disconnectAll()
-                    }
-                  >
-                    Ngắt cả 2
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.resetDemo()
-                    }
-                  >
-                    <RotateCcw />
-                    Khôi phục
-                  </button>
-                </div>
-              )}
             <footer className="preview-footer">
               <button type="button" onClick={() => inputRef.current?.click()}>
                 <FolderOpen />
@@ -1378,16 +1285,6 @@ function App() {
                 >
                   <Music />
                   Bài mẫu
-                </button>
-              )}
-              {prefs.aiActivityEnabled && (
-                <button
-                  type="button"
-                  aria-pressed={showSimDock}
-                  onClick={() => setShowSimDock((v) => !v)}
-                >
-                  <Activity />
-                  Mô phỏng AI
                 </button>
               )}
               <input

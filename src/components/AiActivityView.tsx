@@ -71,14 +71,6 @@ export function AiActivityView({
       <div className="ai-head">
         <div className="ai-title-wrap">
           <span className="ai-title">Hoạt động AI</span>
-          {snapshot.sourceKind === "mock" && (
-            <>
-              <span className="ai-sep" aria-hidden="true">
-                ·
-              </span>
-              <span className="ai-mock-note">Mô phỏng</span>
-            </>
-          )}
         </div>
 
         <div
@@ -153,7 +145,7 @@ export function AiActivityView({
                       data-testid={`ai-timer-${id}`}
                       title="Thời gian phiên"
                     >
-                      {elapsedText}
+                      {source.sessionStartedAt == null ? "" : elapsedText}
                     </time>
                   </div>
 
@@ -162,7 +154,7 @@ export function AiActivityView({
                       className={`ai-status-text ai-tone-${source.status}`}
                       data-testid={`ai-status-${id}`}
                     >
-                      {AI_STATUS_LABELS[source.status]}
+                      {source.status === "disconnected" ? "Chưa kết nối" : AI_STATUS_LABELS[source.status]}
                     </span>
                     {showProject &&
                       source.projectName &&
@@ -182,26 +174,6 @@ export function AiActivityView({
                   </div>
 
                   <div className="ai-card-controls">
-                    {mockControls && (
-                      <select
-                        className="ai-status-select"
-                        aria-label={`Đổi trạng thái ${source.name} (Mô phỏng)`}
-                        value={source.status}
-                        onChange={(e) =>
-                          mockControls.setSourceStatus(
-                            id,
-                            e.target.value as AiActivityStatus,
-                          )
-                        }
-                      >
-                        {AI_STATUS_ORDER.map((st) => (
-                          <option key={st} value={st}>
-                            {AI_STATUS_LABELS[st]}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-
                     <button
                       type="button"
                       className={"ai-pin-btn" + (pinned ? " pinned" : "")}
@@ -222,55 +194,6 @@ export function AiActivityView({
             })}
           </div>
 
-          {mockControls && (
-            <div className="ai-sim-bar">
-              {bothDisconnected ? (
-                <div className="ai-sim-offline-row">
-                  <span className="ai-sim-hint">
-                    Mất cả 2 nguồn — thanh thu gọn về bố cục cũ
-                  </span>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={mockControls.resetDemo}
-                  >
-                    <RotateCcw />
-                    Khôi phục
-                  </button>
-                </div>
-              ) : (
-                <div className="ai-sim-actions">
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    title="Mô phỏng Codex và Antigravity chạy cùng lúc"
-                    onClick={mockControls.runConcurrent}
-                  >
-                    <Play />
-                    Song song
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    title="Mô phỏng nguồn đang ghim bị mất kết nối"
-                    onClick={() => mockControls.disconnectOne()}
-                  >
-                    <Unplug />
-                    Ngắt 1 nguồn
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    title="Mô phỏng cả hai nguồn mất tín hiệu"
-                    onClick={mockControls.disconnectAll}
-                  >
-                    <WifiOff />
-                    Ngắt cả 2
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       ) : subTab === "log" ? (
         <div className="ai-log-panel" data-testid="ai-log-panel">

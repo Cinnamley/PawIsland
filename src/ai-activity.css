@@ -692,3 +692,22 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Keep the AI panel within the actual animated island bounds. */
+.open[data-view="ai"] article {
+  inset: 50px 14px 12px 34%;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  overflow: hidden;
+}
+.ai-view, .ai-live, .ai-cards, .ai-head { min-width: 0; max-width: 100%; }
+.ai-view { overflow: auto; overscroll-behavior: contain; }
+.ai-head { height: auto; flex-wrap: wrap; gap: 4px; }
+.ai-head .ai-subtabs { width: auto; max-width: 100%; min-width: 0; }
+.ai-head .ai-subtabs button { min-width: 0; padding-inline: 5px; }
+.ai-cards { overflow-y: auto; overflow-x: hidden; }
+.ai-card { flex: none; min-width: 0; }
+.ai-card-controls { justify-content: flex-end; }
+.ai-card .ai-source-id { min-width: 0; }
+.ai-card .ai-source-name { overflow: hidden; text-overflow: ellipsis; }
