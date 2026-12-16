@@ -104,10 +104,19 @@ const phone = (window as any).PawAndroid;
 const native = !!phone || isTauri();
 if (phone) {
   const style = document.createElement("style");
-  style.textContent = "main.native{padding-top:0!important;position:absolute;top:0;left:50%;width:520px;height:380px;transform-origin:top center;transform:translateX(-50%) scale(var(--phone-scale))}button{touch-action:manipulation}";
+  style.textContent = "html,body,#root{position:fixed;inset:0;overflow:clip;overscroll-behavior:none;-webkit-text-size-adjust:100%}main.native{padding-top:0!important;position:absolute;top:0;left:50%;width:520px;height:380px;transform-origin:top center;transform:translateX(-50%) scale(var(--phone-scale))}button{touch-action:manipulation}";
   document.head.append(style);
-  const fit = () => document.documentElement.style.setProperty("--phone-scale",
-    String(phone.preview() ? Math.min(1, innerWidth / 520) : phone.scale()));
+  const fit = () => {
+    const root = document.documentElement;
+    const w = root.clientWidth;
+    const h = root.clientHeight;
+    const section = document.querySelector("main.native section");
+    const target = phone.preview() ? Math.min(1, w / 520) : phone.scale();
+    const scale = !section || phone.preview() ? target : Math.min(target,
+      w / (section.offsetWidth + 4), h / (section.offsetHeight + 4));
+    root.style.setProperty("--phone-scale", String(scale));
+  };
+  (window as any).fitIsland = fit;
   fit();
   window.addEventListener("resize", fit);
 }
@@ -176,7 +185,7 @@ function App() {
   const [mcai, setMcai] = useState<McaiBridgeState>(() =>
     aiProviderRef.current!.getMcaiState(),
   );
-  const [showSimDock, setShowSimDock] = useState(false);
+
   const [soundscape, setSoundscape] = useState<SoundscapeState>(
     readSoundscapeState,
   );
@@ -364,7 +373,6 @@ function App() {
       });
       if (!enabled) {
         aiProviderRef.current?.disconnectMcai();
-        setShowSimDock(false);
         setView((v) => (v === "ai" ? "media" : v));
       }
     },
@@ -840,6 +848,7 @@ function App() {
       const node = mainRef.current?.querySelector("section");
       if (!node) return;
       const sync = () => {
+        if (phone) (window as any).fitIsland();
         const rect = node.getBoundingClientRect();
         const width = phone ? node.offsetWidth : rect.width;
         const height = phone ? node.offsetHeight : rect.height;
@@ -1300,98 +1309,6 @@ function App() {
                 Thả tệp âm thanh để phát trên PawIsland
               </div>
             )}
-            {!native &&
-              prefs.aiActivityEnabled &&
-              showSimDock &&
-              aiProviderRef.current?.mockControls && (
-                <div
-                  className="preview-ai-dock"
-                  role="region"
-                  aria-label="Điều khiển mô phỏng Hoạt động AI"
-                  data-testid="preview-ai-dock"
-                >
-                  <span className="preview-ai-dock-title">Mô phỏng AI</span>
-                  <select
-                    aria-label="Mô phỏng trạng thái Codex"
-                    value={aiSnapshot.sources.codex.status}
-                    onChange={(e) =>
-                      aiProviderRef.current?.mockControls?.setSourceStatus(
-                        "codex",
-                        e.target.value as AiActivityStatus,
-                      )
-                    }
-                  >
-                    {AI_STATUS_ORDER.map((st) => (
-                      <option key={st} value={st}>
-                        Codex: {AI_STATUS_LABELS[st]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Mô phỏng trạng thái Antigravity"
-                    value={aiSnapshot.sources.antigravity.status}
-                    onChange={(e) =>
-                      aiProviderRef.current?.mockControls?.setSourceStatus(
-                        "antigravity",
-                        e.target.value as AiActivityStatus,
-                      )
-                    }
-                  >
-                    {AI_STATUS_ORDER.map((st) => (
-                      <option key={st} value={st}>
-                        Antigravity: {AI_STATUS_LABELS[st]}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Chọn nguồn AI ghim lên thanh"
-                    value={aiSnapshot.pinnedSource}
-                    onChange={(e) =>
-                      handlePinAiSource(e.target.value as AiSourceId)
-                    }
-                  >
-                    <option value="codex">Ghim: Codex</option>
-                    <option value="antigravity">Ghim: Antigravity</option>
-                  </select>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.runConcurrent()
-                    }
-                  >
-                    Chạy song song
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.disconnectOne()
-                    }
-                  >
-                    Ngắt 1 nguồn
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.disconnectAll()
-                    }
-                  >
-                    Ngắt cả 2
-                  </button>
-                  <button
-                    type="button"
-                    className="ai-btn"
-                    onClick={() =>
-                      aiProviderRef.current?.mockControls?.resetDemo()
-                    }
-                  >
-                    <RotateCcw />
-                    Khôi phục
-                  </button>
-                </div>
-              )}
             <footer className="preview-footer">
               <button type="button" onClick={() => inputRef.current?.click()}>
                 <FolderOpen />
@@ -1407,16 +1324,6 @@ function App() {
                 >
                   <Music />
                   Bài mẫu
-                </button>
-              )}
-              {prefs.aiActivityEnabled && (
-                <button
-                  type="button"
-                  aria-pressed={showSimDock}
-                  onClick={() => setShowSimDock((v) => !v)}
-                >
-                  <Activity />
-                  Mô phỏng AI
                 </button>
               )}
               <input

@@ -198,7 +198,55 @@ export const FUTURE_WINDOWS_BRIDGE_CONTRACT: WindowsBridgeConfig = {
 export function createAiActivityProvider(
   initialPinned: AiSourceId = "codex",
 ): AiActivityProvider {
-  // Preview build always uses the isolated mock provider.
-  // Replace this single factory return with the Windows Tauri bridge provider later.
-  return createMockAiActivityProvider(initialPinned);
+  const offline = (id: AiSourceId, name: string, shortName: string) => ({
+    id, name, shortName, status: "disconnected" as const,
+    sessionStartedAt: null, projectName: null, updatedAt: 0,
+  });
+  let snapshot: AiActivitySnapshot = {
+    sourceKind: "windows-bridge", pinnedSource: initialPinned, events: [],
+    sources: {
+      codex: offline("codex", "Codex", "Codex"),
+      antigravity: offline("antigravity", "Google Antigravity", "Antigravity"),
+    },
+  };
+  const listeners = new Set<(value: AiActivitySnapshot) => void>();
+  const publish = (next: AiActivitySnapshot) => {
+    snapshot = next;
+    listeners.forEach(fn => fn(snapshot));
+  };
+  const timers = new Map<AiSourceId, number>();
+  const receive = (event: Event) => {
+    const data = (event as CustomEvent).detail;
+    if (!data || !["codex", "antigravity"].includes(data.sourceId) ||
+        !["idle","thinking","coding","testing","disconnected"].includes(data.status)) return;
+    const id: AiSourceId = data.sourceId;
+    publish(setSourceStatus(snapshot, id, data.status));
+    window.clearTimeout(timers.get(id));
+    if (data.status !== "disconnected") timers.set(id, window.setTimeout(() => {
+      publish(setSourceStatus(snapshot, id, "disconnected"));
+    }, 60000));
+  };
+  return {
+    kind: "windows-bridge",
+    getSnapshot: () => snapshot,
+    subscribe(fn) {
+      listeners.add(fn);
+      window.addEventListener("paw:ai-activity", receive);
+      return () => {
+        listeners.delete(fn);
+        if (!listeners.size) window.removeEventListener("paw:ai-activity", receive);
+      };
+    },
+    setPinnedSource: id => publish(setPinnedSource(snapshot, id)),
+    clearEvents: () => publish(clearActivityEvents(snapshot)),
+    getMcaiState: createInitialMcaiState,
+    subscribeMcai: () => () => {},
+    setMcaiEnabled: () => {},
+    disconnectMcai: () => {},
+    dispose() {
+      window.removeEventListener("paw:ai-activity", receive);
+      timers.forEach(timer => window.clearTimeout(timer));
+      listeners.clear();
+    },
+  };
 }

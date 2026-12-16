@@ -30,6 +30,8 @@ final class IslandWeb extends WebView {
         setVerticalScrollBarEnabled(false);
         setHorizontalScrollBarEnabled(false);
         getSettings().setJavaScriptEnabled(true);
+        getSettings().setTextZoom(100);
+        setOverScrollMode(OVER_SCROLL_NEVER);
         getSettings().setDomStorageEnabled(true);
         getSettings().setAllowFileAccess(false);
         getSettings().setAllowContentAccess(false);
@@ -106,7 +108,7 @@ final class IslandWeb extends WebView {
         float next=box.scale/density;
         if(next!=webScale){
             webScale=next;
-            evaluateJavascript("document.documentElement.style.setProperty('--phone-scale','"+next+"')",null);
+            evaluateJavascript("window.fitIsland?.()",null);
         }
         WindowManager.LayoutParams lp=(WindowManager.LayoutParams)getLayoutParams();
         if(lp.width!=box.width||lp.height!=box.height||lp.x!=box.x||lp.y!=box.y){

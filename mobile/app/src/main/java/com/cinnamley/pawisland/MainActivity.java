@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); page.addView(importStatus);
         Ui.gap(page,24);
         Ui.gap(page,24);
-        page.addView(Ui.text(this,"0.2.1 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.2.2 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
     }
     private SeekBar slider(LinearLayout page,String name,String key,int min,int max,int fallback){
