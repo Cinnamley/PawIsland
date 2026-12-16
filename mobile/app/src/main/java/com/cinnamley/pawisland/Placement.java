@@ -12,6 +12,6 @@ final class Placement {
         width=Math.min(w,(int)Math.ceil(panelWidth*scale));
         height=Math.min(h,(int)Math.ceil(panelHeight*scale));
         x=gap+Math.round((w-width)*horizontal/100f);
-        y=gap+Math.round((h-height)*vertical/100f);
+        y=Math.round((h+gap-height)*vertical/100f);
     }
 }

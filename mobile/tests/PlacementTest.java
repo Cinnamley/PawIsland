@@ -11,6 +11,7 @@ public class PlacementTest {
             if(p.x<0||p.y<0||p.x+p.width>screen[0]||p.y+p.height>screen[1]
                 ||p.width+0.01<panel[0]*p.scale||p.height+0.01<panel[1]*p.scale)
                 throw new AssertionError("Outside safe area");
+            if(y==0 && p.y!=0)throw new AssertionError("Extra top gap");
             count++;
         }
         int[] empty=new int[4], edges={1,0,3,2};
@@ -24,6 +25,14 @@ public class PlacementTest {
         if(fitted.top!=24)throw new AssertionError("Double camera inset");
         CameraSpace partial=new CameraSpace(2340,1080,0,new int[]{30,0,0,0},new int[]{90,0,0,0},24,120);
         if(partial.left!=84||partial.top!=0)throw new AssertionError("Reported cutout takes precedence");
+        byte[] fft=new byte[1024];
+        fft[0]=100;fft[1]=100;
+        for(int v:Bands.levels(fft,48000))if(v!=0)throw new AssertionError("Silence");
+        fft[4]=-127;
+        int[] levels=Bands.levels(fft,48000);
+        if(levels[1]!=100||levels[23]!=0)throw new AssertionError("Bass");
+        fft[600]=63;
+        if(Bands.levels(fft,48000)[23]<=0)throw new AssertionError("Treble");
         System.out.println(count+" placements passed");
     }
 }

@@ -11,11 +11,13 @@ public final class IslandService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
     private IslandWeb island;
+    private OutputSpectrum spectrum;
     static boolean running;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
             if (island != null) island.refresh();
+            if(spectrum!=null)spectrum.sync();
             handler.postDelayed(this, 500);
         }
     };
@@ -40,7 +42,7 @@ public final class IslandService extends Service {
             int width = Math.min(Ui.dp(this, 520), screen);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(width,Ui.dp(this, 56),
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.LEFT;
             if(Build.VERSION.SDK_INT>=28)
@@ -52,6 +54,7 @@ public final class IslandService extends Service {
             island.setAlpha(0f);
             try { wm.addView(island,lp); }
             catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
+            spectrum=new OutputSpectrum(this);
             running = true; handler.post(tick);
             getSharedPreferences("placement",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
         }
@@ -67,6 +70,7 @@ public final class IslandService extends Service {
     @Override public void onDestroy() {
         getSharedPreferences("placement",MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(changes);
         handler.removeCallbacksAndMessages(null);
+        if(spectrum!=null)spectrum.close();
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }
         if (island != null) island.destroy(); island = null; running = false;
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();

@@ -28,6 +28,9 @@ export function Spectrum({
   const [lost, fail] = useState(false);
 
   useEffect(() => {
+    const phone = (window as any).PawAndroid;
+    let lastSample = -Infinity;
+    let phoneValues: number[] | null = null;
     let stopped = false;
     let timerId = 0;
     let rafId = 0;
@@ -39,7 +42,7 @@ export function Spectrum({
 
     function draw() {
       const canvas = canvasRef.current;
-      if (!canvas) return;
+      if (!canvas || (phone && !canvas.clientWidth)) return;
       const cssW = canvas.clientWidth || 72;
       const cssH = canvas.clientHeight || 28;
       const dpr = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1));
@@ -105,8 +108,15 @@ export function Spectrum({
       lastTime = now;
 
       let values: number[] | null = null;
-      if (native) {
-        values = (window as any).PawAndroid ? null : await invoke<number[] | null>("spectrum").catch(() => null);
+      if (phone) {
+        if (now - lastSample >= 30) {
+          lastSample = now;
+          const sample = phone.spectrum?.();
+          phoneValues = sample ? JSON.parse(sample).map((level: number) => level / 100) : null;
+        }
+        values = phoneValues;
+      } else if (native) {
+        values = await invoke<number[] | null>("spectrum").catch(() => null);
       } else {
         const { context, analyser } = getAnalyser();
         if (

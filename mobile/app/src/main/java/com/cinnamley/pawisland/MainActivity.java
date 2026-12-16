@@ -17,6 +17,9 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView overlayStatus, mediaStatus, startButton, focusStatus, importStatus;
     private IslandWeb preview;
+    private TextView audioStatus;
+    private Switch spectrum;
+    private static final int AUDIO=22;
     private Focus focus;
     private Media media;
     private String importKey = "";
@@ -68,16 +71,16 @@ public final class MainActivity extends Activity {
         camera.setMinHeight(Ui.dp(this,48));
         camera.setChecked(placement.getBoolean("a56",IslandWeb.isA56()));
         position.addView(camera);
-        SeekBar gap=slider(position,"Khoảng cách camera","cameraGap",0,40,camera.isChecked()?8:0);
+        SeekBar gap=slider(position,"Khoảng cách camera","cameraGap",0,40,0);
         camera.setOnCheckedChangeListener((button,enabled)->{
             placement.edit().putBoolean("a56",enabled).apply();
-            gap.setProgress(enabled?8:0);
+            gap.setProgress(0);
         });
         SeekBar size=slider(position,"Kích thước","size",65,150,100);
         SeekBar x=slider(position,"Ngang · trái → phải","x",0,100,50);
         SeekBar y=slider(position,"Dọc · trên → dưới","y",0,100,0);
         position.addView(Ui.button(this,"Khôi phục vị trí và kích thước",()->{
-            camera.setChecked(IslandWeb.isA56());gap.setProgress(camera.isChecked()?8:0);size.setProgress(35);x.setProgress(50);y.setProgress(0);
+            camera.setChecked(IslandWeb.isA56());gap.setProgress(0);size.setProgress(35);x.setProgress(50);y.setProgress(0);
         }));
         Ui.gap(page,14);
         LinearLayout music=card(page);
@@ -90,10 +93,28 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Hủy",null)
                 .setPositiveButton("Mở cài đặt",(d,w) -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show()));
         Ui.gap(music,8);
+        spectrum=new Switch(this);
+        spectrum.setText("Sóng nhạc theo âm thanh hệ thống");
+        spectrum.setTextColor(Ui.INK);
+        spectrum.setMinHeight(Ui.dp(this,48));
+        spectrum.setChecked(placement.getBoolean("spectrum",false)&&hasAudio());
+        spectrum.setOnCheckedChangeListener((button,enabled)->{
+            if(enabled&&!hasAudio()){
+                button.setChecked(false);
+                requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO);
+                return;
+            }
+            placement.edit().putBoolean("spectrum",enabled).apply();
+        });
+        music.addView(spectrum);
+        music.addView(Ui.text(this,"Android yêu cầu quyền micrô để hiển thị phổ âm thanh đầu ra. PawIsland không thu từ micrô hay lưu âm thanh.",13,Ui.MUTED,false));
+        audioStatus=Ui.text(this,"",14,Ui.ACCENT,false);
+        music.addView(audioStatus);
+        Ui.gap(music,10);
         music.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); music.addView(importStatus);
         Ui.gap(page,14);
-        page.addView(Ui.text(this,"0.2.3 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.2.4 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
     }
     private LinearLayout card(LinearLayout page){
@@ -134,7 +155,13 @@ public final class MainActivity extends Activity {
         for (String part : enabled.split(":")) if (component.equals(ComponentName.unflattenFromString(part))) return true;
         return false;
     }
+    private boolean hasAudio(){
+        return checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
+    }
     private void refresh() {
+        if(!hasAudio())spectrum.setChecked(false);
+        String state=OutputSpectrum.status;
+        audioStatus.setText(!spectrum.isChecked()?"Sóng nhạc đang tắt":!IslandService.running?"Hãy bật đảo nổi":state.isEmpty()?"Đang chờ phát nhạc":state);
         overlayStatus.setText(Settings.canDrawOverlays(this) ? "Quyền hiển thị: Đã cấp" : "Quyền hiển thị: Chưa cấp");
         startButton.setText(IslandService.running ? "Tắt đảo nổi" : "Bật đảo nổi");
         mediaStatus.setText(mediaGranted() ? "Truy cập media: Đã cấp" : "Truy cập media: Chưa cấp");
@@ -156,6 +183,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
+        if(code==AUDIO && hasAudio())spectrum.setChecked(true);
         if (code == NOTIFICATIONS && !isFinishing()) startIsland();
     }
     void pickLyrics() {
@@ -192,6 +220,6 @@ public final class MainActivity extends Activity {
         },"pawisland-lrc").start();
     }
     @Override protected void onDestroy() { preview.destroy(); super.onDestroy(); }
-    @Override protected void onResume() { super.onResume(); resumed=true; handler.post(tick); }
-    @Override protected void onPause() { resumed=false; handler.removeCallbacks(tick); super.onPause(); }
+    @Override protected void onResume() { super.onResume(); preview.onResume(); resumed=true; handler.post(tick); }
+    @Override protected void onPause() { preview.onPause(); resumed=false; handler.removeCallbacks(tick); super.onPause(); }
 }

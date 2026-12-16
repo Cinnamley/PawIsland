@@ -26,6 +26,10 @@ final class Media {
     static String value(MediaController c, String key) {
         MediaMetadata m = c == null ? null : c.getMetadata();
         String value = m == null ? null : m.getString(key);
+        if ((value == null || value.isEmpty()) && m != null) {
+            if (MediaMetadata.METADATA_KEY_TITLE.equals(key)) value=m.getString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+            if (MediaMetadata.METADATA_KEY_ARTIST.equals(key)) value=m.getString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE);
+        }
         return value == null ? "" : value;
     }
     static String title(MediaController c) { return value(c, MediaMetadata.METADATA_KEY_TITLE); }

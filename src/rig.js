@@ -12,6 +12,7 @@ import {
 import { computePetEarReaction } from "./utils/aiActivity";
 
 export function mount(canvas, options) {
+  const mobile = !!window.PawAndroid;
   let stopped = false,
     frame = 0;
   function schedule() {
@@ -236,7 +237,7 @@ export function mount(canvas, options) {
   let width = 0;
   function resize() {
     const dpr = clamp(window.devicePixelRatio || 1, 1.5, 3);
-    const target = options.current.open
+    const target = mobile ? (options.current.open ? 336 : 144) : options.current.open
       ? Math.max(320, Math.min(540, Math.round(200 * dpr)))
       : Math.max(160, Math.min(220, Math.round(68 * dpr)));
     if (width === target) return;
@@ -246,7 +247,7 @@ export function mount(canvas, options) {
     for (const c of [ctx, eyeCtx]) {
       c.setTransform(target / W, 0, 0, canvas.height / H, 0, 0);
       c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = "high";
+      c.imageSmoothingQuality = mobile ? "low" : "high";
     }
   }
 
@@ -433,6 +434,7 @@ export function mount(canvas, options) {
       happy || pointerMoving || state.pointerDown || particles.length > 0;
     const frameInterval = document.hidden
       ? 250
+      : mobile ? 15
       : isInteracting
         ? 16
         : open

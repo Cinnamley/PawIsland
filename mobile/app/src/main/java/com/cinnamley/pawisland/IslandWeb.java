@@ -56,7 +56,7 @@ final class IslandWeb extends WebView {
         PlaybackState state=c==null?null:c.getPlaybackState();
         Bitmap cover=m==null?null:m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if(cover==null && m!=null)cover=m.getBitmap(MediaMetadata.METADATA_KEY_ART);
-        if(!key.equals(lastKey)||cover!=lastBitmap){
+        if(!key.equals(lastKey)||(cover==null)!=(lastBitmap==null)){
             lastBitmap=cover; art="";
             if(cover!=null && !cover.isRecycled()){
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -97,7 +97,7 @@ final class IslandWeb extends WebView {
         Point space=new Point();
         SharedPreferences settings=getContext().getSharedPreferences("placement",Context.MODE_PRIVATE);
         boolean a56=settings.getBoolean("a56",isA56());
-        int extra=Ui.dp(getContext(),settings.getInt("cameraGap",a56?8:0));
+        int extra=Ui.dp(getContext(),settings.getInt("cameraGap",0));
         int[] cut=new int[4], bars=new int[4];
         if(android.os.Build.VERSION.SDK_INT>=30){
             WindowMetrics metrics=wm.getCurrentWindowMetrics();
@@ -141,6 +141,9 @@ final class IslandWeb extends WebView {
     }
     private volatile float webScale=1f;
     final class Bridge {
+        @JavascriptInterface public String spectrum(){
+            return android.os.SystemClock.elapsedRealtime()-OutputSpectrum.sampled<300?OutputSpectrum.latest:null;
+        }
         @JavascriptInterface public boolean preview(){return preview;}
         @JavascriptInterface public float scale(){
             return webScale;
