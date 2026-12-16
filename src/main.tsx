@@ -104,7 +104,7 @@ const phone = (window as any).PawAndroid;
 const native = !!phone || isTauri();
 if (phone) {
   const style = document.createElement("style");
-  style.textContent = "main.native{position:absolute;top:0;left:50%;width:520px;height:380px;transform-origin:top center;transform:translateX(-50%) scale(var(--phone-scale))}button{touch-action:manipulation}";
+  style.textContent = "main.native{padding-top:0!important;position:absolute;top:0;left:50%;width:520px;height:380px;transform-origin:top center;transform:translateX(-50%) scale(var(--phone-scale))}button{touch-action:manipulation}";
   document.head.append(style);
   const fit = () => document.documentElement.style.setProperty("--phone-scale",
     String(phone.preview() ? Math.min(1, innerWidth / 520) : phone.scale()));
@@ -832,7 +832,7 @@ function App() {
           ? 308
           : 266
     : 46;
-  const docked = true;
+  const docked = !phone;
   const islandRadius = open ? 26 : 16;
 
   useEffect(() => {

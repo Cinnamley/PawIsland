@@ -1,4 +1,4 @@
-# PawIsland Mobile · 0.2.0 alpha
+# PawIsland Mobile · 0.2.1 alpha
 
 Đảo nổi và khung xem trước dùng chung React, rig.js, shark.json và CSS với PC. Android WebView tải giao diện đóng gói sẵn, không truy cập mạng. Cập nhật Android System WebView trước khi thử. Cấp quyền hiển thị trên ứng dụng khác để bật đảo, cấp truy cập thông báo để điều khiển MediaSession. Chạm đồng hồ để mở và thu gọn.
 

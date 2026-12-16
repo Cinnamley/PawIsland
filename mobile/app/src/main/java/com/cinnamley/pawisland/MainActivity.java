@@ -58,6 +58,15 @@ public final class MainActivity extends Activity {
         Ui.gap(page,8);
         startButton = Ui.button(this,"Bật đảo nổi",this::toggleOverlay); page.addView(startButton);
         Ui.gap(page,24);
+        section(page,"Vị trí và kích thước");
+        page.addView(Ui.text(this,"Bật đảo nổi để xem thay đổi. Đảo tự tránh vùng camera và thanh hệ thống.",14,Ui.MUTED,false));
+        SeekBar size=slider(page,"Kích thước","size",65,150,100);
+        SeekBar x=slider(page,"Ngang · trái → phải","x",0,100,50);
+        SeekBar y=slider(page,"Dọc · trên → dưới","y",0,100,0);
+        page.addView(Ui.button(this,"Khôi phục vị trí và kích thước",()->{
+            size.setProgress(35);x.setProgress(50);y.setProgress(0);
+        }));
+        Ui.gap(page,24);
         section(page,"Nhạc đang phát");
         mediaStatus = Ui.text(this,"",14,Ui.MUTED,false); page.addView(mediaStatus);
         Ui.gap(page,8);
@@ -71,8 +80,27 @@ public final class MainActivity extends Activity {
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); page.addView(importStatus);
         Ui.gap(page,24);
         Ui.gap(page,24);
-        page.addView(Ui.text(this,"0.2.0 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.2.1 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
+    }
+    private SeekBar slider(LinearLayout page,String name,String key,int min,int max,int fallback){
+        SharedPreferences prefs=getSharedPreferences("placement",MODE_PRIVATE);
+        int value=prefs.getInt(key,fallback);
+        Ui.gap(page,12);
+        TextView label=Ui.text(this,name+"   "+value+"%",15,Ui.ACCENT,true);
+        page.addView(label);
+        SeekBar bar=new SeekBar(this);
+        bar.setContentDescription(name);bar.setMax(max-min);bar.setProgress(value-min);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+            public void onProgressChanged(SeekBar b,int progress,boolean user){
+                label.setText(name+"   "+(min+progress)+"%");
+                prefs.edit().putInt(key,min+progress).apply();
+            }
+            public void onStartTrackingTouch(SeekBar b){}
+            public void onStopTrackingTouch(SeekBar b){}
+        });
+        page.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,48)));
+        return bar;
     }
     private void section(LinearLayout parent,String s) {
         parent.addView(Ui.text(this,s,20,Ui.INK,true)); Ui.gap(parent,6);

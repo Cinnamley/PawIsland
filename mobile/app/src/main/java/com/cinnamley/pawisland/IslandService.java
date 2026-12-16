@@ -42,14 +42,30 @@ public final class IslandService extends Service {
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; lp.y = 0;
+            lp.gravity = Gravity.TOP | Gravity.LEFT;
+            if(Build.VERSION.SDK_INT>=28)
+                lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
+            if(Build.VERSION.SDK_INT>=30){
+                lp.setFitInsetsTypes(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                lp.setFitInsetsIgnoringVisibility(true);
+            }
+            island.setAlpha(0f);
             try { wm.addView(island,lp); }
             catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
             running = true; handler.post(tick);
+            getSharedPreferences("placement",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
         }
         return START_NOT_STICKY;
     }
+    private final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
+        if(island!=null)island.resize();
+    };
+    @Override public void onConfigurationChanged(android.content.res.Configuration config){
+        super.onConfigurationChanged(config);
+        if(island!=null)island.post(island::resize);
+    }
     @Override public void onDestroy() {
+        getSharedPreferences("placement",MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(changes);
         handler.removeCallbacksAndMessages(null);
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }
         if (island != null) island.destroy(); island = null; running = false;

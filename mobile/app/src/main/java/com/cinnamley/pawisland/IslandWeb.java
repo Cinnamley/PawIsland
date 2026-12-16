@@ -77,26 +77,52 @@ final class IslandWeb extends WebView {
             evaluateJavascript(update,null);
         }catch(org.json.JSONException ignored){}
     }
-    private void resize(){
+    void resize(){
         if(getLayoutParams()==null)return;
-        int max=Math.min(Ui.dp(getContext(),520),getResources().getDisplayMetrics().widthPixels);
-        float scale=Math.min(getResources().getDisplayMetrics().density,(preview?getWidth():max)/520f);
-        if(scale<=0)return;
-        int h=(int)Math.ceil(panelHeight*scale);
-        ViewGroup.LayoutParams params=getLayoutParams();
-        int w=preview?-1:Math.min(max,(int)Math.ceil(panelWidth*scale));
-        if(params.height==h && params.width==w)return;
-        params.height=h; params.width=w;
-        if(preview)setLayoutParams(params);
-        else if(isAttachedToWindow())getContext().getSystemService(WindowManager.class).updateViewLayout(this,params);
+        float density=getResources().getDisplayMetrics().density;
+        if(preview){
+            if(getWidth()==0)return;
+            ViewGroup.LayoutParams params=getLayoutParams();
+            int height=(int)Math.ceil(panelHeight*Math.min(density,getWidth()/520f));
+            if(params.height!=height){params.height=height;setLayoutParams(params);}
+            return;
+        }
+        if(!isAttachedToWindow())return;
+        WindowManager wm=getContext().getSystemService(WindowManager.class);
+        Point space=new Point();
+        if(android.os.Build.VERSION.SDK_INT>=30){
+            WindowMetrics metrics=wm.getCurrentWindowMetrics();
+            Insets safe=metrics.getWindowInsets().getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            space.set(metrics.getBounds().width()-safe.left-safe.right,
+                      metrics.getBounds().height()-safe.top-safe.bottom);
+        }else{
+            wm.getDefaultDisplay().getSize(space);
+        }
+        if(space.x<1||space.y<1)return;
+        SharedPreferences settings=getContext().getSharedPreferences("placement",Context.MODE_PRIVATE);
+        Placement box=new Placement(space.x,space.y,density,panelWidth,panelHeight,
+            settings.getInt("size",100),settings.getInt("x",50),settings.getInt("y",0));
+        float next=box.scale/density;
+        if(next!=webScale){
+            webScale=next;
+            evaluateJavascript("document.documentElement.style.setProperty('--phone-scale','"+next+"')",null);
+        }
+        WindowManager.LayoutParams lp=(WindowManager.LayoutParams)getLayoutParams();
+        if(lp.width!=box.width||lp.height!=box.height||lp.x!=box.x||lp.y!=box.y){
+            lp.width=box.width;lp.height=box.height;lp.x=box.x;lp.y=box.y;
+            wm.updateViewLayout(this,lp);
+        }
+        setAlpha(1f);
     }
+    private volatile float webScale=1f;
     final class Bridge {
         @JavascriptInterface public boolean preview(){return preview;}
         @JavascriptInterface public float scale(){
-            return Math.min(1f,getResources().getDisplayMetrics().widthPixels/(520f*getResources().getDisplayMetrics().density));
+            return webScale;
         }
         @JavascriptInterface public void layout(float width,float height,float pill){
-            post(()->{panelWidth=Math.max(width+36,pill+24);panelHeight=Math.max(height+8,pill>0?100:0);resize();});
+            post(()->{panelWidth=Math.max(width+8,pill+16);panelHeight=Math.max(height+8,pill>0?100:0);resize();});
         }
         @JavascriptInterface public void command(String action,double seconds){
             post(()->{
