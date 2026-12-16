@@ -15,6 +15,8 @@ export default defineConfig(({ mode }) => ({
             readFileSync("demo/PaperMoon.mp3").toString("base64"),
     ),
   },
+  // Surface and demo assets are imported explicitly. Skip legacy public audio.
+  publicDir: false,
   plugins: [viteSingleFile()],
   server: {
     port: isTauriCli ? 1420 : Number(process.env.PORT) || 3000,

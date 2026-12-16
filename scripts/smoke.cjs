@@ -1,0 +1,154 @@
+// Exercise the built HTML in Edge. The second page supplies a deterministic
+// IPC contract for the desktop UI. It never connects to real media sessions.
+const { chromium } = require("playwright-core");
+const { mkdirSync } = require("node:fs");
+const { resolve } = require("node:path");
+const { pathToFileURL } = require("node:url");
+const assert = require("node:assert/strict");
+
+async function run(browser, desktop) {
+  const page = await browser.newPage({viewport: desktop ? {width:500,height:414} : {width:920,height:600}});
+  const errors = [], requests = [];
+  page.setDefaultTimeout(6000);
+  page.on("pageerror", err => errors.push(err.message));
+  await page.route("https://**/*", route => {
+    requests.push(route.request().url());
+    if (!route.request().url().startsWith("https://lrclib.net/api/search?")) return route.abort();
+    return route.fulfill({ json: ["One","Two"].map((artistName, i) => ({
+      trackName:"ALL THE TIME", artistName, duration:162, id:10+i, syncedLyrics:"[00:00.00]Test " + artistName + "\n[00:10.50]Line 2"
+    })) });
+  });
+  if (desktop) await page.addInitScript(() => {
+    window.isTauri = true;
+    window.calls = [];
+    window.session = 41;
+    const start = Date.now;
+    window.advance = 0;
+    Date.now = () => start() + window.advance;
+    let id = 0;
+    window.__TAURI_INTERNALS__ = {
+      metadata:{currentWindow:{label:"main"},currentWebview:{label:"main",windowLabel:"main"}},
+      transformCallback: () => ++id, unregisterCallback: () => {},
+      invoke: async (cmd, args) => {
+        if (cmd === "spectrum") return Array(24).fill(0.35);
+        if (cmd === "monitors") return [{index:0,name:"Display",primary:true}];
+        if (cmd === "snapshot") return {title:"ALL THE TIME", artist:"Release - Topic",
+          cpu:20,ram:42, position:3,duration:162,playing:true,seekable:true,
+          session:window.session,source:"Player",players:["Player","Video"],cover:0};
+        if (cmd === "shelf_list") return {paths:[],revision:0};
+        if (cmd === "get_autostart") return false;
+        if (cmd === "plugin:event|listen") return ++id;
+        window.calls.push([cmd,args]);
+        return true;
+      },
+    };
+  });
+  const pause = (ms=550) => page.waitForTimeout(ms);
+  const label = name => page.getByLabel(name,{exact:true});
+  const click = async name => { await label(name).click(); await pause(); };
+  const tab = async name => { await page.getByRole("tab",{name,exact:true}).click(); await pause(250); };
+  const shot = async name => {
+    await pause(200);
+    const clip = await page.getByTestId("island").boundingBox();
+    await page.screenshot({path:"screens/"+name+".png", clip});
+  };
+  const library = "Bản thu và LRC đã lưu";
+  try {
+    await page.goto(pathToFileURL(resolve(desktop ? "dist/index.html" : "demo-build/index.html")).href);
+    await pause(900);
+    if (!desktop) {
+      await shot("lyrics");
+      await page.locator('input[accept=".lrc"]').setInputFiles({
+        name:"test.lrc",mimeType:"text/plain",buffer:Buffer.from("[00:00.00]Test intro\n[00:05.00]Verse test 2\n[00:22.56]Last test"),
+      });
+      await page.getByText("Đã lưu lời vào thư viện").first().waitFor();
+      await page.reload();
+      await click(library);
+      await shot("library");
+      assert.equal(await page.locator(".lib-file").count(),1);
+      await click("Đóng thư viện");
+      await click("Tìm trong lời bài hát");
+      await shot("verse");
+      await click("Căn lời Verse test 2");
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("paw.timing"))[0][1]),5000);
+      await click("Mở tuỳ chỉnh");
+      await shot("settings");
+      await tab("Nhạc");
+      await label("Tìm lời trên LRCLIB").uncheck();
+      await page.locator('input[accept="audio/*"]').setInputFiles(resolve("demo/PaperMoon.mp3"));
+      await pause(800);
+      await page.locator("footer").getByText("Bài mẫu").click();
+      await pause();
+      await click("Mở lời bài hát");
+      await click(library);
+      await page.locator('[aria-label^="Gỡ lời"]').click();
+      assert.equal(await page.locator(".lib-file").count(),1);
+      await page.locator(".lib-delete").click();
+      await page.locator(".lib-file").waitFor({ state:"detached" });
+      await click("Đóng thư viện");
+      assert.equal(requests.length,0);
+      await click("Mở tuỳ chỉnh");
+      await label("Trong suốt").press("End");
+      await shot("clear");
+      assert.equal(await label("Trong suốt").inputValue(),"100");
+      await page.getByRole("button",{name:"Mặc định",exact:true}).click();
+      await click("Đóng tuỳ chỉnh");
+      await shot("player");
+    } else {
+      await shot("mini");
+      await click("Mở rộng");
+      await click("Mở tuỳ chỉnh");
+      await tab("Nhạc");
+      await shot("music");
+      await label("Trình phát ưu tiên").selectOption("Video");
+      await tab("Hệ thống");
+      await label("Vị trí ngang").press("Home");
+      await label("Cách đỉnh").press("End");
+      await shot("desktop");
+      await click("Đóng tuỳ chỉnh");
+      await click("Bài tiếp");
+      await page.getByTitle("Mở Hub",{exact:true}).click();
+      await pause();
+      await shot("hub");
+      await page.getByText("15 phút",{exact:true}).click();
+      await pause();
+      await page.evaluate(() => { window.session = 42; });
+      await pause(850);
+      await page.evaluate(() => { window.advance = 910000; });
+      await page.waitForFunction(() => window.calls.some(([cmd,arg]) => cmd === "control_player" && arg.action === "pause"));
+      const calls = await page.evaluate(() => window.calls);
+      assert.ok(calls.some(([cmd,arg]) => cmd === "prefer_player" && arg.source === "Video"));
+      assert.ok(calls.some(([cmd,arg]) => cmd === "set_monitor" && arg.horizontal === 0 && arg.gap === 160));
+      assert.deepEqual(calls.filter(([cmd]) => cmd === "control_player").map(([,arg]) => arg),[{id:41,action:"next"},{id:41,action:"pause"}]);
+      await click("Mở lời bài hát");
+      await click(library);
+      await shot("choices");
+      assert.equal(await page.locator(".lib-song").count(),2);
+      await page.locator(".lib-song").last().click();
+      await pause();
+      await click(library);
+      assert.equal(await page.locator('.lib-song[aria-pressed=true]').count(),1);
+      await click("Đóng thư viện");
+      await click("Mở Hoạt động AI");
+      await shot("activity");
+      assert.doesNotMatch(await page.locator("body").innerText(),/Mô phỏng/);
+    }
+    assert.deepEqual(errors,[]);
+    console.log("PASS",desktop ? "Windows interface with fixture IPC" : "Preview, local files and offline mode");
+  } catch (err) {
+    await page.screenshot({path:"screens/failure-"+(desktop?"desktop":"preview")+".png"});
+    console.error((await page.locator("body").innerText()).slice(0,360),errors);
+    throw err;
+  } finally { await page.close(); }
+}
+
+(async () => {
+  mkdirSync("screens",{recursive:true});
+  const browser = await chromium.launch({channel:"msedge"});
+  try {
+    for (const desktop of [false,true]) {
+      try { await run(browser,desktop); }
+      catch (e) { console.error(e); process.exitCode = 1; }
+    }
+  } finally { await browser.close(); }
+})();

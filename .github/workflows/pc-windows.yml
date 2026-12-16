@@ -2,7 +2,7 @@ name: PawIsland Windows
 on:
   push:
     branches: [main]
-    paths: ['src/**', 'src-tauri/**', 'scripts/**', 'package*.json', 'index.html', '*.config.ts', 'tsconfig.json', '.github/workflows/pc-windows.yml']
+    paths: ['demo/**', 'src/**', 'src-tauri/**', 'scripts/**', 'package*.json', 'index.html', '*.config.ts', 'tsconfig.json', '.github/workflows/pc-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,6 +23,21 @@ jobs:
           npm test
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npm run build
+      - name: Build the standalone preview
+        run: npm run preview:build
+      - name: Check the preview and desktop UI in Edge
+        run: |
+          npm install --prefix "$env:RUNNER_TEMP/paw-edge" --ignore-scripts --no-audit --no-fund playwright-core@1.52.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:NODE_PATH = "$env:RUNNER_TEMP/paw-edge/node_modules"
+          node scripts/smoke.cjs
+      - name: Save UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-UI-checks
+          path: screens/
+          if-no-files-found: ignore
       - name: Use stable Rust
         run: |
           rustup default stable
