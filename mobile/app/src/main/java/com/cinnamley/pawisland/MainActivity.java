@@ -150,6 +150,8 @@ public final class MainActivity extends Activity {
     }
     private void appearancePanel(LinearLayout panel){
         slider(panel,"Độ trong suốt của nền","transparency",0,100,40);
+        section(panel,"Skin nhân vật");
+        choice(panel,"skin",new String[]{"Cá mập","Bông"},0);
         section(panel,"Màu đảo");
         choice(panel,"theme",Ui.THEMES,3);
         section(panel,"Bộ lọc ánh sáng");
@@ -415,6 +417,7 @@ public final class MainActivity extends Activity {
         if(!hasAudio())spectrum.setChecked(false);
         for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")));
         markChoice("theme",island.getInt("theme",3));markChoice("filter",island.getInt("filter",1));
+        markChoice("skin",island.getInt("skin",0));
         markChoice("waveStyle",island.getInt("waveStyle",0));
         String state=OutputSpectrum.status;
         audioStatus.setVisibility(spectrum.isChecked()?View.VISIBLE:View.GONE);

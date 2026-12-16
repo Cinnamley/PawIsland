@@ -67,6 +67,10 @@ public class SettingsTest {
             assertEquals(0,p.getInt("lensTrim",2));assertEquals(0,p.getInt("lensSize",2));
             tap(root,"Giao diện");tap(root,"Peach");tap(root,"Nắng");
             capture(root,"appearance");
+            tap(root,"Bông");assertEquals(1,ui.getInt("skin",-1));
+            capture(root,"skin-layered");
+            tap(root,"Cá mập");assertEquals(0,ui.getInt("skin",-1));
+            tap(root,"Bông");
             tap(root,"Đối xứng");assertEquals(1,ui.getInt("waveStyle",-1));
             tap(root,"Nét mảnh");assertEquals(2,ui.getInt("waveStyle",-1));
             tap(root,"Dải lụa");assertEquals(0,ui.getInt("waveStyle",-1));
@@ -84,6 +88,7 @@ public class SettingsTest {
             tap(root,"Lời nổi");assertFalse(ui.getBoolean("pill",true));
             controller.recreate();idle();
             root=controller.get().findViewById(android.R.id.content);
+            assertEquals(1,ui.getInt("skin",-1));
             assertEquals(75,ui.getInt("transparency",-1));
             assertTrue(find(root,"Nhạc & lời").isSelected());assertNotNull(find(root,"Lastwave"));
         }finally{controller.pause().stop().destroy();}

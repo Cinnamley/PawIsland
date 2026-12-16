@@ -8,12 +8,17 @@ android {
         applicationId 'com.cinnamley.pawisland'
         minSdk 26
         targetSdk 35
-        versionCode 15
-        versionName '0.8.0-alpha'
+        versionCode 16
+        versionName '0.8.1-alpha'
         manifestPlaceholders = [appLabel: 'PawIsland', mediaLabel: 'PawIsland · Media']
     }
     // Allow testing an ephemeral CI build without removing a previous installation.
     buildTypes {
+        skins {
+            initWith debug
+            applicationIdSuffix '.skins'
+            manifestPlaceholders = [appLabel: 'PawIsland Skins', mediaLabel: 'PawIsland Skins · Media']
+        }
         wave {
             initWith debug
             applicationIdSuffix '.wave'
@@ -34,7 +39,7 @@ android {
 // Package only the shared artwork. No browser bundle or JavaScript runtime.
 def artDir = layout.buildDirectory.dir("generated/pawArt")
 def prepareArt = tasks.register("prepareArt", Sync) {
-    from("../../src/shark.json")
+    from("../../src/shark.json", "../../src/layered.json")
     into(artDir)
 }
 android.sourceSets.main.assets.setSrcDirs([artDir])

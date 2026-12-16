@@ -23,10 +23,15 @@ final class PetView {
             dest=new RectF(x,y,x+o.getInt("w"),y+o.getInt("h"));
         }
     }
-    private static volatile Map<String,Part> art;
+    private static volatile Map<String,Part> original,layered;
+    private Map<String,Part> art;
+    boolean useLayered;
     static synchronized void load(AssetManager assets) throws IOException,JSONException {
-        if(art!=null)return;
-        try(InputStream in=assets.open("shark.json"); ByteArrayOutputStream out=new ByteArrayOutputStream()){
+        if(original==null)original=read(assets,"shark.json");
+        if(layered==null)layered=read(assets,"layered.json");
+    }
+    private static Map<String,Part> read(AssetManager assets,String file) throws IOException,JSONException {
+        try(InputStream in=assets.open(file); ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[8192];int count;
             while((count=in.read(buf))!=-1)out.write(buf,0,count);
             JSONObject root=new JSONObject(out.toString("UTF-8"));
@@ -36,7 +41,7 @@ final class PetView {
                 String k=keys.next();
                 layers.put(k,new Part(root.getJSONObject(k)));
             }
-            art=layers;
+            return layers;
         }
     }
     private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -75,6 +80,7 @@ final class PetView {
     }
     private static float sin(float a){return (float)Math.sin(a);}
     void draw(Canvas c,float x,float bottom,float width,float dt,long now,SoundScene sound,float speed){
+        art=useLayered&&layered!=null?layered:original;
         if(art==null)return;
         brush.setColorFilter(sound.tone);
         t+=dt*speed;

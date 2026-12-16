@@ -1,6 +1,6 @@
-# PawIsland Mobile · 0.8.0 alpha · Wave 2D
+# PawIsland Mobile · 0.8.1 alpha · Wave 2D và skin
 
-Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói 15 lớp nhân vật từ `src/shark.json` của phiên bản PC.
+Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói hai bộ 15 lớp từ `src/shark.json` và `src/layered.json`. Vào **Giao diện → Skin nhân vật** để chọn **Cá mập** (mặc định) hoặc **Bông**. Ứng dụng lưu lựa chọn trên máy. Bản **PawIsland Skins** cài song song với Wave. Tắt đảo cũ và cấp quyền riêng cho bản mới.
 
 ## Cài bản thử song song
 
@@ -68,7 +68,7 @@ Dùng Java 17, Android SDK 35 và Gradle 8.9 từ thư mục gốc.
 
 ```sh
 cd mobile
-gradle :app:assembleDebug :app:assemblePreview :app:assembleWave :app:testDebugUnitTest
+gradle :app:assembleDebug :app:assemblePreview :app:assembleWave :app:assembleSkins :app:testDebugUnitTest
 ```
 
 GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows.

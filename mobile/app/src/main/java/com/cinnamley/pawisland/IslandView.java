@@ -84,6 +84,7 @@ final class IslandView extends FrameLayout {
         glow=settings.getInt("glow",100);
         readBackground();
         scene.configure(filter,accent);
+        pet.useLayered=settings.getInt("skin",0)==1;
         scene.dance=dance;
         scene.wave.style=settings.getInt("waveStyle",0);
         waveEnabled=placement.getBoolean("spectrum",false);
