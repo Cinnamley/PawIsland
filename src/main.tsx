@@ -281,10 +281,20 @@ function App() {
   }, [open, peek, prefs.peek, song.title]);
   useEffect(() => {
     if (!open || hovered || shelf.busy || shelf.incoming || !prefs.fold) return;
-    const id = setTimeout(() => {
-      if (!mainRef.current?.querySelector("input:focus, select:focus, textarea:focus")) expand(false);
-    }, prefs.foldSeconds * 1000);
-    return () => clearTimeout(id);
+    const root = mainRef.current;
+    let id = 0;
+    function schedule() {
+      clearTimeout(id);
+      id = window.setTimeout(() => {
+        if (!root?.querySelector("input[type=text]:focus, input:not([type]):focus, select:focus, textarea:focus")) expand(false);
+      }, prefs.foldSeconds * 1000);
+    }
+    schedule();
+    root?.addEventListener("focusout", schedule);
+    return () => {
+      clearTimeout(id);
+      root?.removeEventListener("focusout", schedule);
+    };
   }, [open, hovered, prefs.fold, prefs.foldSeconds, view, shelf.busy, shelf.incoming]);
   const mainRef = useRef<HTMLElement>(null);
   const happyTimer = useRef(0);
@@ -608,7 +618,7 @@ function App() {
     let rafId = 0;
     let lastFrame = 0;
     const step = (now: number) => {
-      if (view !== "lyrics" && now - lastFrame < (showTimed ? 30 : 45)) {
+      if (now - lastFrame < (showTimed || view === "lyrics" ? 15 : 45)) {
         rafId = requestAnimationFrame(step);
         return;
       }
@@ -1475,7 +1485,7 @@ function App() {
 
             <motion.header
               initial={false}
-              animate={{ left: open ? 190 : 72 }}
+              animate={{ left: open ? (native ? 174 : 190) : 72 }}
               transition={{
                 type: "spring",
                 stiffness: 390 * speed * speed,

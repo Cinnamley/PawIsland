@@ -50,6 +50,12 @@ async function run(browser, desktop) {
   const shot = async name => {
     await pause(200);
     const clip = await page.getByTestId("island").boundingBox();
+    const clear = await page.locator("header").evaluate(header => {
+      const wave = header.querySelector(".wave-canvas").getBoundingClientRect();
+      const next = header.querySelector(".toggle").nextElementSibling.getBoundingClientRect();
+      return wave.right <= next.left + 0.5;
+    });
+    assert.ok(clear, "Spectrum overlaps the toolbar in " + name);
     await page.screenshot({path:"screens/"+name+".png", clip});
   };
   const library = "Bản thu và LRC đã lưu";
@@ -86,7 +92,8 @@ async function run(browser, desktop) {
       await page.locator(".lib-delete").click();
       await page.locator(".lib-file").waitFor({ state:"detached" });
       await click("Đóng thư viện");
-      assert.equal(requests.length,0);
+      assert.deepEqual(requests,[]);
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem("paw.timing"))),[]);
       await click("Mở tuỳ chỉnh");
       await label("Trong suốt").press("End");
       await shot("clear");
@@ -128,6 +135,7 @@ async function run(browser, desktop) {
       await pause();
       await click(library);
       assert.equal(await page.locator('.lib-song[aria-pressed=true]').count(),1);
+      await label("Dùng tên gốc").waitFor();
       await click("Đóng thư viện");
       await click("Mở Hoạt động AI");
       await shot("activity");

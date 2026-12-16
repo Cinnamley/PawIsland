@@ -36,6 +36,32 @@ export function Spectrum({
 
     const physics = createSpectrumPhysics(BANDS);
     const bins = new Uint8Array(1024);
+    const bands = new Array<number>(BANDS).fill(0);
+    const edges = new Uint16Array(BANDS + 1);
+    let sampleRate = 0;
+    let nextSample = 0;
+    let pending = false;
+    let received = false;
+    let latest: number[] | null = null;
+
+    // A slow round trip must not stall the animation or queue another read.
+    function sample(now: number) {
+      if (pending || now < nextSample) return;
+      nextSample = now + 1000 / 30 - 1;
+      pending = true;
+      void invoke<number[] | null>("spectrum").catch(() => null).then(values => {
+        if (stopped) return;
+        pending = false;
+        received = true;
+        latest = values;
+        // Wake the renderer immediately when playback restarts after silence.
+        if (timerId && (values?.some(n => n > 0.01) || previousLost !== !values)) {
+          clearTimeout(timerId);
+          timerId = 0;
+          rafId = requestAnimationFrame(tick);
+        }
+      });
+    }
 
     function draw() {
       const canvas = canvasRef.current;
@@ -58,11 +84,7 @@ export function Spectrum({
       ctx.clearRect(0, 0, cssW, cssH);
 
       const color = previousLost ? "#e18c72" : accentRef.current;
-      const gap = (cssW - BANDS * 2) / Math.max(1, BANDS - 1);
-      const barW = Math.max(
-        1.6,
-        Math.min(2.2, (cssW - (BANDS - 1) * 1.1) / BANDS),
-      );
+      const barW = Math.min(2.2, Math.max(0.8, cssW / BANDS * 0.65));
       const step = (cssW - barW) / Math.max(1, BANDS - 1);
       const midY = cssH / 2;
       const maxBarH = cssH - 4;
@@ -74,7 +96,7 @@ export function Spectrum({
       grad.addColorStop(1, "#ffffff");
 
       for (let i = 0; i < BANDS; i++) {
-        const x = i * (gap > 0 ? step : cssW / BANDS);
+        const x = i * step;
         const lv = physics.levels[i];
         const pk = physics.peaks[i];
         const h = 2 + lv * (maxBarH - 2);
@@ -99,14 +121,16 @@ export function Spectrum({
       ctx.globalAlpha = 1;
     }
 
-    async function tick() {
-      const now = performance.now();
+    function tick(now: number) {
+      if (stopped) return;
+      timerId = 0;
       const dt = Math.min(0.08, (now - lastTime) / 1000);
       lastTime = now;
 
       let values: number[] | null = null;
       if (native) {
-        values = await invoke<number[] | null>("spectrum").catch(() => null);
+        sample(now);
+        values = latest;
       } else {
         const { context, analyser } = getAnalyser();
         if (
@@ -117,50 +141,46 @@ export function Spectrum({
           player.volume > 0
         ) {
           analyser.getByteFrequencyData(bins);
-          const edge = (i: number) =>
-            Math.min(
-              1024,
-              Math.round(
-                (180 * (Math.pow(1 + 16000 / 180, i / BANDS) - 1) * 2048) /
-                  context.sampleRate,
-              ),
-            );
-          values = Array.from({ length: BANDS }, (_, i) => {
-            const start = edge(i);
-            const end = Math.max(start + 1, edge(i + 1));
-            let peak = 0;
-            for (let b = start; b < end; b++) {
-              if (bins[b] > peak) peak = bins[b];
+          if (context.sampleRate !== sampleRate) {
+            sampleRate = context.sampleRate;
+            for (let i = 0; i <= BANDS; i++) {
+              const hz = 180 * (Math.pow(1 + 16000 / 180, i / BANDS) - 1);
+              edges[i] = Math.min(bins.length, Math.round(hz * 2048 / sampleRate));
             }
-            return peak / 255;
-          });
+          }
+          for (let i = 0; i < BANDS; i++) {
+            const start = edges[i];
+            const end = Math.min(bins.length, Math.max(start + 1, edges[i+1]));
+            let peak = 0;
+            for (let b = start; b < end; b++) peak = Math.max(peak, bins[b]);
+            bands[i] = peak / 255;
+          }
+          values = bands;
         }
       }
 
-      if (stopped) return;
-
-      const missing = native && !values;
+      const missing = native && received && !values;
       if (previousLost !== missing) {
         previousLost = missing;
         fail(missing);
       }
 
       const active = stepSpectrumPhysics(physics, values, dt);
-      bass.current = Math.max(0, ...physics.levels.slice(0, 5));
+      const lv = physics.levels;
+      bass.current = Math.max(lv[0], lv[1], lv[2], lv[3], lv[4]);
       draw();
 
       if (active || (values && values.some((v) => v > 0.01))) {
-        rafId = requestAnimationFrame(() => {
-          void tick();
-        });
+        rafId = requestAnimationFrame(tick);
       } else {
         timerId = window.setTimeout(() => {
-          void tick();
+          timerId = 0;
+          rafId = requestAnimationFrame(tick);
         }, 140);
       }
     }
 
-    void tick();
+    rafId = requestAnimationFrame(tick);
     return () => {
       stopped = true;
       clearTimeout(timerId);

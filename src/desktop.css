@@ -3,11 +3,12 @@ main.preview section .panel {
   background: var(--bg);
   box-shadow: 0 14px 44px rgb(5 8 15 / calc(.32 * var(--sky-alpha)));
 }
-main section .night .habitat, main section .sleeve-light,
-main section .pet-halo, main section .art-aura {
+main section .night .habitat, main section .sleeve-light {
   opacity: var(--sky-alpha);
 }
 main section .sleeve-light { animation: none; }
+main section .pet-halo { opacity: calc(.3 * var(--sky-alpha)); }
+main section .art-aura { opacity: calc(.16 * var(--sky-alpha)); }
 main section .panel::before { opacity: var(--line-alpha); }
 main section[data-clear="true"] .panel { text-shadow: 0 1px 3px #050611, 0 0 8px #060715a6; }
 main section[data-clear="true"] button { text-shadow: inherit; }
@@ -70,3 +71,30 @@ main section[data-clear="true"] :is(.pet-halo,.art-aura) { display: none; }
 .lyric-library .lib-delete { color: #ffc5ba; gap: 6px; }
 section .lyric-pill { background: var(--bg); border-color: rgb(255 255 255 / calc(.12 * var(--line-alpha))); box-shadow: none; }
 section[data-clear=true] .lyric-pill { text-shadow: 0 1px 3px #060813; }
+
+/* Protect the clock and the buttons on both 460px and 484px layouts. */
+.native .open .hub-head { left: 12px; width: 156px; gap: 4px; }
+.native .hub-head .date { padding: 0 2px; white-space: nowrap; }
+.native .open header { right: 11px; gap: 2px; }
+.open .clock-wrap { flex: none; }
+.open .wave-canvas { flex: 0 1 53px; min-width: 0; max-width: 53px; }
+.native .toast { max-width: 156px; }
+.hub-view .meter, .hub-view .focus-link,
+.hub-view :is(.shortcuts, .sleeps) button, .ai-view .ai-card {
+  border: 0; background: transparent; box-shadow: none;
+}
+.hub-view .meter { padding: 4px; border-radius: 0; }
+.hub-view .shortcuts, .hub-view .sleeps {
+  border-top: 1px solid #ffffff1b; padding-top: 5px; gap: 3px;
+}
+.hub-view :is(.shortcuts, .sleeps) button { border-radius: 8px; }
+.hub-view .sleeps button { color: var(--accent); }
+.hub-view .shortcuts button { height: 51px; }
+.hub-view :is(.shortcuts, .sleeps) button:hover, .hub-view .focus-link:hover { background: #ffffff15; }
+.ai-view .ai-card { padding-inline: 3px; border-radius: 0; }
+.ai-view .ai-card + .ai-card { border-top: 1px solid #ffffff24; padding-top: 11px; }
+.ai-view .ai-card .ai-source-name { font-size: 13px; }
+.ai-view .ai-card-offline { opacity: 1; }
+.ai-view .ai-tone-disconnected { color: #bac0d1; }
+.ai-view .ai-subtabs { background: none; box-shadow: none; }
+.ai-view .ai-subtabs .seg-indicator { inset: auto 20% 0; height: 2px; background: var(--accent); box-shadow: none; }

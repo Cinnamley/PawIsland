@@ -23,7 +23,7 @@ export function LyricLibraryView({library, close}: {library: LyricLibrary; close
     library.status === "loading" ? "Đang tìm trên LRCLIB…" :
     library.status === "error" ? "Không kết nối được LRCLIB. Bấm tìm để thử lại." :
     library.status === "not_found" ? "Thử bỏ tên kênh hoặc sửa tên bài." : "Nhập tên bài và nghệ sĩ để chọn bản thu.";
-  return <div className="lyric-library" onKeyDown={e => { if(e.key === "Escape") close(); }}>
+  return <div className="lyric-library" onKeyDown={e => { if(e.key === "Escape") { e.stopPropagation(); close(); } }}>
     <div className="lib-nav">
       <button type="button" aria-pressed={tab === "match"} onClick={() => setTab("match")}>Bản thu</button>
       <button type="button" aria-pressed={tab === "files"} onClick={() => setTab("files")}>LRC đã lưu · {items.length}</button>

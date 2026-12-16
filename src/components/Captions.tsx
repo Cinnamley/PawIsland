@@ -58,8 +58,8 @@ export function usePhrase(
     if (!line) return [];
     const ctx = document.createElement("canvas").getContext("2d")!;
     ctx.font = compact
-      ? '500 14.5px "Lora", Georgia, serif'
-      : '500 24px "Lora", Georgia, serif';
+      ? '500 14.5px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif'
+      : '500 24px "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
     return phrases(line, (s) => ctx.measureText(s).width, compact ? 344 : 680);
   }, [line, compact]);
   return parts.find((p) => p.last > index) ?? parts.at(-1);

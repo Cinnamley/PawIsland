@@ -225,7 +225,7 @@
   height: auto;
   min-height: 30px;
   cursor: pointer;
-  font-family: "Lora", Georgia, "Times New Roman", serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   font-weight: 400;
   font-size: 14.5px;
   line-height: 1.45;
@@ -351,7 +351,7 @@
 }
 
 .reel .interlude > span:last-child {
-  font-family: "Lora", Georgia, serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   font-style: italic;
   font-size: 13px;
   color: rgba(247, 244, 238, 0.72);
@@ -365,7 +365,7 @@
 }
 
 .lyrics-plain-scroll .plain {
-  font-family: "Lora", Georgia, serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   text-align: left;
   font-size: 15.5px;
   line-height: 1.62;
@@ -532,7 +532,7 @@
   max-width: 376px;
   text-align: center;
   white-space: nowrap;
-  font-family: "Lora", Georgia, serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   font-weight: 500;
   font-size: 14.5px;
   line-height: 1.45;

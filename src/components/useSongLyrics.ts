@@ -28,7 +28,7 @@ export function useSongLyrics(title: string, artist: string, seconds: number, sa
   const bypass = useRef(false);
   const pending = useRef(0);
   useEffect(() => {
-    select({key, value:recordingFor(key)});
+    select(old => old.key === key ? old : {key, value:recordingFor(key)});
     setShift(timing(key));
     bypass.current = false;
   }, [key]);
@@ -87,6 +87,7 @@ export function useSongLyrics(title: string, artist: string, seconds: number, sa
   function retry() { bypass.current = true; reload(n => n + 1); }
   function correct(next: SongMatch | null) {
     recordingFor(key, next);
+    adjust(0);
     select({key, value:next});
     retry();
   }
@@ -95,6 +96,7 @@ export function useSongLyrics(title: string, artist: string, seconds: number, sa
     if (!lyrics) { flash("Bản này không có lời hợp lệ"); return false; }
     const choice = {title:match?.title ?? title, artist:match?.artist ?? artist, id:row.id};
     recordingFor(key, choice);
+    select({key, value:choice});
     setState({...result, selected: row.id, lyrics, status:"ready"});
     adjust(0);
     return true;
@@ -115,7 +117,11 @@ export function useSongLyrics(title: string, artist: string, seconds: number, sa
   }
   async function forget(track: string) {
     await removeLrc(track);
-    if (track === current.current) reload(n => n + 1);
+    timing(track, 0);
+    if (track === current.current) {
+      setShift(0);
+      reload(n => n + 1);
+    }
     flash("Đã gỡ bản LRC trong ứng dụng");
   }
   return { ...result, key, online, retry, adjust, shift, load, pick, forget, correct,

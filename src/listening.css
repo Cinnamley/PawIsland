@@ -4,7 +4,7 @@ section {
   --light: color-mix(in srgb, var(--sleeve) 56%, white);
   --ink-dark: color-mix(in srgb, var(--ink) 48%, #090b12);
   --bg: color-mix(in srgb, var(--ink-dark) var(--opacity), transparent);
-  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  font-family: "Segoe UI Variable Text", system-ui, -apple-system, sans-serif;
 }
 .open .hub-head {
   left: 15px;
@@ -409,7 +409,7 @@ section {
   gap: 12px;
   color: rgba(247, 244, 238, 0.76);
   white-space: normal;
-  font-family: "Lora", Georgia, serif;
+  font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
   font-size: 13.5px;
   line-height: 1.4;
   border-radius: 7px;
@@ -420,7 +420,7 @@ section {
   background: rgba(255, 255, 255, 0.08);
 }
 .verse-rows time {
-  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  font-family: "Segoe UI Variable Text", system-ui, sans-serif;
   font-variant-numeric: tabular-nums;
   font-size: 11px;
   color: rgba(246, 244, 239, 0.46);
