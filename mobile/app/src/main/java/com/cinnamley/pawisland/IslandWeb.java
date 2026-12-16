@@ -79,6 +79,9 @@ final class IslandWeb extends WebView {
             evaluateJavascript(update,null);
         }catch(org.json.JSONException ignored){}
     }
+    static boolean isA56(){
+        return android.os.Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-A566");
+    }
     void resize(){
         if(getLayoutParams()==null)return;
         float density=getResources().getDisplayMetrics().density;
@@ -92,18 +95,37 @@ final class IslandWeb extends WebView {
         if(!isAttachedToWindow())return;
         WindowManager wm=getContext().getSystemService(WindowManager.class);
         Point space=new Point();
+        SharedPreferences settings=getContext().getSharedPreferences("placement",Context.MODE_PRIVATE);
+        boolean a56=settings.getBoolean("a56",isA56());
+        int extra=Ui.dp(getContext(),settings.getInt("cameraGap",a56?8:0));
+        int[] cut=new int[4], bars=new int[4];
         if(android.os.Build.VERSION.SDK_INT>=30){
             WindowMetrics metrics=wm.getCurrentWindowMetrics();
             Insets safe=metrics.getWindowInsets().getInsetsIgnoringVisibility(
                 WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            bars=new int[]{safe.left,safe.top,safe.right,safe.bottom};
+            DisplayCutout camera=metrics.getWindowInsets().getDisplayCutout();
+            if(camera!=null){
+                cut=new int[]{camera.getSafeInsetLeft(),camera.getSafeInsetTop(),
+                    camera.getSafeInsetRight(),camera.getSafeInsetBottom()};
+                Rect bounds=metrics.getBounds();
+                for(Rect r:camera.getBoundingRects()){
+                    int[] distances={r.centerX(),r.centerY(),bounds.width()-r.centerX(),bounds.height()-r.centerY()};
+                    int edge=0;
+                    for(int i=1;i<4;i++)if(distances[i]<distances[edge])edge=i;
+                    int[] depths={r.right,r.bottom,bounds.width()-r.left,bounds.height()-r.top};
+                    cut[edge]=Math.max(cut[edge],depths[edge]);
+                }
+            }
             space.set(metrics.getBounds().width()-safe.left-safe.right,
                       metrics.getBounds().height()-safe.top-safe.bottom);
         }else{
             wm.getDefaultDisplay().getSize(space);
         }
         if(space.x<1||space.y<1)return;
-        SharedPreferences settings=getContext().getSharedPreferences("placement",Context.MODE_PRIVATE);
-        Placement box=new Placement(space.x,space.y,density,panelWidth,panelHeight,
+        CameraSpace margin=new CameraSpace(space.x,space.y,wm.getDefaultDisplay().getRotation(),
+            bars,cut,extra,a56?Ui.dp(getContext(),40):0);
+        Placement box=new Placement(space.x-margin.left-margin.right,space.y-margin.top-margin.bottom,density,panelWidth,panelHeight,
             settings.getInt("size",100),settings.getInt("x",50),settings.getInt("y",0));
         float next=box.scale/density;
         if(next!=webScale){
@@ -111,8 +133,8 @@ final class IslandWeb extends WebView {
             evaluateJavascript("window.fitIsland?.()",null);
         }
         WindowManager.LayoutParams lp=(WindowManager.LayoutParams)getLayoutParams();
-        if(lp.width!=box.width||lp.height!=box.height||lp.x!=box.x||lp.y!=box.y){
-            lp.width=box.width;lp.height=box.height;lp.x=box.x;lp.y=box.y;
+        if(lp.width!=box.width||lp.height!=box.height||lp.x!=box.x+margin.left||lp.y!=box.y+margin.top){
+            lp.width=box.width;lp.height=box.height;lp.x=box.x+margin.left;lp.y=box.y+margin.top;
             wm.updateViewLayout(this,lp);
         }
         setAlpha(1f);

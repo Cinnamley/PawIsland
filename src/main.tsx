@@ -99,10 +99,12 @@ import "./listening.css";
 import "./cinema.css";
 import "./ai-activity.css";
 import "./sanctuary.css";
+import "./phone.css";
 
 const phone = (window as any).PawAndroid;
 const native = !!phone || isTauri();
 if (phone) {
+  document.documentElement.classList.add("phone");
   const style = document.createElement("style");
   style.textContent = "html,body,#root{position:fixed;inset:0;overflow:clip;overscroll-behavior:none;-webkit-text-size-adjust:100%}main.native{padding-top:0!important;position:absolute;top:0;left:50%;width:520px;height:380px;transform-origin:top center;transform:translateX(-50%) scale(var(--phone-scale))}button{touch-action:manipulation}";
   document.head.append(style);

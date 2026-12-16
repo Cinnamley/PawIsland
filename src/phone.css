@@ -1,0 +1,28 @@
+/* Keep the original rig, but give mobile controls a larger share of the panel. */
+.phone .open .hub-head { left: 12px; width: 72px; height: 48px; top: 0; }
+.phone .open .hub-head .date, .phone .open .wave-canvas { display:none }
+.phone .open .hub-head .hub-button { height:40px; min-width:65px; font-size:14px }
+.phone .open header { left:90px!important; right:10px; gap:3px; height:48px }
+.phone .open header button:not(.toggle) { width:42px; min-width:38px; height:40px; border-radius:12px }
+.phone .open header button:not(.toggle) svg { width:20px; height:20px }
+.phone .open .toggle { justify-content:center; padding:0 }
+.phone .open .toggle b { font-size:17px }
+.phone .open .toggle .mini-focus {display:none}
+.phone .open:is([data-view="ai"],[data-view="sanctuary"]) article {
+  inset:52px 14px 12px 128px; width:auto; height:auto; overflow:auto;
+}
+.phone .open:is([data-view="ai"],[data-view="sanctuary"],[data-view="studio"],[data-view="hub"]) .pet {
+  width:128px!important; height:120px!important; left:0!important; bottom:0!important;
+}
+.phone .open:is([data-view="studio"],[data-view="hub"]) article {
+  inset:52px 14px 12px 130px; width:auto; height:auto; overflow:auto;
+}
+.phone .open[data-listening="true"] article {left:177px; width:auto; right:14px}
+.phone .ai-head .ai-subtabs button {height:30px;font-size:12px;padding-inline:8px}
+.phone .ai-title,.phone .ai-source-name {font-size:14px}
+.phone .ai-card {padding:7px 11px;gap:3px}
+.phone .ai-card .ai-pin-btn {min-height:30px;font-size:12px}
+.phone .ai-card .ai-status-text {font-size:13px}
+.phone .ai-cards {gap:6px}
+.phone .ai-live,.phone .ai-card-controls {gap:4px}
+.phone .open article {overscroll-behavior:contain}

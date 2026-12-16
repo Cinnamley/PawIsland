@@ -13,6 +13,17 @@ public class PlacementTest {
                 throw new AssertionError("Outside safe area");
             count++;
         }
+        int[] empty=new int[4], edges={1,0,3,2};
+        for(int r=0;r<4;r++){
+            CameraSpace c=new CameraSpace(1080,2340,r,empty,empty,24,120);
+            int[] pads={c.left,c.top,c.right,c.bottom};
+            for(int i=0;i<4;i++)if(pads[i]!=(i==edges[r]?144:0))
+                throw new AssertionError("Wrong camera edge for rotation "+r);
+        }
+        CameraSpace fitted=new CameraSpace(1080,2340,0,new int[]{0,130,0,0},new int[]{0,110,0,0},24,120);
+        if(fitted.top!=24)throw new AssertionError("Double camera inset");
+        CameraSpace partial=new CameraSpace(2340,1080,0,new int[]{30,0,0,0},new int[]{90,0,0,0},24,120);
+        if(partial.left!=84||partial.top!=0)throw new AssertionError("Reported cutout takes precedence");
         System.out.println(count+" placements passed");
     }
 }

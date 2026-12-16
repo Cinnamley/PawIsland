@@ -36,7 +36,7 @@ public final class MainActivity extends Activity {
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true); scroll.setBackgroundColor(Ui.BG);
         LinearLayout page = Ui.column(this);
-        int p = Ui.dp(this,20);
+        int p = Ui.dp(this,14);
         page.setPadding(p,p,p,p); scroll.addView(page,new ScrollView.LayoutParams(-1,-2));
         if (Build.VERSION.SDK_INT >= 30) {
             scroll.setOnApplyWindowInsetsListener((v,insets) -> {
@@ -46,54 +46,76 @@ public final class MainActivity extends Activity {
             });
         }
         page.addView(Ui.text(this,"PawIsland",34,Ui.INK,true));
-        page.addView(Ui.text(this,"Không gian nhỏ của bạn",15,Ui.MUTED,false));
+
         Ui.gap(page,20);
         preview = new IslandWeb(this,true,null); page.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(this,250)));
         Ui.gap(page,24);
-        section(page,"Đảo nổi");
-        overlayStatus = Ui.text(this,"",14,Ui.MUTED,false); page.addView(overlayStatus);
-        Ui.gap(page,8);
-        page.addView(Ui.button(this,"Cho phép hiển thị trên ứng dụng khác",() ->
+        LinearLayout controls=card(page);
+        section(controls,"Đảo nổi");
+        overlayStatus = Ui.text(this,"",14,Ui.MUTED,false); controls.addView(overlayStatus);
+        Ui.gap(controls,8);
+        controls.addView(Ui.button(this,"Cho phép hiển thị trên ứng dụng khác",() ->
                 startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())))));
-        Ui.gap(page,8);
-        startButton = Ui.button(this,"Bật đảo nổi",this::toggleOverlay); page.addView(startButton);
-        Ui.gap(page,24);
-        section(page,"Vị trí và kích thước");
-        page.addView(Ui.text(this,"Bật đảo nổi để xem thay đổi. Đảo tự tránh vùng camera và thanh hệ thống.",14,Ui.MUTED,false));
-        SeekBar size=slider(page,"Kích thước","size",65,150,100);
-        SeekBar x=slider(page,"Ngang · trái → phải","x",0,100,50);
-        SeekBar y=slider(page,"Dọc · trên → dưới","y",0,100,0);
-        page.addView(Ui.button(this,"Khôi phục vị trí và kích thước",()->{
-            size.setProgress(35);x.setProgress(50);y.setProgress(0);
+        Ui.gap(controls,8);
+        startButton = Ui.button(this,"Bật đảo nổi",this::toggleOverlay); controls.addView(startButton);
+        Ui.gap(page,14);
+        LinearLayout position=card(page);
+        section(position,"Vị trí và kích thước");
+        SharedPreferences placement=getSharedPreferences("placement",MODE_PRIVATE);
+        Switch camera=new Switch(this);
+        camera.setText("Camera Galaxy A56 5G");
+        camera.setTextColor(Ui.INK);
+        camera.setMinHeight(Ui.dp(this,48));
+        camera.setChecked(placement.getBoolean("a56",IslandWeb.isA56()));
+        position.addView(camera);
+        SeekBar gap=slider(position,"Khoảng cách camera","cameraGap",0,40,camera.isChecked()?8:0);
+        camera.setOnCheckedChangeListener((button,enabled)->{
+            placement.edit().putBoolean("a56",enabled).apply();
+            gap.setProgress(enabled?8:0);
+        });
+        SeekBar size=slider(position,"Kích thước","size",65,150,100);
+        SeekBar x=slider(position,"Ngang · trái → phải","x",0,100,50);
+        SeekBar y=slider(position,"Dọc · trên → dưới","y",0,100,0);
+        position.addView(Ui.button(this,"Khôi phục vị trí và kích thước",()->{
+            camera.setChecked(IslandWeb.isA56());gap.setProgress(camera.isChecked()?8:0);size.setProgress(35);x.setProgress(50);y.setProgress(0);
         }));
-        Ui.gap(page,24);
-        section(page,"Nhạc đang phát");
-        mediaStatus = Ui.text(this,"",14,Ui.MUTED,false); page.addView(mediaStatus);
-        Ui.gap(page,8);
-        page.addView(Ui.button(this,"Cấp quyền truy cập media",() -> new AlertDialog.Builder(this)
+        Ui.gap(page,14);
+        LinearLayout music=card(page);
+        section(music,"Nhạc đang phát");
+        mediaStatus = Ui.text(this,"",14,Ui.MUTED,false); music.addView(mediaStatus);
+        Ui.gap(music,8);
+        music.addView(Ui.button(this,"Cấp quyền truy cập media",() -> new AlertDialog.Builder(this)
                 .setTitle("Quyền truy cập thông báo")
                 .setMessage("Android yêu cầu quyền này để PawIsland đọc phiên phát nhạc của ứng dụng khác. PawIsland không đọc nội dung thông báo cá nhân.")
                 .setNegativeButton("Hủy",null)
                 .setPositiveButton("Mở cài đặt",(d,w) -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show()));
-        Ui.gap(page,8);
-        page.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
-        importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); page.addView(importStatus);
-        Ui.gap(page,24);
-        Ui.gap(page,24);
-        page.addView(Ui.text(this,"0.2.2 alpha · Android 8.0+",12,Ui.MUTED,false));
+        Ui.gap(music,8);
+        music.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
+        importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); music.addView(importStatus);
+        Ui.gap(page,14);
+        page.addView(Ui.text(this,"0.2.3 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
+    }
+    private LinearLayout card(LinearLayout page){
+        LinearLayout box=Ui.column(this);
+        int pad=Ui.dp(this,16);
+        box.setPadding(pad,pad,pad,pad);
+        box.setBackground(Ui.surface(this,Ui.PANEL,22,0xff2b3750));
+        page.addView(box,new LinearLayout.LayoutParams(-1,-2));
+        return box;
     }
     private SeekBar slider(LinearLayout page,String name,String key,int min,int max,int fallback){
         SharedPreferences prefs=getSharedPreferences("placement",MODE_PRIVATE);
         int value=prefs.getInt(key,fallback);
+        String unit=key.equals("cameraGap")?" dp":"%";
         Ui.gap(page,12);
-        TextView label=Ui.text(this,name+"   "+value+"%",15,Ui.ACCENT,true);
+        TextView label=Ui.text(this,name+"   "+value+unit,15,Ui.ACCENT,true);
         page.addView(label);
         SeekBar bar=new SeekBar(this);
         bar.setContentDescription(name);bar.setMax(max-min);bar.setProgress(value-min);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar b,int progress,boolean user){
-                label.setText(name+"   "+(min+progress)+"%");
+                label.setText(name+"   "+(min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
             }
             public void onStartTrackingTouch(SeekBar b){}
