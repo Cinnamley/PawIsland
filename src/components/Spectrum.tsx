@@ -106,7 +106,7 @@ export function Spectrum({
 
       let values: number[] | null = null;
       if (native) {
-        values = await invoke<number[] | null>("spectrum").catch(() => null);
+        values = (window as any).PawAndroid ? null : await invoke<number[] | null>("spectrum").catch(() => null);
       } else {
         const { context, analyser } = getAnalyser();
         if (

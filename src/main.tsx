@@ -21,7 +21,7 @@ import {
   RotateCcw,
   CloudRain,
 } from "lucide-react";
-import { invoke, isTauri } from "@tauri-apps/api/core";
+import { invoke as desktopInvoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Pet, type GlobalGaze } from "./Pet";
 import { Spectrum } from "./components/Spectrum";
@@ -100,7 +100,25 @@ import "./cinema.css";
 import "./ai-activity.css";
 import "./sanctuary.css";
 
-const native = isTauri();
+const phone = (window as any).PawAndroid;
+const native = !!phone || isTauri();
+if (phone) {
+  const style = document.createElement("style");
+  style.textContent = "main.native{position:absolute;top:0;left:50%;width:520px;height:380px;transform-origin:top center;transform:translateX(-50%) scale(var(--phone-scale))}button{touch-action:manipulation}";
+  document.head.append(style);
+  const fit = () => document.documentElement.style.setProperty("--phone-scale",
+    String(phone.preview() ? Math.min(1, innerWidth / 520) : phone.scale()));
+  fit();
+  window.addEventListener("resize", fit);
+}
+async function invoke<T = unknown>(name: string, args: any = {}): Promise<T> {
+  if (!phone) return desktopInvoke<T>(name, args);
+  if (name === "snapshot") return (window as any).pawSong || emptySong;
+  if (name === "set_layout") phone.layout(args.width, args.height, args.pillWidth);
+  if (["media", "quit", "seek", "pause_current"].includes(name))
+    phone.command(args.action || name, args.seconds || 0);
+  return true as T;
+}
 
 const emptySong: MediaSnapshot = {
   title: "",
@@ -145,7 +163,7 @@ type PanelView =
   | "studio";
 
 function App() {
-  const [open, expand] = useState(!native);
+  const [open, expand] = useState(phone ? Boolean(phone.preview()) : !native);
   const [view, setView] = useState<PanelView>(native ? "media" : "lyrics");
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const aiProviderRef = useRef<AiActivityProvider | null>(null);
@@ -220,7 +238,7 @@ function App() {
     expand(true);
     setView("files");
   }, []);
-  const shelf = useShelf(native, revealShelf, flash);
+  const shelf = useShelf(native && !phone, revealShelf, flash);
   const toggleShelf = () => {
     if (open && view === "files") setView("media");
     else revealShelf();
@@ -271,7 +289,7 @@ function App() {
     return () => clearTimeout(id);
   }, [open, peek, prefs.peek, song.title]);
   useEffect(() => {
-    if (!open || hovered || shelf.busy || shelf.incoming || !prefs.fold) return;
+    if (phone || !open || hovered || shelf.busy || shelf.incoming || !prefs.fold) return;
     const id = setTimeout(() => expand(false), 4000);
     return () => clearTimeout(id);
   }, [open, hovered, prefs.fold, view, shelf.busy, shelf.incoming]);
@@ -607,6 +625,16 @@ function App() {
       return;
     }
 
+    if (phone) {
+      const read = () => {
+        const parsed = timedLyrics((window as any).pawLrc || "", roundedDuration || undefined);
+        setLyrics(parsed);
+        setLyricsStatus(parsed ? "ready" : "not_found");
+      };
+      read();
+      window.addEventListener("pawlyrics", read);
+      return () => window.removeEventListener("pawlyrics", read);
+    }
     const controller = new AbortController();
     setLyrics(null);
     setLyricsStatus("loading");
@@ -813,7 +841,8 @@ function App() {
       if (!node) return;
       const sync = () => {
         const rect = node.getBoundingClientRect();
-        const { width, height } = rect;
+        const width = phone ? node.offsetWidth : rect.width;
+        const height = phone ? node.offsetHeight : rect.height;
         // Snap the painted edges without resizing the observed layout.
         const dpr = window.devicePixelRatio;
         const offset = (v: number) => Math.round(v * dpr) / dpr - v;
@@ -845,7 +874,7 @@ function App() {
   }, [prefs.hideFullscreen]);
 
   useEffect(() => {
-    if (!native) return;
+    if (!native || phone) return;
 
     invoke<MonitorOption[]>("monitors")
       .then((list) => {
@@ -1557,7 +1586,7 @@ function App() {
                   {view === "hub" ? <ArrowLeft /> : <LayoutGrid />}{" "}
                   {view === "hub" ? "Nhạc" : "Hub"}
                 </button>
-                {native && (
+                {native && !phone && (
                   <ShelfButton
                     count={shelf.paths.length}
                     active={view === "files"}
@@ -1726,7 +1755,7 @@ function App() {
                 </button>
               )}
 
-              {native && !open && (
+              {native && !phone && !open && (
                 <ShelfButton
                   count={shelf.paths.length}
                   active={false}
@@ -1824,7 +1853,7 @@ function App() {
                   >
                     {view === "studio" ? <ArrowLeft /> : <Settings2 />}
                   </button>
-                  {native && (
+                  {native && !phone?.preview() && (
                     <button
                       type="button"
                       className="power-btn"
@@ -1941,7 +1970,7 @@ function App() {
                         />
                       ) : view === "studio" ? (
                         <SettingsView
-                          native={native}
+                          native={native && !phone}
                           prefs={prefs}
                           monitors={monitors}
                           autostart={autostart}

@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView overlayStatus, mediaStatus, startButton, focusStatus, importStatus;
-    private IslandView preview;
+    private IslandWeb preview;
     private Focus focus;
     private Media media;
     private String importKey = "";
@@ -48,7 +48,7 @@ public final class MainActivity extends Activity {
         page.addView(Ui.text(this,"PawIsland",34,Ui.INK,true));
         page.addView(Ui.text(this,"Không gian nhỏ của bạn",15,Ui.MUTED,false));
         Ui.gap(page,20);
-        preview = new IslandView(this,true,null); page.addView(preview);
+        preview = new IslandWeb(this,true,null); page.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(this,250)));
         Ui.gap(page,24);
         section(page,"Đảo nổi");
         overlayStatus = Ui.text(this,"",14,Ui.MUTED,false); page.addView(overlayStatus);
@@ -70,17 +70,8 @@ public final class MainActivity extends Activity {
         page.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); page.addView(importStatus);
         Ui.gap(page,24);
-        section(page,"Tập trung");
-        focusStatus = Ui.text(this,"",28,Ui.ACCENT,true); page.addView(focusStatus); Ui.gap(page,8);
-        LinearLayout minutes = Ui.row(this);
-        for (int n : new int[]{15,25,45}) {
-            if (minutes.getChildCount()>0) Ui.gap(minutes,8);
-            Ui.fill(minutes,Ui.button(this,n+" phút",() -> { focus.start(n); refresh(); }));
-        }
-        page.addView(minutes); Ui.gap(page,8);
-        page.addView(Ui.button(this,"Đặt lại",() -> {focus.reset(); refresh();}));
         Ui.gap(page,24);
-        page.addView(Ui.text(this,"0.1.0 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.2.0 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
     }
     private void section(LinearLayout parent,String s) {
@@ -97,7 +88,6 @@ public final class MainActivity extends Activity {
         overlayStatus.setText(Settings.canDrawOverlays(this) ? "Quyền hiển thị: Đã cấp" : "Quyền hiển thị: Chưa cấp");
         startButton.setText(IslandService.running ? "Tắt đảo nổi" : "Bật đảo nổi");
         mediaStatus.setText(mediaGranted() ? "Truy cập media: Đã cấp" : "Truy cập media: Chưa cấp");
-        focusStatus.setText(focus.label());
         preview.refresh();
     }
     private void toggleOverlay() {
@@ -118,7 +108,7 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(code,permissions,results);
         if (code == NOTIFICATIONS && !isFinishing()) startIsland();
     }
-    private void pickLyrics() {
+    void pickLyrics() {
         MediaController c = media.active(); importKey = Media.key(c);
         if (importKey.isEmpty()) { Toast.makeText(this,"Hãy phát một bài trước.",Toast.LENGTH_SHORT).show(); return; }
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
@@ -151,6 +141,7 @@ public final class MainActivity extends Activity {
             runOnUiThread(() -> { if (!isDestroyed()) importStatus.setText(status); });
         },"pawisland-lrc").start();
     }
+    @Override protected void onDestroy() { preview.destroy(); super.onDestroy(); }
     @Override protected void onResume() { super.onResume(); resumed=true; handler.post(tick); }
     @Override protected void onPause() { resumed=false; handler.removeCallbacks(tick); super.onPause(); }
 }

@@ -10,7 +10,7 @@ import android.view.*;
 public final class IslandService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
-    private IslandView island;
+    private IslandWeb island;
     static boolean running;
     private final Runnable tick = new Runnable() {
         @Override public void run() {
@@ -35,14 +35,14 @@ public final class IslandService extends Service {
         startForeground(10,n);
         if (island == null) {
             wm = getSystemService(WindowManager.class);
-            island = new IslandView(this,false,this::stopSelf);
+            island = new IslandWeb(this,false,this::stopSelf);
             int screen = getResources().getDisplayMetrics().widthPixels;
-            int width = Math.min(Ui.dp(this, 340), screen - Ui.dp(this, 24));
-            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(width,-2,
+            int width = Math.min(Ui.dp(this, 520), screen);
+            WindowManager.LayoutParams lp = new WindowManager.LayoutParams(width,Ui.dp(this, 56),
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT);
-            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; lp.y = Ui.dp(this,8);
+            lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL; lp.y = 0;
             try { wm.addView(island,lp); }
             catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
             running = true; handler.post(tick);
@@ -52,7 +52,7 @@ public final class IslandService extends Service {
     @Override public void onDestroy() {
         handler.removeCallbacksAndMessages(null);
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }
-        island = null; running = false;
+        if (island != null) island.destroy(); island = null; running = false;
         stopForeground(STOP_FOREGROUND_REMOVE); super.onDestroy();
     }
     @Override public IBinder onBind(Intent intent) { return null; }

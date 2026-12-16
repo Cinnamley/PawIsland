@@ -291,7 +291,7 @@ export function LyricsView({
             aria-label="Mở tệp lời .lrc"
             title="Mở tệp lời .lrc"
             disabled={!song.title}
-            onClick={() => file.current?.click()}
+            onClick={() => (window as any).PawAndroid ? (window as any).PawAndroid.command("lyrics", 0) : file.current?.click()}
           >
             <FolderOpen />
           </button>

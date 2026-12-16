@@ -2,7 +2,7 @@ name: PawIsland Android
 on:
   push:
     branches: [mobile]
-    paths: ['mobile/**', '.github/workflows/mobile-android.yml']
+    paths: ['src/**', 'package*.json', 'index.html', 'vite.config.ts', 'mobile/**', '.github/workflows/mobile-android.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -15,6 +15,15 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Bundle shared desktop UI
+        working-directory: .
+        run: |
+          npm ci
+          npx vite build --outDir mobile/app/src/main/assets --emptyOutDir
+          test -s mobile/app/src/main/assets/index.html
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
