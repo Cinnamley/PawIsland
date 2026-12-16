@@ -93,8 +93,11 @@ public final class IslandService extends Service {
         return START_NOT_STICKY;
     }
     private final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
-        if(island!=null&&!"spectrum".equals(key)&&!"lastwave".equals(key)&&!"lrclib".equals(key)&&!"edgeLight".equals(key))
-            island.placementChanged();
+        if(island==null)return;
+        if("spectrum".equals(key)||"edgeLight".equals(key)){
+            if("spectrum".equals(key))island.styleChanged();
+            handler.removeCallbacks(tick);handler.post(tick);
+        }else if(!"lastwave".equals(key)&&!"lrclib".equals(key))island.placementChanged();
     };
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);

@@ -67,6 +67,9 @@ public class SettingsTest {
             assertEquals(0,p.getInt("lensTrim",2));assertEquals(0,p.getInt("lensSize",2));
             tap(root,"Giao diện");tap(root,"Peach");tap(root,"Nắng");
             capture(root,"appearance");
+            tap(root,"Đối xứng");assertEquals(1,ui.getInt("waveStyle",-1));
+            tap(root,"Nét mảnh");assertEquals(2,ui.getInt("waveStyle",-1));
+            tap(root,"Dải lụa");assertEquals(0,ui.getInt("waveStyle",-1));
             SeekBar glass=root.findViewWithTag("slider:transparency");
             assertNotNull(glass);assertEquals(40,glass.getProgress());
             glass.setProgress(100);assertEquals(100,ui.getInt("transparency",-1));

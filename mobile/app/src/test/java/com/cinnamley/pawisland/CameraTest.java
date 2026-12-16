@@ -156,6 +156,9 @@ public class CameraTest {
             strip.draw(c);
             assertTrue(Color.alpha(frame.getPixel(1,512))>0);
             frame.eraseColor(Color.TRANSPARENT);
+            OutputSpectrum.latest=new Rhythm.Frame(now,now,1,0,1,1,new int[24]);
+            strip.draw(c);
+            assertEquals(0,Color.alpha(frame.getPixel(1,512)));
             OutputSpectrum.latest=new Rhythm.Frame(now-350,now-350,1,1,1,1,new int[24]);
             strip.draw(c);
             assertEquals(0,Color.alpha(frame.getPixel(1,512)));

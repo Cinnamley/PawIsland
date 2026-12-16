@@ -22,7 +22,7 @@ final class EdgeLights {
         Rhythm.Frame frame=OutputSpectrum.latest;
         int glow=settings.getInt("glow",100);
         if(!visible||!placement.getBoolean("edgeLight",false)||glow==0||
-            settings.getBoolean("reduced",false)||!settings.getBoolean("dance",true)||
+            settings.getBoolean("reduced",false)||
             !android.animation.ValueAnimator.areAnimatorsEnabled()||
             !placement.getBoolean("spectrum",false)||frame==null||!frame.fresh(SystemClock.elapsedRealtime())){
             close();return;
@@ -44,7 +44,8 @@ final class EdgeLights {
                     strips[i]=strip;
                 }
                 strips[i].colors(SoundScene.primary(filter,color),SoundScene.secondary(filter,color));
-                strips[i].gain=glow*.01f*settings.getInt("strength",100)*.01f;
+                strips[i].gain=settings.getInt("strength",100)*.01f;
+                strips[i].brightness=glow*.01f;
                 // Restart the draw loop when fresh FFT data follows a short gap.
                 strips[i].postInvalidateOnAnimation();
             }
@@ -63,7 +64,7 @@ final class EdgeLights {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private Shader low,high;
         private int first,second;
-        float gain=1,smoothed;
+        float gain=1,brightness=1;
         Strip(Context context,boolean right){
             super(context);this.right=right;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -85,16 +86,16 @@ final class EdgeLights {
             Rhythm.Frame f=OutputSpectrum.latest;
             if(f==null||!f.fresh(now)||low==null)return;
             int w=getWidth(),h=getHeight();
-            float beat=f.impulse(now);
-            float target=Math.min(1,gain*(.5f*f.bass+.3f*f.middle+.55f*beat));
-            smoothed+=(target-smoothed)*(target>smoothed?.64f:.19f);
-            if(right){c.translate(w,0);c.scale(-1,1);}
-            float travel=(float)Math.sin((now%6000)*Math.PI/3000);
-            float center=h*(.47f+.19f*travel);
-            bloom(c,center,w*(.58f+.42f*beat),h*.56f,low,smoothed);
-            bloom(c,h-center,w*.78f,h*.34f,high,smoothed*.52f+Math.min(.45f,f.high*.47f*gain));
-            bloom(c,center,w*.22f,h*.42f,high,smoothed);
-            postInvalidateDelayed(32);
+            float light=Math.min(1,f.light(now,gain)*brightness);
+            if(light>0){
+                if(right){c.translate(w,0);c.scale(-1,1);}
+                float center=h*(.57f-.12f*light);
+                bloom(c,center,w*(.39f+.61f*light),h*(.36f+.33f*light),low,light);
+                bloom(c,h-center,w*.79f,h*.41f,high,light*.68f);
+                bloom(c,center,w*.23f,h*.52f,high,light);
+            }
+            // Follow the analyser, with no repeating sweep or beat lockout.
+            postInvalidateDelayed(16);
         }
     }
 }

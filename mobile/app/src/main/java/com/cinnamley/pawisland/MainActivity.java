@@ -154,10 +154,13 @@ public final class MainActivity extends Activity {
         choice(panel,"theme",Ui.THEMES,3);
         section(panel,"Bộ lọc ánh sáng");
         choice(panel,"filter",SoundScene.FILTERS,1);
-        Ui.gap(panel,12);Ui.rule(panel);
+        section(panel,"Wave 2D");
+        choice(panel,"waveStyle",Wave2D.STYLES,0);
+        hint(panel,"Bật Sóng nhạc trong Nhạc & lời. Ánh sáng bám theo từng nhịp bass.");
+        Ui.rule(panel);
         preference(panel,"dance","Theo nhạc","Pet nhún theo bass khi bật Sóng nhạc.",true);
         preference(panel,"stars","Sao trên đảo","",true);
-        Switch edge=option(panel,"Glow hai cạnh màn hình","Sáng theo bass khi có tín hiệu âm thanh.",placement.getBoolean("edgeLight",false));
+        Switch edge=option(panel,"Glow hai cạnh màn hình","Sáng ngay theo bass, kể cả khi pet đứng yên.",placement.getBoolean("edgeLight",false));
         edge.setOnCheckedChangeListener((v,on)->placement.edit().putBoolean("edgeLight",on).apply());
         slider(panel,"Độ sáng viền","glow",0,150,100);
         preference(panel,"reduced","Giảm chuyển động","Dừng hiệu ứng động, giữ lời đồng bộ.",false);
@@ -167,7 +170,7 @@ public final class MainActivity extends Activity {
         timingStatus=hint(panel,"");
         playerButton=action(panel,"",Glyph.Mark.MIX,this::choosePlayer);playerLabel();
         Ui.rule(panel);
-        spectrum=option(panel,"Sóng nhạc","Android yêu cầu quyền micrô để đọc phổ đầu ra. PawIsland không ghi âm.",
+        spectrum=option(panel,"Sóng nhạc","Wave 2D đọc sóng âm đầu ra trên máy. Android yêu cầu quyền micrô. Ứng dụng không lưu âm thanh.",
             placement.getBoolean("spectrum",false)&&hasAudio());
         spectrum.setOnCheckedChangeListener((button,on)->{
             if(on&&!hasAudio()){
@@ -175,6 +178,7 @@ public final class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},AUDIO);return;
             }
             placement.edit().putBoolean("spectrum",on).apply();
+            preview.styleChanged();
         });
         audioStatus=hint(panel,"");Ui.rule(panel);
         preference(panel,"pill","Lời nổi","Chạm lời để mở toàn bài. Vuốt ngang bìa đĩa để chuyển bài.",true);
@@ -360,6 +364,7 @@ public final class MainActivity extends Activity {
                 label.setText((min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
                 if(surface)preview.backgroundChanged();
+                if(key.equals("glow"))preview.invalidate();
                 if(calibration&&preview.isShown())preview.placementChanged();
             }
             public void onStartTrackingTouch(SeekBar b){
@@ -410,6 +415,7 @@ public final class MainActivity extends Activity {
         if(!hasAudio())spectrum.setChecked(false);
         for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")));
         markChoice("theme",island.getInt("theme",3));markChoice("filter",island.getInt("filter",1));
+        markChoice("waveStyle",island.getInt("waveStyle",0));
         String state=OutputSpectrum.status;
         audioStatus.setVisibility(spectrum.isChecked()?View.VISIBLE:View.GONE);
         update(audioStatus,!IslandService.running?"Bật đảo để nhận sóng nhạc.":state.isEmpty()?"Đang chờ phát nhạc":state);

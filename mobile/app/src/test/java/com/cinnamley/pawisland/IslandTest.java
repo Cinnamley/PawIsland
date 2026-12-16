@@ -89,14 +89,26 @@ public class IslandTest {
             lyrics.message="LRC trên máy";
             view.lyricsChanged();
             render(view,"playing");
+            activity.getSharedPreferences("placement",0).edit().putBoolean("spectrum",true).apply();
+            view.styleChanged();
+            render(view,"wave-idle");
             byte[] fft=new byte[1024];
             Rhythm rhythm=new Rhythm();
             long now=android.os.SystemClock.elapsedRealtime();
             rhythm.sample(fft,48000,now-33);
             fft[4]=100;fft[32]=72;fft[180]=42;
-            OutputSpectrum.latest=rhythm.sample(fft,48000,now);
+            byte[] samples=new byte[1024];
+            for(int i=0;i<samples.length;i++)
+                samples[i]=(byte)(128+65*Math.sin(i*.023)+25*Math.sin(i*.071)+12*Math.cos(i*.039));
+            OutputSpectrum.latest=rhythm.sample(fft,samples,48000,now);
             field(view,"lastFrame",android.os.SystemClock.uptimeMillis()-33);
             render(view,"bass");
+            for(int style:new int[]{1,2,0}){
+                surface.edit().putInt("waveStyle",style).apply();
+                view.styleChanged();render(view,"wave-"+style);
+            }
+            tap(view,"Thu gọn");render(view,"wave-small");
+            tap(view,"Mở đảo");
             OutputSpectrum.latest=null;
             tap(view,"Lời bài hát");render(view,"synced");
             for(int i=0;i<view.getChildCount();i++){

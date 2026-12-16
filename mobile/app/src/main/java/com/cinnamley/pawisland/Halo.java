@@ -21,8 +21,8 @@ final class Halo {
             a=s.first();b=s.second();
             sweep=new SweepGradient(0,0,new int[]{a,0xffefffff,b,a,b,a},new float[]{0,.09f,.28f,.51f,.76f,1});
         }
-        if(motion)clock=(clock+dt*(.125f+.10f*s.voice+.14f*s.kick))%1;
-        energy=.54f*s.kick+.28f*s.bass+.18f*s.air;
+        energy=s.light;
+        if(motion)clock=(clock+dt*.48f*energy)%1;
         level=glow*.01f;
     }
     private void colors(float x,float y){
@@ -30,7 +30,7 @@ final class Halo {
         pen.setShader(sweep);pen.setStyle(Paint.Style.STROKE);pen.setStrokeCap(Paint.Cap.ROUND);
     }
     private void stroke(Canvas c,Path path,float width,float alpha){
-        pen.setStrokeWidth(width);pen.setAlpha(Math.min(255,(int)(alpha*level)));
+        pen.setStrokeWidth(width);pen.setAlpha(Math.min(255,(int)alpha));
         c.drawPath(path,pen);
     }
     void border(Canvas c,float x,float y,float w,float h,float round,boolean compact){
@@ -42,11 +42,12 @@ final class Halo {
         outline.addRoundRect(frame,round-pad,round-pad,Path.Direction.CW);
         float width=compact?.72f:1.2f;
         // Narrow layers near the luminous core, wide falloff around the rim.
-        for(int i=8;i>=1;i--){
-            float blur=width*(1.25f+i*i*(.24f+energy*.066f));
-            stroke(c,outline,blur,(1.4f+energy*1.8f)*(9-i));
+        if(energy>0)for(int i=5;i>=1;i--){
+            float blur=width*(1.4f+i*i*(.31f+energy*.36f));
+            stroke(c,outline,blur,energy*(6-i)*5.5f);
         }
-        stroke(c,outline,width,(compact?101:44)+121*energy);
+        stroke(c,outline,width,(compact?48:30)*level+181*energy);
+        if(energy<=.01f){pen.setShader(null);return;}
         measure.setPath(outline,false);
         float len=measure.getLength();
         for(int i=0;i<2;i++){
@@ -55,8 +56,8 @@ final class Halo {
             trail.rewind();
             if(start<0)measure.getSegment(len+start,len,trail,true);
             measure.getSegment(Math.max(0,start),end,trail,true);
-            stroke(c,trail,width*3,36+55*energy);
-            stroke(c,trail,width*1.3f,compact?174:68+100*energy);
+            stroke(c,trail,width*3,100*energy);
+            stroke(c,trail,width*1.3f,224*energy);
             measure.getPosTan(end,point,null);
             pen.setStyle(Paint.Style.FILL);
             c.drawCircle(point[0],point[1],width*(1.2f+energy),pen);
@@ -65,29 +66,31 @@ final class Halo {
         pen.setShader(null);
     }
     void lens(Canvas c,CameraDock dock,float cx,float amount,SoundScene music,boolean mini,int backing){
-        float cy=dock.cy,r=dock.radius+1.65f,half=r+(dock.wing-r)*amount;
+        float cy=dock.cy,r=dock.radius+1.65f;
+        float rest=music.wave.motion.level>0?Math.min(26,dock.wing):r;
+        float half=rest+(dock.wing-rest)*amount;
         pen.setStyle(Paint.Style.FILL);pen.setColor(backing);
         c.drawRoundRect(cx-half,cy-r,cx+half,cy+r,r,r,pen);
-        if(amount>.02f){
+        // The cutout stays clear. Mirror the same contour on both sides.
+        if(half>r+1){
             border(c,cx-half,cy-r,2*half,2*r,r,true);
-            pen.setStyle(Paint.Style.FILL);
-            for(int i=0;i<6;i++){
-                float x=r+2+(half-r-4)*i/5;
-                float h=.8f+music.bars[i*4]*(r-3);
-                pen.setColor(i<3?a:b);
-                pen.setAlpha((int)(210*Math.max(0,Math.min(1,amount*2-1))));
-                for(int sign=-1;sign<=1;sign+=2)
-                    c.drawRoundRect(cx+sign*x-.7f,cy-h,cx+sign*x+.7f,cy+h,.7f,.7f,pen);
+            float span=half-r-4;
+            if(span>=4){
+                c.save();c.translate(cx,cy);
+                music.wave.draw(c,r+1.5f,0,span,r*.70f,music);
+                c.scale(-1,1);
+                music.wave.draw(c,r+1.5f,0,span,r*.70f,music);
+                c.restore();
             }
         }
         pen.setColor(Color.BLACK);c.drawCircle(cx,cy,r-.3f,pen);
         if(level>0){
             colors(cx,cy);
             outline.rewind();outline.addCircle(cx,cy,r,Path.Direction.CW);
-            for(int i=8;i>=1;i--)
-                stroke(c,outline,1.5f+i*i*(.2f+.06f*energy),(2.6f+energy*3)*(9-i));
-            stroke(c,outline,1.3f,218);
-            pen.setStrokeWidth(1.5f);pen.setAlpha(Math.min(255,(int)(230*level)));
+            if(energy>0)for(int i=5;i>=1;i--)
+                stroke(c,outline,1.2f+i*i*(.22f+.37f*energy),energy*7*(6-i));
+            stroke(c,outline,.9f+.65f*energy,78*level+158*energy);
+            pen.setStrokeWidth(1.5f);pen.setAlpha(Math.min(255,(int)(248*energy)));
             c.drawArc(cx-r,cy-r,cx+r,cy+r,clock*720,49+energy*65,false,pen);
             pen.setShader(null);
         }else{

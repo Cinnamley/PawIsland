@@ -38,20 +38,31 @@ jobs:
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrcTest
           javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Placement.java app/src/main/java/com/cinnamley/pawisland/CameraSpace.java app/src/main/java/com/cinnamley/pawisland/Bands.java tests/PlacementTest.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.PlacementTest
+      - name: Check waveform and bass response
+        run: |
+          base=app/src/main/java/com/cinnamley/pawisland
+          javac -d /tmp/paw-test "$base"/{Bands,Rhythm,WaveSignal,WaveMotion}.java tests/WaveTest.java
+          java -cp /tmp/paw-test com.cinnamley.pawisland.WaveTest
       - name: Check live LRCLIB search
         continue-on-error: true
         timeout-minutes: 1
         run: |
           javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrclib.java tests/LrclibSmoke.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
-      - name: Build and verify both APKs
+      - name: Build and verify Android packages
         run: |
-          gradle --no-daemon :app:assembleDebug :app:assemblePreview :app:testDebugUnitTest --stacktrace
+          gradle --no-daemon :app:assembleDebug :app:assemblePreview :app:assembleWave :app:testDebugUnitTest --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
           preview=app/build/outputs/apk/preview/app-preview.apk
           sdk="$ANDROID_HOME/build-tools/35.0.0"
           "$sdk/apksigner" verify "$apk"
           "$sdk/apksigner" verify "$preview"
+          wave=app/build/outputs/apk/wave/app-wave.apk
+          "$sdk/apksigner" verify --verbose "$wave"
+          "$sdk/aapt2" dump badging "$wave" > /tmp/wave-info
+          grep -F "package: name='com.cinnamley.pawisland.wave'" /tmp/wave-info
+          grep -F "launchable-activity: name='com.cinnamley.pawisland.MainActivity'" /tmp/wave-info
+          unzip -p "$wave" assets/shark.json | cmp - ../src/shark.json
           "$sdk/aapt2" dump badging "$preview" > /tmp/preview-info
           grep -F "package: name='com.cinnamley.pawisland.preview'" /tmp/preview-info
           grep -F "launchable-activity: name='com.cinnamley.pawisland.MainActivity'" /tmp/preview-info
@@ -73,4 +84,10 @@ jobs:
         with:
           name: PawIsland-Android-preview
           path: mobile/app/build/outputs/apk/preview/app-preview.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-Android-Wave
+          path: mobile/app/build/outputs/apk/wave/app-wave.apk
           if-no-files-found: error

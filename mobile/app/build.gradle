@@ -8,12 +8,17 @@ android {
         applicationId 'com.cinnamley.pawisland'
         minSdk 26
         targetSdk 35
-        versionCode 14
-        versionName '0.7.0-alpha'
+        versionCode 15
+        versionName '0.8.0-alpha'
         manifestPlaceholders = [appLabel: 'PawIsland', mediaLabel: 'PawIsland · Media']
     }
     // Allow testing an ephemeral CI build without removing a previous installation.
     buildTypes {
+        wave {
+            initWith debug
+            applicationIdSuffix '.wave'
+            manifestPlaceholders = [appLabel: 'PawIsland Wave', mediaLabel: 'PawIsland Wave · Media']
+        }
         preview {
             initWith debug
             applicationIdSuffix '.preview'

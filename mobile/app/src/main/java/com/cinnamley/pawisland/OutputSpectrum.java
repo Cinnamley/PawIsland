@@ -13,9 +13,9 @@ final class OutputSpectrum {
     private final PowerManager power;
     private final Context context;
     private Visualizer effect;
-    private byte[] fft;
+    private byte[] fft,waveform;
     private int hz;
-    private boolean running;
+    private volatile boolean running;
     static volatile String status="";
     private Rhythm rhythm;
     static volatile Rhythm.Frame latest;
@@ -41,24 +41,32 @@ final class OutputSpectrum {
     }
     private final Runnable thisRead=this::read;
     private void read(){
+        if(!running)return;
         try{
             if(effect==null){
                 effect=new Visualizer(0);
                 int size=Visualizer.getCaptureSizeRange()[1];
                 if(effect.setCaptureSize(size)!=Visualizer.SUCCESS || effect.setEnabled(true)!=Visualizer.SUCCESS)
                     throw new IllegalStateException();
-                fft=new byte[size];
+                fft=new byte[size];waveform=new byte[size];
                 rhythm=new Rhythm();
                 hz=effect.getSamplingRate()/1000;
                 if(hz<=0)throw new IllegalStateException();
             }
             if(effect.getFft(fft)!=Visualizer.SUCCESS)throw new IllegalStateException();
-            Rhythm.Frame frame=rhythm.sample(fft,hz,SystemClock.elapsedRealtime());
+            boolean pcm=false;
+            try{pcm=effect.getWaveForm(waveform)==Visualizer.SUCCESS;}
+            catch(RuntimeException unsupported){ /* FFT remains usable on these drivers. */ }
+            Rhythm.Frame frame;
+            try{
+                frame=rhythm.sample(fft,pcm?waveform:null,hz,SystemClock.elapsedRealtime());
+            }finally{java.util.Arrays.fill(waveform,(byte)0);}
+            if(!running)return;
             boolean signal=false;
             for(int level:frame.levels)if(level>0){signal=true;break;}
-            status=signal?"Đang nhận sóng nhạc":"Chưa có tín hiệu âm thanh";
+            status=signal?(pcm?"Wave 2D · Đang nhận âm thanh":"Wave 2D · Đang dùng phổ âm"):"Chưa có tín hiệu âm thanh";
             latest=frame;
-            worker.postDelayed(thisRead,33);
+            worker.postDelayed(thisRead,signal?24:48);
         }catch(RuntimeException error){
             release();
             status="Không đọc được đầu ra âm thanh trên thiết bị này";
@@ -70,10 +78,12 @@ final class OutputSpectrum {
             try{effect.release();}catch(RuntimeException ignored){}
             effect=null;
         }
+        waveform=null;fft=null;rhythm=null;
         latest=null;
         status="";
     }
     void close(){
+        running=false;
         worker.removeCallbacksAndMessages(null);
         worker.post(this::release);
         thread.quitSafely();
