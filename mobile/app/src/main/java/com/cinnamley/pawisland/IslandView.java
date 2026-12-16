@@ -23,7 +23,7 @@ final class IslandView extends FrameLayout {
     private boolean reading;
     private final NightSky sky=new NightSky();
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
-    private final Path outline=new Path();
+    private final Path outline=new Path(),triangle=new Path();
     private final SoundScene scene=new SoundScene();
     private final Halo halo=new Halo();
     private final SharedPreferences placement;
@@ -320,11 +320,12 @@ final class IslandView extends FrameLayout {
         reading=true;
         worker.execute(()->{
             try{
-                MediaController mc=media.active();
-                MediaMetadata meta=mc==null?null:mc.getMetadata();
+                Media.Snapshot current=media.read();
+                MediaController mc=current.player;
+                MediaMetadata meta=current.info;
                 String name=Media.value(meta,MediaMetadata.METADATA_KEY_TITLE);
                 String by=Media.value(meta,MediaMetadata.METADATA_KEY_ARTIST),id=Media.key(mc,meta);
-                PlaybackState state=mc==null?null:mc.getPlaybackState();
+                PlaybackState state=current.state;
                 long len=meta==null?0:Math.max(0,meta.getLong(MediaMetadata.METADATA_KEY_DURATION));
                 long pos=state==null?-1:state.getPosition();
                 long stamp=state==null?0:state.getLastPositionUpdateTime();

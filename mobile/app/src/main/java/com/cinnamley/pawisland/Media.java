@@ -22,19 +22,34 @@ final class Media {
             return pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();
         }catch(android.content.pm.PackageManager.NameNotFoundException ignored){return pkg;}
     }
-    MediaController active(){
+    // Keep the state and potentially large artwork from the same binder read.
+    static final class Snapshot {
+        final MediaController player;
+        final MediaMetadata info;
+        final PlaybackState state;
+        Snapshot(MediaController p,MediaMetadata m,PlaybackState s){player=p;info=m;state=s;}
+    }
+    static int priority(boolean pinned,boolean playing,boolean named){
+        if(!playing&&!named)return 0;
+        return (pinned?4:0)+(playing?2:0)+(named?1:0);
+    }
+    Snapshot read(){
         String pinned=preferred();
-        MediaController best=null;
+        Snapshot best=null;
         int score=0;
         for(MediaController c:sessions()){
-            boolean playing=playing(c);
-            boolean named=!value(c.getMetadata(),MediaMetadata.METADATA_KEY_TITLE).isEmpty();
-            if(!playing&&!named)continue;
-            // A pinned player remains controllable while paused. Fall back if it closes.
-            int rank=(pinned.equals(c.getPackageName())?4:0)+(playing?2:0)+(named?1:0);
-            if(rank>score){score=rank;best=c;}
+            boolean preferred=pinned.equals(c.getPackageName());
+            PlaybackState state=c.getPlaybackState();
+            boolean playing=state!=null&&state.getState()==PlaybackState.STATE_PLAYING;
+            if(priority(preferred,playing,true)<=score)continue;
+            MediaMetadata info=c.getMetadata();
+            int rank=priority(preferred,playing,!value(info,MediaMetadata.METADATA_KEY_TITLE).isEmpty());
+            if(rank>score){
+                score=rank;best=new Snapshot(c,info,state);
+                if(score==(pinned.isEmpty()?3:7))break;
+            }
         }
-        return best;
+        return best==null?new Snapshot(null,null,null):best;
     }
     static boolean playing(MediaController c) {
         PlaybackState s = c == null ? null : c.getPlaybackState();
@@ -48,7 +63,6 @@ final class Media {
         }
         return value == null ? "" : value.trim();
     }
-    static String key(MediaController c) { return c==null?"":key(c,c.getMetadata()); }
     static String key(MediaController c,MediaMetadata m) {
         String title=value(m,MediaMetadata.METADATA_KEY_TITLE);
         if (c == null || title.isEmpty()) return "";

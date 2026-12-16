@@ -12,6 +12,8 @@ final class TrackLyrics {
     private static final android.util.LruCache<String,List<Match>> cache=new android.util.LruCache<>(8);
     private String lastKey="",lastFile="",lastPick="",cacheKey="";
     private volatile int generation;
+    private long retryAt;
+    private int failures;
     private final IslandView owner;
     List<Lrc.Line> lines=Collections.emptyList();
     List<Match> choices=Collections.emptyList();
@@ -34,7 +36,7 @@ final class TrackLyrics {
             .putString("title:"+key,title).putString("artist:"+key,artist)
             .remove("pick:"+key).apply();
     }
-    void retry(){cache.remove(cacheKey);cacheKey="";owner.refresh();}
+    void retry(){generation++;cache.remove(cacheKey);cacheKey="";owner.refresh();}
     void destroy(){generation++;worker.shutdownNow();}
     void select(Match choice){
         lastPick=choice.pick();
@@ -51,7 +53,10 @@ final class TrackLyrics {
         String lookupKey=key+"\n"+(file.isEmpty()?duration+"|"+lrc+"|"+word+"\n"+queryTitle+"\n"+queryArtist:"local");
         // Adjustment can be made by either the preview or the overlay.
         shift=local.getInt("shift:"+key,0);
-        if(lastPick.equals(selected)&&cacheKey.equals(lookupKey)&&lastFile.equals(file))return;
+        if(lastPick.equals(selected)&&cacheKey.equals(lookupKey)&&lastFile.equals(file)){
+            if(retryAt==0||android.os.SystemClock.elapsedRealtime()<retryAt)return;
+        }else failures=0;
+        retryAt=0;
         localFile=!file.isEmpty();
         lastPick=selected;lastKey=key;lastFile=file;cacheKey=lookupKey;
         int id=++generation;
@@ -123,7 +128,19 @@ final class TrackLyrics {
             if(id!=generation)return;
             all.putAll(found);success|=ok;
             boolean done=--pending==0;
-            if(done&&!success){notice(id,"Không kết nối được nguồn lời");return;}
+            if(done&&!success){
+                // Retry only failed requests. A successful empty result waits for user input.
+                owner.post(()->{
+                    if(id!=generation)return;
+                    if(failures<2){
+                        long seconds=failures++==0?15:45;
+                        retryAt=android.os.SystemClock.elapsedRealtime()+seconds*1000;
+                        message="Mất kết nối · Thử lại sau "+seconds+" giây";
+                    }else message="Không kết nối được nguồn lời";
+                    owner.lyricsChanged();
+                });
+                return;
+            }
             List<Match> result=Match.rank(all);
             if(done&&!result.isEmpty())cache.put(key,result);
             publish(result,done);

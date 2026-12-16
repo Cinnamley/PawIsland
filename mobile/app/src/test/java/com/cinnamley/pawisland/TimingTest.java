@@ -5,6 +5,12 @@ import java.util.*;
 import static org.junit.Assert.*;
 
 public class TimingTest {
+    @Test public void pinnedPlayerIsStableUntilItsSessionEnds(){
+        assertTrue(Media.priority(true,false,true)>Media.priority(false,true,true));
+        assertTrue(Media.priority(false,true,true)>Media.priority(false,true,false));
+        assertTrue(Media.priority(false,true,true)>Media.priority(false,false,true));
+        assertEquals(0,Media.priority(true,false,false));
+    }
     @Test public void positionIsProjectedOnlyOnce(){
         assertEquals(40750,Playhead.at(40000,2000,1.5f,true,80000,2500));
         assertEquals(40000,Playhead.at(40000,2000,1.5f,false,80000,6000));

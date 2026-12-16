@@ -221,9 +221,9 @@ public final class MainActivity extends Activity {
         field.setContentDescription(hint);box.addView(field);return field;
     }
     void correctSong(){
-        MediaController current=media.active();
-        android.media.MediaMetadata info=current==null?null:current.getMetadata();
-        String key=Media.key(current,info);
+        Media.Snapshot song=media.read();
+        android.media.MediaMetadata info=song.info;
+        String key=Media.key(song.player,info);
         if(key.isEmpty()){toast("Hãy phát một bài trước.");return;}
         if(!new LyricsStore(this).version(key).isEmpty()){
             toast("Bài này đang dùng tệp trong Thư viện LRC.");return;
@@ -451,7 +451,7 @@ public final class MainActivity extends Activity {
         if (code == NOTIFICATIONS && !isFinishing()) startIsland();
     }
     void pickLyrics() {
-        MediaController c = media.active(); importKey = Media.key(c);
+        Media.Snapshot song=media.read();importKey=Media.key(song.player,song.info);
         if (importKey.isEmpty()) { Toast.makeText(this,"Hãy phát một bài trước.",Toast.LENGTH_SHORT).show(); return; }
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         startActivityForResult(intent,PICK_LRC);
