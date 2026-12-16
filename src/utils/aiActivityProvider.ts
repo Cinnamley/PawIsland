@@ -220,10 +220,15 @@ export function createAiActivityProvider(
     if (!data || !["codex", "antigravity"].includes(data.sourceId) ||
         !["idle","thinking","coding","testing","disconnected"].includes(data.status)) return;
     const id: AiSourceId = data.sourceId;
-    publish(setSourceStatus(snapshot, id, data.status));
+    const next = setSourceStatus(snapshot, id, data.status);
+    const project = typeof data.projectName === "string" ? data.projectName.trim().slice(0, 96) : "";
+    next.sources[id].projectName = data.status === "disconnected" ? null : project || null;
+    publish(next);
     window.clearTimeout(timers.get(id));
     if (data.status !== "disconnected") timers.set(id, window.setTimeout(() => {
-      publish(setSourceStatus(snapshot, id, "disconnected"));
+      const expired = setSourceStatus(snapshot, id, "disconnected");
+      expired.sources[id].projectName = null;
+      publish(expired);
     }, 60000));
   };
   return {
@@ -246,7 +251,12 @@ export function createAiActivityProvider(
     dispose() {
       window.removeEventListener("paw:ai-activity", receive);
       timers.forEach(timer => window.clearTimeout(timer));
+      timers.clear();
       listeners.clear();
+      snapshot = { ...snapshot, events: [], sources: {
+        codex: offline("codex", "Codex", "Codex"),
+        antigravity: offline("antigravity", "Google Antigravity", "Antigravity"),
+      }};
     },
   };
 }

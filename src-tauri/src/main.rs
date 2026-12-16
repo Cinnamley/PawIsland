@@ -50,7 +50,7 @@ struct Snapshot {
     position: f64,
     sampled: f64,
     duration: f64,
-    artwork: Option<String>,
+    artwork: Option<Arc<String>>,
 }
 
 #[derive(Clone, Copy)]
@@ -170,7 +170,7 @@ async fn seek(state: State<'_, players::Shared>, id: u32, seconds: f64, title: S
 struct Cover {
     key: String,
     revision: u32,
-    image: Option<String>,
+    image: Option<Arc<String>>,
     retry_at: f64,
 }
 
@@ -226,7 +226,7 @@ fn track(manager: &Sessions, pool: &players::Shared, art: &mut Cover, snap: &mut
 
     let key = format!("{id}\0{title}\0{artist}");
     if art.key != key || (art.image.is_none() && sampled >= art.retry_at) {
-        art.image = read_thumbnail(&props);
+        art.image = read_thumbnail(&props).map(Arc::new);
         art.retry_at = sampled + 8.;
         art.revision = art.revision.wrapping_add(1).max(1);
         art.key = key;
@@ -408,7 +408,6 @@ fn snap_to_monitor(w: &WebviewWindow, index: usize, horizontal: u32, gap: u32) -
             m.position().x + (available * horizontal.min(100) as f64 / 100.).round() as i32,
             m.position().y + ((f64::from(gap.min(160)).min(max_gap) - TOP_INSET) * scale).round() as i32,
         ))?;
-        let _ = w.emit("tray-action", "dock-top");
     }
     Ok(())
 }
@@ -442,8 +441,8 @@ fn monitors(window: WebviewWindow) -> Vec<MonitorInfo> {
 }
 
 #[tauri::command]
-fn set_monitor(window: WebviewWindow, index: usize, horizontal: u32, gap: u32) {
-    let _ = snap_to_monitor(&window, index, horizontal, gap);
+fn set_monitor(window: WebviewWindow, index: usize, horizontal: u32, gap: u32) -> Result<(), String> {
+    snap_to_monitor(&window, index, horizontal, gap).map_err(|err| err.to_string())
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {

@@ -68,8 +68,23 @@ jobs:
           }
           Copy-Item README.md windows/
           Get-ChildItem windows
+      - name: Launch the packaged application on Windows
+        run: |
+          $app = Start-Process -FilePath (Resolve-Path "windows/PawIsland.exe") -WorkingDirectory (Resolve-Path "windows") -PassThru
+          try {
+            if ($app.WaitForExit(8000)) { throw "PawIsland exited during startup ($($app.ExitCode))" }
+            $app.Refresh()
+            if (-not $app.Responding) { throw "PawIsland stopped responding" }
+            Write-Host "PawIsland startup check passed"
+          } finally {
+            if (-not $app.HasExited) { $app.Kill() }
+            $app.Dispose()
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: PawIsland-Windows-x64
-          path: windows/
+          path: |
+            windows/PawIsland.exe
+            windows/*.dll
+            windows/README.md
           if-no-files-found: error

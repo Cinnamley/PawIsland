@@ -15,8 +15,8 @@ main section[data-clear="true"] button { text-shadow: inherit; }
 main section[data-clear="true"] svg:not(.habitat) { filter: drop-shadow(0 1px 2px #050611a6); }
 main section[data-clear="true"] :is(.pet-halo,.art-aura) { display: none; }
 .open[data-view="studio"] article { left: 164px; width: 299px; top: 54px; height: 254px; }
-.open[data-view="studio"] .night { width: 169px; }
-.open[data-view="studio"] .habitat { width: 100%; height: 100%; object-fit: cover; }
+.open:is([data-view="studio"],[data-view="ai"]) .night { width: 169px; }
+.open:is([data-view="studio"],[data-view="ai"]) .habitat { width: 100%; height: 100%; object-fit: cover; }
 .open[data-view="studio"] .settings-tabs {
   width: 100%; align-self: stretch; justify-content: space-between;
   padding: 0; margin-bottom: 12px; gap: 0; border-radius: 0;
@@ -75,6 +75,8 @@ section[data-clear=true] .lyric-pill { text-shadow: 0 1px 3px #060813; }
 /* Protect the clock and the buttons on both 460px and 484px layouts. */
 .native .open .hub-head { left: 12px; width: 156px; gap: 4px; }
 .native .hub-head .date { padding: 0 2px; white-space: nowrap; }
+.native .hub-head .tray-key { margin: 0; }
+.native .hub-head .hub-button { padding: 0 4px; }
 .native .open header { right: 11px; gap: 2px; }
 .open .clock-wrap { flex: none; }
 .open .wave-canvas { flex: 0 1 53px; min-width: 0; max-width: 53px; }

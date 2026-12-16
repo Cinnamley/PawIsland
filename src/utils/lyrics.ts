@@ -587,10 +587,13 @@ export function cleanSong(title: string, artist = "") {
   let by = artist.replace(/\s*[-–—]\s*Topic\s*$/i, "").trim();
   if (/^(?:release|various artists|unknown artist|youtube music|topic|<unknown>|nhạc trên máy|âm thanh hệ thống|không mở được tệp)$/iu.test(by)) by = "";
   const parts = name.split(/\s+[-–—]\s+/);
-  if (parts.length === 2 && !/\b(remix|live|version|slowed|remaster|sped up)\b/i.test(parts[1])) {
+  if (parts.length === 2 && !/\b(remix|live|version|slowed|remaster(?:ed)?|sped up|instrumental|acoustic)\b/i.test(parts[1])) {
     const reversed = !!by && normalizeMatchText(parts[1]) === normalizeMatchText(by);
-    name = parts[reversed ? 0 : 1];
-    by = parts[reversed ? 1 : 0];
+    // Keep real subtitles when a separate artist is already known.
+    if (!by || reversed || normalizeMatchText(parts[0]) === normalizeMatchText(by)) {
+      name = parts[reversed ? 0 : 1];
+      by = parts[reversed ? 1 : 0];
+    }
   }
   return { title: name.trim(), artist: by };
 }
@@ -605,20 +608,22 @@ export function rankRecordings(rows: LrclibRecord[], query: SongQuery) {
   const key = cleanSong(query.title, query.artist);
   const artist = normalizeMatchText(key.artist);
   const title = normalizeMatchText(key.title);
-  const versions = buildSearchQueries(key.title).map(normalizeMatchText)
+  // A shorter subtitle is useful for discovery, but does not identify a recording.
+  const variants = buildSearchQueries(key.title).map(normalizeMatchText)
     .filter(s => !/^(?:live|remix|version|acoustic|sped up|slowed|instrumental)$/.test(s));
   return rows.flatMap(row => {
     const name = normalizeMatchText(row.trackName || row.name || "");
     const by = normalizeMatchText(row.artistName || "");
     if (!title || !name || !(row.lyricsfile?.trim() || row.syncedLyrics?.trim() || row.plainLyrics?.trim() || row.instrumental)) return [];
-    const exact = name === title || versions.includes(name);
-    if (!exact && !name.includes(title) && !title.includes(name)) return [];
+    const exact = name === title;
+    if (!exact && !variants.includes(name) && !name.includes(title) && !title.includes(name)) return [];
+    const artists = (credit: string) => credit.split(/\s*(?:,|&|;|\bfeat\.?\s|\bft\.?\s)\s*/iu).map(normalizeMatchText);
     const artistMatch = !!by && !!artist && (by === artist ||
-      (Math.min(by.length, artist.length) >= 3 && (by.includes(artist) || artist.includes(by))));
+      artists(row.artistName || "").includes(artist) || artists(key.artist).includes(by));
     const delta = query.duration && row.duration ? Math.abs(query.duration - row.duration) : Infinity;
     const mode = recordingMode(row);
     const synced = mode === "Từng từ" || mode === "Theo dòng";
-    const confident = exact && (!artist || artistMatch) && (!synced || delta <= 5);
+    const confident = exact && (!artist || artistMatch) && (delta <= 5 || (!synced && !Number.isFinite(delta) && artistMatch));
     const score = (confident ? 500 : 0) + (exact ? 110 : 0) + (artistMatch ? 60 : 0) +
       (synced ? 65 : 0) + (mode === "Từng từ" ? 18 : 0) - Math.min(40, delta) -
       (row.instrumental && !/instrumental|off vocal/.test(title) ? 50 : 0);
@@ -633,7 +638,7 @@ export function pickBestLrclibCandidate(rows: LrclibRecord[], query: SongQuery):
   const best = matches[0];
   if (!best) return null;
   if (!cleanSong(query.title, query.artist).artist &&
-      matches.some(x => x.synced === best.synced && x.by !== best.by)) return null;
+      matches.some(x => x.by !== best.by)) return null;
   return best.row;
 }
 
@@ -685,6 +690,7 @@ export function buildSearchQueries(title: string, artist?: string): string[] {
 
 const searchCache = new Map<string, LrclibRecord[]>();
 export async function fetchRecordings(query: SongQuery, signal: AbortSignal, force = false): Promise<LrclibRecord[]> {
+  signal.throwIfAborted();
   const song = cleanSong(query.title, query.artist);
   const key = JSON.stringify([song.title, song.artist, query.duration]);
   const cached = searchCache.get(key);
@@ -715,8 +721,10 @@ export async function fetchRecordings(query: SongQuery, signal: AbortSignal, for
       if (!Array.isArray(data)) continue;
       reached = true;
       for (const row of data) {
-        if (!row || !Number.isSafeInteger(row.id) || !["trackName","artistName","name","syncedLyrics","plainLyrics","lyricsfile"]
-            .every(k => row[k] == null || typeof row[k] === "string")) continue;
+        if (!row || !Number.isSafeInteger(row.id) ||
+            (row.duration != null && (!Number.isFinite(row.duration) || row.duration < 0)) ||
+            !["trackName","artistName","name","albumName","syncedLyrics","plainLyrics","lyricsfile"]
+              .every(k => row[k] == null || typeof row[k] === "string")) continue;
         rows.set(row.id, row);
       }
       const best = pickBestLrclibCandidate([...rows.values()], query);

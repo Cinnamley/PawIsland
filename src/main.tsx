@@ -331,13 +331,18 @@ function App() {
   useEffect(() => {
     const provider = aiProviderRef.current;
     if (!provider) return;
+    if (!prefs.aiActivityEnabled) {
+      provider.dispose();
+      setAiSnapshot(provider.getSnapshot());
+      return;
+    }
     const unsubSnap = provider.subscribe(setAiSnapshot);
     const unsubMcai = provider.subscribeMcai(setMcai);
     return () => {
       unsubSnap();
       unsubMcai();
     };
-  }, []);
+  }, [prefs.aiActivityEnabled]);
 
   useEffect(() => {
     return () => {
@@ -726,6 +731,7 @@ function App() {
       : null;
   const listening = open && view === "media" && !!song.title;
   const cinema = open && view === "lyrics";
+  const smallPet = view === "studio" || view === "ai";
   const collapsedBaseWidth = previewTrack
     ? 360
     : miniNotice
@@ -1387,8 +1393,8 @@ function App() {
             <motion.button
               initial={false}
               animate={{
-                width: listening ? 78 : cinema ? 54 : open ? view === "studio" ? 150 : 192 : 52,
-                height: listening ? 72 : cinema ? 50 : open ? view === "studio" ? 146 : 180 : 46,
+                width: listening ? 78 : cinema ? 54 : open ? smallPet ? 150 : 192 : 52,
+                height: listening ? 72 : cinema ? 50 : open ? smallPet ? 146 : 180 : 46,
                 left: listening ? 14 : cinema ? 14 : open ? 0 : 12,
               }}
               transition={{

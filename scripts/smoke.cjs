@@ -140,6 +140,13 @@ async function run(browser, desktop) {
       await click("Mở Hoạt động AI");
       await shot("activity");
       assert.doesNotMatch(await page.locator("body").innerText(),/Mô phỏng/);
+      assert.equal(await page.getByTestId("ai-status-codex").innerText(),"Chưa kết nối");
+      await page.evaluate(() => window.dispatchEvent(new CustomEvent("paw:ai-activity",{
+        detail:{sourceId:"codex",status:"coding",projectName:"Local test project"}
+      })));
+      await pause(250);
+      assert.notEqual(await page.getByTestId("ai-status-codex").innerText(),"Chưa kết nối");
+      assert.equal(await page.getByTestId("ai-project-codex").count(),0);
     }
     assert.deepEqual(errors,[]);
     console.log("PASS",desktop ? "Windows interface with fixture IPC" : "Preview, local files and offline mode");

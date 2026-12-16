@@ -1,6 +1,13 @@
-# PawIsland 0.8.0 • Windows 10/11 x64
+# PawIsland 0.9.0 • Windows 10/11 x64
 
-Giải nén toàn bộ gói Windows vào một thư mục. Giữ WebView2Loader.dll cạnh PawIsland.exe rồi mở PawIsland.exe. Cần Microsoft Edge WebView2 Runtime. Bản thử chưa ký số.
+Thoát phiên bản cũ ở khay hệ thống. Giải nén toàn bộ gói Windows vào thư mục riêng rồi mở **PawIsland.exe**. Giữ các tệp DLL đi kèm (nếu có) trong cùng thư mục. Ứng dụng cần Microsoft Edge WebView2 Runtime. Bản chạy trực tiếp này chưa ký số.
+
+## Những thay đổi chính
+
+- **Tuỳ chỉnh → Nhạc** cho chọn ứng dụng phát ưu tiên. Mở nhạc trước để ứng dụng xuất hiện trong danh sách. Khi nguồn đó đóng, đảo sẽ theo phiên hiện tại của Windows và quay lại nguồn ưu tiên khi có thể.
+- **Tuỳ chỉnh → Giao diện** cho chỉnh độ trong suốt từ 0 đến 100%. **Hệ thống** có vị trí ngang, khoảng cách mép trên và thời gian tự gập từ 3 đến 20 giây. Nút **Về giữa** đưa đảo về giữa cạnh trên.
+- **Lời bài hát → Bản thu và LRC đã lưu** cho sửa tên bài, chọn bản thu và quản lý tệp đã nhập. Với các nhãn như “Release - Topic”, ứng dụng bỏ tên kênh chung và đưa ra danh sách khi chưa thể xác định người hát. Chọn **Dùng tên gốc** để xoá lựa chọn riêng cho bài đó.
+- Phổ âm đọc dữ liệu độc lập với nhịp vẽ. Chỉ gửi lại ảnh bìa sang giao diện khi bìa thay đổi. Giao diện dùng phông chữ hệ thống và không cần tải phông qua mạng.
 
 ## Nghe nhạc
 
@@ -12,8 +19,7 @@ Giải nén toàn bộ gói Windows vào một thư mục. Giữ WebView2Loader.
 ## Vị trí và kéo thả trên Windows
 
 - Đóng bản cũ trước khi chạy. Mở PawIsland từ Explorer bằng quyền người dùng thường. Nếu bật “Run as administrator” trong Compatibility, hãy bỏ chọn để Explorer và ứng dụng chạy cùng mức quyền.
-- Đảo nằm ở cạnh trên. Phiên bản 0.7.5 bỏ tùy chọn chuyển xuống dưới và ngăn mở nhiều phiên cùng lúc.
-- Bản 0.7.3 cho phép đặt độ đục từ 50% đến 100%. Các góc chỉ được bo một lần trong WebView để giảm viền khi nền bán trong suốt.
+- Chọn màn hình ở **Tuỳ chỉnh → Hệ thống**. Vị trí ngang từ 0 đến 100% chạy từ trái sang phải. Khoảng cách với đỉnh từ 0 đến 160 px được giới hạn theo chiều cao màn hình và tỉ lệ hiển thị. Khi cách đỉnh, cả bốn góc đảo sẽ bo tròn.
 
 ## Khay file
 
@@ -33,16 +39,16 @@ Giải nén toàn bộ gói Windows vào một thư mục. Giữ WebView2Loader.
 
 - Khi phát bài có lời đồng bộ, thu gọn đảo để xem câu hát ngay bên dưới. Bấm câu đó để trở lại màn hình lời nhạc. Khi tạm dừng, hết câu hoặc vào đoạn dạo có mốc nghỉ, lời nổi sẽ ẩn.
 - Bấm biểu tượng phụ đề trong màn hình lời bài hát để bật hoặc tắt lời nổi. Lựa chọn được lưu trên máy.
-- Chọn biểu tượng thư mục để nạp tệp .lrc cho bài hiện tại. Dùng tệp UTF-8 tối đa 1,5 MB. Đổi bài sẽ bỏ tệp đã nạp và dùng độ lệch của bài mới.
-- Dùng dấu cộng để hiện lời sớm hơn, dấu trừ để hiện muộn hơn, mỗi lần 0,1 giây trong khoảng ±5 giây. Bấm con số ở giữa để đưa về 0.
+- Chọn biểu tượng thư mục để nạp tệp .lrc cho bài hiện tại. Dùng tệp UTF-8 tối đa 1,5 MB. Ứng dụng giữ bản sao trên máy theo cặp tên bài và nghệ sĩ, kể cả khi đổi bài và mở lại. Nếu máy chặn lưu, ứng dụng sẽ báo chỉ dùng được trong phiên. Gỡ lời cần xác nhận và giữ nguyên tệp gốc.
+- Dùng dấu cộng để hiện lời sớm hơn, dấu trừ để hiện muộn hơn, mỗi lần 0,1 giây trong khoảng ±120 giây. Để căn nhanh, bấm kính lúp rồi bấm biểu tượng tâm ngắm cạnh đúng câu bạn đang nghe. Bấm con số ở giữa để đưa về 0.
 - Với mốc thời gian theo câu, hiệu ứng tô từ chỉ là ước tính. Lời dạng văn bản không có mốc chỉ hiển thị khi mở rộng. Khi trình phát cho phép, bấm một câu để tua đến câu đó.
 - Bản HTML mở sẵn màn lời nhạc. Bấm phát để xem lời minh họa viết cho giai điệu không lời Paper Moon, rồi bấm đồng hồ để thử Pill.
 
 ## Dùng nhanh
 
 - Bấm đồng hồ để mở hoặc thu gọn. Nút nguồn phía trên thoát ứng dụng. Cũng có thể nhấp phải biểu tượng PawIsland trong khay hệ thống để thoát.
-- Bấm Hub góc trái hoặc hàng CPU/RAM. Biểu đồ Windows lấy một mẫu mỗi giây, hiển thị khoảng 30 giây gần nhất. Phần hẹn dừng nhạc có các mốc 15, 30 và 60 phút. Bấm dấu × để hủy. Hết giờ, PawIsland yêu cầu phiên phát hiện tại tạm dừng. Cần giữ PawIsland chạy và trình phát phải hỗ trợ lệnh này.
-- Trong Hub, Theo nhạc cho pet gật đầu theo âm trầm khi đang phát. Báo bài hiện tên bài mới trong 3,5 giây lúc thu gọn và khi rê chuột lên đảo. Tự gập thu đảo 4 giây sau khi rời chuột. Các lựa chọn được lưu trên máy.
+- Bấm Hub góc trái hoặc hàng CPU/RAM. Biểu đồ Windows lấy một mẫu mỗi giây, hiển thị khoảng 30 giây gần nhất. Phần hẹn dừng nhạc có các mốc 15, 30 và 60 phút. Bấm dấu × để hủy. Hết giờ, PawIsland tắt âm nền của đảo và yêu cầu phiên đang phát lúc đặt hẹn tạm dừng. Nếu phiên đó đã đóng, lệnh dừng sẽ không chuyển sang phiên khác. Có thể hẹn khi chỉ nghe âm nền. Cần giữ PawIsland chạy và trình phát phải hỗ trợ lệnh này.
+- Trong Hub, Theo nhạc cho pet gật đầu theo âm trầm khi đang phát. Báo bài hiện tên bài mới trong 3,5 giây lúc thu gọn và khi rê chuột lên đảo. Tự gập mặc định đợi 4 giây sau khi rời chuột. Các lựa chọn được lưu trên máy.
 - Di chuột để pet nhìn theo, vuốt đầu để thả tim, bấm chuột phải lên pet để vẫy tai. Phần tùy chỉnh có 4 bảng màu, tốc độ, độ đục, sao và hai nhịp Tĩnh hoặc Sinh động.
 - Lăn chuột trên đảo để chỉnh âm lượng. Kéo thanh thời gian hoặc dùng phím mũi tên trái/phải khi thanh đang được chọn để tua 5 giây. Trên Windows, tên bài, thời lượng, trạng thái và khả năng tua phụ thuộc trình phát chia sẻ với Windows Media Control.
 - Đồng hồ bấm giờ dành cho các phiên tập trung 15, 25 hoặc 45 phút. Có thể tạm dừng, tiếp tục và đặt lại. Khi hết giờ, pet vẫy tai và thả tim. Bộ đếm tập trung và hẹn dừng nhạc hoạt động độc lập.
@@ -50,7 +56,11 @@ Giải nén toàn bộ gói Windows vào một thư mục. Giữ WebView2Loader.
 
 ## Âm thanh và dữ liệu
 
-Phổ tần dùng WASAPI loopback trên thiết bị phát mặc định. Phân tích trong bộ nhớ, không dùng mic. Tính năng lời nhạc tự tìm trên LRCLIB bằng tên bài, nghệ sĩ và thời lượng. Không gửi tệp âm thanh. Một số bài không có lời đồng bộ.
+Phổ tần dùng WASAPI loopback trên thiết bị phát mặc định. Phân tích trong bộ nhớ, không dùng mic. Phổ và âm lượng phản ánh toàn bộ đầu ra hệ thống. Nguồn ưu tiên chỉ áp dụng cho thông tin bài và điều khiển phát, chuyển bài, tua và hẹn dừng.
+
+Nếu thiếu LRC cục bộ và bật **Tìm lời trên LRCLIB**, ứng dụng gửi tên bài cùng nghệ sĩ nếu có. Thời lượng được so sánh tại máy. Không gửi âm thanh, tệp lời hay lịch sử nghe. Một số bài không có lời đồng bộ. Ứng dụng nhớ tối đa 150 lựa chọn bản thu hoặc tên đã sửa trên máy.
+
+**Hoạt động AI** hiển thị “Chưa kết nối” khi chưa có nguồn phát sự kiện cục bộ. Ứng dụng không tự suy đoán công việc của Codex hay Antigravity. Tên dự án ẩn mặc định. Tắt tính năng sẽ ngừng nhận và xoá trạng thái phiên.
 
 Bản HTML phát tệp người dùng chọn hoặc bài nhạc không lời Paper Moon dài 42 giây. Bản web dùng Web Audio và không có quyền điều khiển Windows, khay hệ thống hay đo CPU/RAM. Nhạc mẫu chỉ được nhúng trong chế độ dev và preview.
 
@@ -60,8 +70,11 @@ Dùng Node.js 22.12+ hoặc 24, Rust 1.94, bộ công cụ C++ và WebView2 trê
 
 ```cmd
 npm ci
+npm test
 npm run tauri dev
 npm run tauri build -- --no-bundle
 ```
 
 Để tạo HTML độc lập, chạy `npm run preview:build` rồi mở `demo-build/index.html`. Lệnh `npm run build` tạo frontend dùng cho Tauri trong `dist`.
+
+Quy trình GitHub Actions **PawIsland Windows** chạy kiểm thử TypeScript, thử giao diện trên Edge, biên dịch Rust, chạy kiểm thử Rust và khởi động gói Windows. Thử nghiệm Edge dùng dữ liệu kiểm thử cố định cho phiên nhạc và LRCLIB. Để kiểm tra âm thanh thực, phát một bài trong trình phát hỗ trợ Windows Media Control rồi thử tạm dừng, chuyển bài và tua. Nếu không có sóng âm, kiểm tra thiết bị phát mặc định của Windows.
