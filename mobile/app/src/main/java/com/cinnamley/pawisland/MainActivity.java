@@ -255,9 +255,7 @@ public final class MainActivity extends Activity {
             .setItems(labels,(dialog,n)->{
                 String key=keys.get(n),version=store.version(key);
                 new AlertDialog.Builder(this).setTitle("Gỡ lời đã lưu?")
-                    .setMessage(labels[n]+"
-
-Tệp gốc trên máy vẫn được giữ. Nếu đã bật nguồn lời trực tuyến, PawIsland sẽ tìm lại khi phát bài này.")
+                    .setMessage(labels[n]+"\n\nTệp gốc trên máy vẫn được giữ. Nếu đã bật nguồn lời trực tuyến, PawIsland sẽ tìm lại khi phát bài này.")
                     .setNegativeButton("Hủy",null)
                     .setPositiveButton("Gỡ lời",(d,i)->new Thread(()->{
                         String status;
