@@ -61,7 +61,7 @@ final class SoundScene {
             return;
         }
         if(filter==0)return;
-        light(c,70+sin(.5f*t)*27,96,168+kick*20,164,48+(int)(voice*42));
+        light(c,70+sin(.5f*t)*27,96,168+kick*20,164,28+(int)(voice*42));
         if(filter==1){
             for(int i=0;i<2;i++){
                 float y=77+24*i+9*sin(t*.9f+i),rise=25+voice*33;
@@ -69,7 +69,7 @@ final class SoundScene {
                 ribbon.cubicTo(92,y-rise,128,y+rise,260,y-33*sin(t*.6f+i));
                 ribbon.quadTo(350,y-34,width,y+12);
                 ribbon.lineTo(width,0);ribbon.lineTo(0,0);ribbon.close();
-                p.setShader(veil);p.setAlpha(37+i*12);c.drawPath(ribbon,p);p.setShader(null);
+                p.setShader(veil);p.setAlpha(20+i*6);c.drawPath(ribbon,p);p.setShader(null);
             }
         }else if(filter==2){
             light(c,111+sin(t*.35f)*15,height-20,216,160,71+(int)(bass*38));
@@ -80,7 +80,7 @@ final class SoundScene {
         for(int i=0;i<27;i++){
             float phase=t*(.043f+.012f*(i%3))+i*.721f;
             phase-=(float)Math.floor(phase);
-            float x=(i*137+29)%((int)width)+sin(phase*6.28f+i)*9;
+            float x=(i*137+29)%175+sin(phase*6.28f+i)*9;
             float y=height*(1-phase);
             float size=(.62f+.28f*(i%4))*(1+air*.9f);
             p.setColor(i%2==0?first:second);

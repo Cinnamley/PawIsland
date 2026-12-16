@@ -50,7 +50,7 @@ final class TrackLyrics {
         if(!file.isEmpty()){
             message="Đang mở lời…";worker.execute(()->apply(file,"LRC trên máy",null,id));return;
         }
-        if(!lrc&&!word){message="Bật nguồn lời trong Nhạc đang phát";return;}
+        if(!lrc&&!word){message="Bật nguồn lời trong Nhạc & lời";return;}
         message="Đang tìm lời đồng bộ…";
         List<Match> existing=cache.get(lookupKey);
         Lookup search=new Lookup(id,lookupKey,selected,lrc&&word?2:1);

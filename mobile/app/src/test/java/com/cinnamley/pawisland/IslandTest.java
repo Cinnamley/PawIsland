@@ -52,16 +52,17 @@ public class IslandTest {
         host.addView(view,new FrameLayout.LayoutParams(-1,600));
         try{
             render(view,"music");
-            String[] tabs={"Hub","Tập trung","Không gian","Hoạt động AI","Giao diện","Lời bài hát","Thu gọn","Mở đảo"};
+            String[] tabs={"Tiện ích","Tập trung","Không gian","Tiện ích","Giao diện","Tiện ích","Về đảo","Thu gọn","Mở đảo"};
             for(int i=0;i<tabs.length;i++){tap(view,tabs[i]);render(view,"page"+i);}
-            tap(view,"Giao diện");
+            tap(view,"Tiện ích");tap(view,"Giao diện");
             for(String filter:SoundScene.FILTERS)tap(view,filter);
             tap(view,"150%");tap(view,"Giảm chuyển động");
             assertEquals(3,activity.getSharedPreferences("island",0).getInt("filter",0));
             assertEquals(150,activity.getSharedPreferences("island",0).getInt("strength",0));
-            render(view,"reduced");tap(view,"Giảm chuyển động");tap(view,"Cực quang");tap(view,"Giao diện");
+            render(view,"reduced");tap(view,"Giảm chuyển động");tap(view,"Cực quang");tap(view,"Tiện ích");tap(view,"Về đảo");
             field(view,"title","Đường về dưới ánh trăng");
             field(view,"artist","PawIsland");
+            field(view,"actions",0xffffL);
             field(view,"playing",true);
             field(view,"duration",180000L);
             field(view,"position",64000L);
@@ -108,6 +109,67 @@ public class IslandTest {
             field(view,"position",64000L);lyrics.plain=true;
             view.lyricsChanged();render(view,"plain");assertTrue(view.getHeight()<tall);
         }finally{OutputSpectrum.latest=null;view.destroy();}
+    }
+    private static View child(IslandView island,String target){
+        for(int i=0;i<island.getChildCount();i++){
+            View v=island.getChildAt(i);
+            if(target.equals(v.getContentDescription()))return v;
+        }
+        throw new AssertionError(target);
+    }
+    private static void gesture(View v,int action,float x,float y){
+        long t=android.os.SystemClock.uptimeMillis();
+        MotionEvent e=MotionEvent.obtain(t,t,action,x*v.getWidth(),y*v.getHeight(),0);
+        v.dispatchTouchEvent(e);e.recycle();
+    }
+    @Test public void manualReadingStaysOnChosenLine()throws Exception{
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        IslandView v=new IslandView(a,true,null);
+        a.setContentView(v);
+        try{
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            field(v,"title","Bài hát");field(v,"position",2000L);
+            field(v,"duration",36000L);field(v,"playing",true);
+            var f=IslandView.class.getDeclaredField("lyrics");f.setAccessible(true);
+            TrackLyrics lyrics=(TrackLyrics)f.get(v);
+            lyrics.lines=Lrc.parse("[00:01]Một\n[00:04]Hai\n[00:07]Ba\n[00:10]Bốn\n[00:13]Năm");
+            v.lyricsChanged();tap(v,"Lời bài hát");
+            render(v,"before-scroll");
+            gesture(v,MotionEvent.ACTION_DOWN,.5f,.67f);
+            gesture(v,MotionEvent.ACTION_MOVE,.5f,.46f);
+            gesture(v,MotionEvent.ACTION_UP,.5f,.46f);
+            assertTrue(child(v,"Ba") instanceof KaraokeText);
+            field(v,"position",12000L);
+            var sync=IslandView.class.getDeclaredMethod("syncText");sync.setAccessible(true);sync.invoke(v);
+            assertTrue(child(v,"Ba") instanceof KaraokeText);
+            tap(v,"Theo nhạc");assertTrue(child(v,"Bốn") instanceof KaraokeText);
+            tap(v,"Câu trước");assertTrue(child(v,"Ba") instanceof KaraokeText);
+            tap(v,"Câu sau");assertTrue(child(v,"Bốn") instanceof KaraokeText);
+        }finally{v.destroy();}
+    }
+    @Test public void cancelledSeekRestoresCaptionAndTime()throws Exception{
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        IslandView v=new IslandView(a,true,null);a.setContentView(v);
+        try{
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            field(v,"title","Một con đường qua cánh rừng đi mãi về phía chân trời sáng nay");
+            field(v,"position",1500L);field(v,"duration",20000L);
+            var f=IslandView.class.getDeclaredField("lyrics");f.setAccessible(true);
+            ((TrackLyrics)f.get(v)).lines=Lrc.parse("[00:01]Đầu bài\n[00:10]Giữa bài");
+            v.lyricsChanged();render(v,"long-title");
+            Timeline seek=(Timeline)child(v,"Tua nhạc");
+            assertFalse(seek.isEnabled());seek.setEnabled(true);
+            TextView lyric=null;
+            for(int i=0;i<v.getChildCount();i++)if(v.getChildAt(i) instanceof KaraokeText t)lyric=t;
+            assertNotNull(lyric);
+            assertEquals("Đầu bài",lyric.getText().toString());
+            gesture(seek,MotionEvent.ACTION_DOWN,.25f,.5f);
+            gesture(seek,MotionEvent.ACTION_MOVE,.52f,.5f);
+            assertEquals("Giữa bài",lyric.getText().toString());
+            gesture(seek,MotionEvent.ACTION_CANCEL,.52f,.5f);
+            assertEquals("Đầu bài",lyric.getText().toString());
+            assertEquals(75,seek.getProgress());
+        }finally{v.destroy();}
     }
     @Test public void topicAndAmbiguousResults() throws Exception {
         assertEquals("",Match.artist("Release - Topic"));

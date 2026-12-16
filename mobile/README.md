@@ -1,23 +1,30 @@
-# PawIsland Mobile · 0.5.0 alpha
+# PawIsland Mobile · 0.6.0 alpha
 
 Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói 15 lớp nhân vật từ `src/shark.json` của phiên bản PC.
 
 ## Bắt đầu
 
-1. Mở PawIsland, cho phép hiển thị trên ứng dụng khác và bật đảo nổi.
-2. Trong **Nhạc đang phát**, cấp quyền truy cập media để đọc phiên phát Android. Mở nhạc hoặc video trong một ứng dụng có MediaSession như MeeTube.
-3. Bật **Sóng nhạc theo âm thanh hệ thống** và cấp quyền âm thanh để pet nhún theo nhịp. Xem trạng thái nhận sóng ngay dưới công tắc.
-4. Với chế độ camera, chạm vạch dưới camera rồi chạm mũi tên ở bên phải. Với đảo thường, chạm đồng hồ. Trong **Giao diện**, bật **Theo nhạc**, **Lời nổi** và chọn bộ lọc. Chạm bìa đĩa hoặc dòng lời để mở toàn bộ lời bài hát.
+1. Mở PawIsland. Bản xem trước cho phép chạm pet, mở tiện ích và thử màu ngay trong ứng dụng. Chọn **Cấp quyền** để cho phép hiển thị trên ứng dụng khác, rồi quay lại chọn **Bật đảo**.
+2. Trong **Nhạc & lời**, chọn **Kết nối trình phát** để cấp quyền truy cập thông báo cho PawIsland. Phát nhạc hoặc video trong một ứng dụng có MediaSession như MeeTube.
+3. Bật **Sóng nhạc** và cấp quyền âm thanh để pet nhún theo nhịp. Nếu muốn xem lời khi thu gọn, bật **Lời nổi**, chọn nguồn lời hoặc nạp tệp LRC.
+4. Vào **Giao diện** để chọn cảnh trời, bộ lọc, **Theo nhạc** và độ sáng. Nút **…** trên đảo mở **Tiện ích** gồm hẹn dừng nhạc, tập trung, âm nền và các chỉnh sửa nhanh. Trong bản xem trước ở chế độ bám camera, chọn **Thử mini** để kiểm tra cách mở và thu đảo.
+
+## Điều khiển nhạc và đọc lời
+
+- Khi chưa có bài, đảo hiển thị đồng hồ, pet và hai lối tắt. Khi có nhạc, chạm **Lời** hoặc bìa đĩa để xem lời. Các nút phát, chuyển bài và tua phụ thuộc vào thao tác trình phát hỗ trợ.
+- Kéo thanh thời gian để xem trước mốc phát và câu hát đồng bộ. Thả tay để tua. Nếu Android hủy cử chỉ, màn hình trở về thời gian hiện tại.
+- Vuốt dọc phần lời hoặc dùng mũi tên để đọc một đoạn khác. Vị trí đọc được giữ khi nhạc chuyển câu. Chạm **Theo nhạc** để trở về câu đang hát.
+- Trong bảng lời và tiện ích, ứng dụng ngừng vẽ nền động liên tục. Vòng sáng camera, đĩa nhạc và hai cạnh màn hình vẫn dùng các thiết lập hiệu ứng riêng.
 
 ## Galaxy A56 5G và mini
 
-**Bám camera Galaxy A56 5G** được bật mặc định cho mẫu SM-A566 khi cầm máy dọc đúng chiều. Đảo thu gọn dùng tọa độ camera Android cung cấp. Nếu máy không báo vùng khoét, ứng dụng ước tính vị trí từ thanh trạng thái và chiều rộng màn hình. Khi xoay ngang, PawIsland trở về bố cục tránh camera.
+**Bám camera trước** được bật mặc định cho mẫu SM-A566 khi cầm máy dọc đúng chiều. Đảo thu gọn dùng tọa độ camera Android cung cấp. Nếu máy không báo vùng khoét, ứng dụng ước tính vị trí từ thanh trạng thái và chiều rộng màn hình. Khi xoay ngang, PawIsland trở về bố cục tránh camera.
 
 - Chạm vùng vòng sáng hoặc mũi tên nhỏ ngay dưới camera để mở mini. Thanh trạng thái có thể nhận thao tác chạm trước ứng dụng. Khi đó, dùng mũi tên bên dưới.
 - Trong mini, chạm pet để thả hạt sáng. Dùng các nút chuyển bài và phát nhạc tùy khả năng của trình phát. Chạm mũi tên bên phải hoặc vuốt xuống để mở bảng lớn.
 - Kéo mini lên để thu về camera. Mini cũng tự thu sau 6 giây nếu bật tùy chọn này. Khi trình đọc màn hình sử dụng chế độ khám phá bằng cảm ứng, ứng dụng tạm dừng tự thu.
-- Vào **Vị trí và kích thước** để chỉnh tâm vòng sáng theo chiều dọc và bán kính. Kéo thanh căn dọc về bên trái để nâng vòng sáng. Kích thước bảng lớn độc lập với kích thước camera. Tắt chế độ bám camera để đặt đảo theo phần trăm ngang và dọc.
-- Vào **Ánh sáng và chuyển động** để chỉnh độ sáng viền từ 0 đến 150%. **Glow hai cạnh màn hình** mặc định tắt. Tùy chọn này dùng hai dải hẹp không nhận chạm và chỉ sáng khi có sóng nhạc, bật Theo nhạc và cho phép chuyển động. Màu đi theo bộ lọc của đảo.
+- Vào **Vị trí** để chỉnh tâm vòng sáng theo chiều dọc và bán kính. Dùng **−** và **+** để chỉnh từng 1 dp. Giảm độ cao để dịch vòng sáng lên trên. Khi đảo đang bật, mỗi lần chỉnh sẽ hiện vòng sáng thật trong khoảng 1,4 giây. Kích thước bảng lớn độc lập với kích thước camera. Tắt chế độ bám camera để đặt đảo theo phần trăm ngang và dọc.
+- Vào **Giao diện** để chỉnh độ sáng viền từ 0 đến 150%. **Glow hai cạnh màn hình** mặc định tắt. Tùy chọn này dùng hai dải hẹp không nhận chạm và chỉ sáng khi có sóng nhạc, bật Theo nhạc và cho phép chuyển động. Màu đi theo bộ lọc của đảo.
 
 ## Chuyển động và ánh sáng
 
@@ -45,4 +52,4 @@ cd mobile
 gradle :app:assembleDebug :app:testDebugUnitTest
 ```
 
-GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows. Trong Hub, bạn có thể hẹn dừng nhạc. Âm thanh nền phát từng lớp.
+GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows. Trong Tiện ích, bạn có thể hẹn dừng nhạc. Âm thanh nền phát từng lớp.

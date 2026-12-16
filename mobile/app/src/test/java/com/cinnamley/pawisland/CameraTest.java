@@ -152,6 +152,21 @@ public class CameraTest {
             assertEquals(0,Color.alpha(frame.getPixel(1,512)));
         }finally{OutputSpectrum.latest=null;}
     }
+    @Test public void idlePreviewHasClockInsteadOfInactivePlayback()throws Exception{
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        a.getSharedPreferences("placement",0).edit().putBoolean("cameraDock",true).apply();
+        IslandView v=new IslandView(a,true,null);a.setContentView(v);
+        try{
+            idle(100);child(v,"Tiện ích").performClick();idle(300);
+            child(v,"Thử mini").performClick();idle(450);
+            assertTrue(v.atCamera());render(v,"idle-mini");
+            for(int i=0;i<v.getChildCount();i++){
+                CharSequence desc=v.getChildAt(i).getContentDescription();
+                assertNotEquals("Bài trước",desc);assertNotEquals("Phát",desc);
+            }
+            child(v,"Mở đảo").performClick();idle(450);assertFalse(v.atCamera());
+        }finally{v.destroy();}
+    }
     @Test public void miniTouchDragFullAndTimeout()throws Exception{
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         PetView.load(a.getAssets());

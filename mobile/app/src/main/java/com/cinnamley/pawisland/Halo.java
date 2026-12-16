@@ -46,7 +46,7 @@ final class Halo {
             float blur=width*(1.25f+i*i*(.24f+energy*.066f));
             stroke(c,outline,blur,(1.4f+energy*1.8f)*(9-i));
         }
-        stroke(c,outline,width,101+121*energy);
+        stroke(c,outline,width,(compact?101:44)+121*energy);
         measure.setPath(outline,false);
         float len=measure.getLength();
         for(int i=0;i<2;i++){
@@ -56,7 +56,7 @@ final class Halo {
             if(start<0)measure.getSegment(len+start,len,trail,true);
             measure.getSegment(Math.max(0,start),end,trail,true);
             stroke(c,trail,width*3,36+55*energy);
-            stroke(c,trail,width*1.3f,174);
+            stroke(c,trail,width*1.3f,compact?174:68+100*energy);
             measure.getPosTan(end,point,null);
             pen.setStyle(Paint.Style.FILL);
             c.drawCircle(point[0],point[1],width*(1.2f+energy),pen);
