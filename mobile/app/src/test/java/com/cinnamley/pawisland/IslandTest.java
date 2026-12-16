@@ -67,8 +67,23 @@ public class IslandTest {
             view.lyricsChanged();
             render(view,"playing");
             tap(view,"Lời bài hát");render(view,"synced");
-            tap(view,"Thu gọn");render(view,"caption");
+            tap(view,"Lời sớm hơn 100 ms");assertEquals(100,lyrics.shift);
+            tap(view,"Đặt lại độ lệch");assertEquals(0,lyrics.shift);
+            lyrics.choices=java.util.Arrays.asList(new Match("ALL THE TIME","Artist A",180,"[00:01]Test",true,50,true),
+                new Match("ALL THE TIME","Artist B",181,"[00:01]Demo",true,49,true));
+            view.lyricsChanged();tap(view,"Bản khác");render(view,"choices");
+            tap(view,"Quay lại");tap(view,"Thu gọn");render(view,"caption");
         }finally{view.destroy();}
+    }
+    @Test public void topicAndAmbiguousResults() throws Exception {
+        assertEquals("",Match.artist("Release - Topic"));
+        assertEquals("Fox",Match.artist("Fox - Topic"));
+        assertEquals("Paper",Match.clean("Paper (Official Audio)"));
+        String song="{'trackName':'ALL THE TIME','artistName':'Fox','duration':185,'syncedLyrics':'[00:01]A'}";
+        String second=song.replace("Fox","Moon");
+        assertEquals("[00:01]A",TrackLyrics.best("["+song+"]","ALL THE TIME","Release - Topic",180000));
+        assertEquals("",TrackLyrics.best("["+song+","+second+"]","ALL THE TIME","Release - Topic",180000));
+        assertEquals("[00:01]A",TrackLyrics.best("["+song+"]","Fox - ALL THE TIME","Release - Topic",185000));
     }
     @Test public void matchByTrackArtistAndDuration() throws Exception {
         String json="[{'trackName':'Moon','artistName':'Fox','duration':300,'syncedLyrics':'wrong'},"

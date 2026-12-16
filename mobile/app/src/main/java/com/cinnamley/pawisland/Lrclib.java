@@ -8,7 +8,15 @@ import javax.net.ssl.HttpsURLConnection;
 final class Lrclib {
     static String search(String query) throws IOException {
         if(query==null || query.trim().isEmpty() || query.length()>512)throw new IOException("Invalid query");
-        URL url=new URL("https://lrclib.net/api/search?q="+URLEncoder.encode(query,"UTF-8"));
+        return fetch("q="+URLEncoder.encode(query,"UTF-8"));
+    }
+    static String track(String title,String artist) throws IOException {
+        return fetch("track_name="+URLEncoder.encode(title,"UTF-8")+
+            (artist.isEmpty()?"":"&artist_name="+URLEncoder.encode(artist,"UTF-8")));
+    }
+    private static String fetch(String params) throws IOException {
+        if(params.length()>3500)throw new IOException("Query too long");
+        URL url=new URL("https://lrclib.net/api/search?"+params);
         HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
         try {
             connection.setInstanceFollowRedirects(false);

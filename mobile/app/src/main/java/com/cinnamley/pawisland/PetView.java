@@ -42,7 +42,29 @@ final class PetView {
     private final Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final PorterDuffXfermode mask=new PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP);
     private float t,bass,floor,joy;
-    private long happyUntil;
+    // The eyes lead the head. Hair and hood follow separate damped springs.
+    private static final class Spring {
+        float x,v;
+        float step(float target,float k,float drag,float dt){
+            for(int i=0;i<4;i++){
+                v+=((target-x)*k-v*drag)*dt*.25f;
+                x+=v*dt*.25f;
+            }
+            return x;
+        }
+    }
+    private final Spring gazeX=new Spring(),gazeY=new Spring(),head=new Spring(),
+        nod=new Spring(),hair=new Spring(),hood=new Spring(),leftEar=new Spring(),rightEar=new Spring();
+    private long happyUntil,followUntil;
+    private float aimX,aimY,lastAim,stroke,blinkAt=2.1f,glanceAt=1.4f,restX,restY;
+    private final Random random=new Random();
+    void look(float x,float y,long now){
+        aimX=Math.max(-1,Math.min(1,x*2-1));
+        aimY=Math.max(-1,Math.min(1,y*2-1));
+        if(now<followUntil)stroke=Math.min(1,stroke+Math.abs(aimX-lastAim)*.55f);
+        if(stroke>.45f)happyUntil=now+700;
+        lastAim=aimX;followUntil=now+720;
+    }
     void pat(long now){happyUntil=now+1450;}
     private void part(Canvas c,String name){
         Part p=art.get(name);
@@ -58,29 +80,40 @@ final class PetView {
         joy+=((now<happyUntil?1:0)-joy)*(1-(float)Math.exp(-dt*12));
         floor+=(beat-floor)*(1-(float)Math.exp(-dt*3));
         bass+=(Math.min(1,Math.max(0,beat-floor)*2.8f)-bass)*(1-(float)Math.exp(-dt*16));
-        float breath=sin(t*2.05f), tilt=sin(t*1.23f)*1.5f+joy*5+sin(t*3.5f)*bass*3;
-        float lift=breath*6+19*bass-joy*11;
+        if(t>=glanceAt){
+            restX=random.nextFloat()-.5f;restY=(random.nextFloat()-.5f)*.6f;
+            glanceAt=t+1.8f+random.nextFloat()*2.2f;
+        }
+        float gx=gazeX.step(now<followUntil?aimX:restX,185,16,dt);
+        float gy=gazeY.step(now<followUntil?aimY:restY,185,16,dt);
+        float breath=sin(t*2.05f);
+        float tilt=head.step(sin(t*1.23f)*1.5f+joy*5+gx*6+sin(t*3.5f)*bass*3,80,9.6f,dt);
+        float trailing=hair.step(-tilt*.48f-head.v*.06f,52,6.6f,dt);
+        float lag=hood.step(-head.v*.045f+breath*.45f,112,9.4f,dt);
+        stroke*=(float)Math.exp(-dt*3.5f);
+        float lift=nod.step(breath*6+22*bass-joy*11+gy*15,95,11,dt);
         float flick=sin(t*18)*Math.max(0,sin(t*1.4f)-.86f)*32+joy*6;
         c.save();c.translate(x,bottom-width*966/1056);c.scale(width/1056,width/1056);
-        swivel(c,"back_hair",530,380,tilt*.62f);
+        swivel(c,"back_hair",530,380,tilt*.62f+trailing);
         c.save();c.scale(1,1-breath*.009f,530,966);
         part(c,"body");swivel(c,"paw_left",324,834,-joy*8);
         swivel(c,"paw_right",729,834,joy*8);c.restore();
-        c.translate(sin(t*.91f)*9,lift);c.rotate(tilt,530,695);
-        swivel(c,"ear_left",355,460,-flick);swivel(c,"ear_right",665,460,flick*.76f);
+        c.translate(sin(t*.91f)*9+gx*17,lift);c.rotate(tilt,530,695);
+        swivel(c,"ear_left",355,460,leftEar.step(-flick-18*stroke,162,10.2f,dt));swivel(c,"ear_right",665,460,rightEar.step(flick*.76f+12*stroke,146,9.6f,dt));
         part(c,"face_base");part(c,"mouth");
-        float blink=Math.min(1,Math.abs((t+1.2f)%4.1f-2.05f)*10);
+        if(t>blinkAt+.14f)blinkAt=t+2.5f+random.nextFloat()*3.4f;
+        float blink=Math.min(1,Math.abs(t-blinkAt)*9);
         if(joy>.55f || blink<.18f)part(c,"squint_eyes");
         else{
             c.save();c.scale(1,blink,532,539);
             c.saveLayer(338,440,735,610,null);
             part(c,"sclera");brush.setXfermode(mask);
-            c.translate(6*sin(t*.85f),3*sin(t*1.23f));part(c,"iris");
+            c.translate(gx*18+2*sin(t*.85f),gy*11+2*sin(t*1.23f));part(c,"iris");
             brush.setXfermode(null);c.restore();part(c,"eyelashes");c.restore();
         }
         part(c,"eyebrows");
-        swivel(c,"front_hair",530,380,sin(t*1.8f)*.6f);
-        swivel(c,"hat",530,400,breath*.45f-tilt*.15f);
+        swivel(c,"front_hair",530,380,sin(t*1.8f)*.6f+trailing*.65f);
+        swivel(c,"hat",530,400,lag);
         c.restore();
     }
 }

@@ -122,7 +122,7 @@ public final class MainActivity extends Activity {
         music.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); music.addView(importStatus);
         Ui.gap(page,14);
-        page.addView(Ui.text(this,"0.3.0 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.3.1 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
         if(state==null&&getIntent().getBooleanExtra("pickLrc",false))scroll.post(this::pickLyrics);
     }
@@ -148,8 +148,8 @@ public final class MainActivity extends Activity {
                 label.setText(name+"   "+(min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
             }
-            public void onStartTrackingTouch(SeekBar b){}
-            public void onStopTrackingTouch(SeekBar b){}
+            public void onStartTrackingTouch(SeekBar b){preview.setVisibility(View.INVISIBLE);IslandService.settingsVisible(false);}
+            public void onStopTrackingTouch(SeekBar b){IslandService.settingsVisible(true);preview.setVisibility(View.VISIBLE);}
         });
         page.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,48)));
         return bar;
@@ -229,6 +229,8 @@ public final class MainActivity extends Activity {
         },"pawisland-lrc").start();
     }
     @Override protected void onDestroy() { preview.destroy(); super.onDestroy(); }
+    @Override protected void onStart(){super.onStart();IslandService.settingsVisible(true);}
+    @Override protected void onStop(){IslandService.settingsVisible(false);super.onStop();}
     @Override protected void onResume() { super.onResume(); preview.onResume(); resumed=true; handler.post(tick); }
     @Override protected void onPause() { preview.onPause(); resumed=false; handler.removeCallbacks(tick); super.onPause(); }
 }

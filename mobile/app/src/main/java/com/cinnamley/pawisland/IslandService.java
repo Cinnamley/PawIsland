@@ -13,6 +13,15 @@ public final class IslandService extends Service {
     private IslandView island;
     private OutputSpectrum spectrum;
     static boolean running;
+    private static boolean inSettings;
+    private static IslandService current;
+    static void settingsVisible(boolean visible){
+        inSettings=visible;
+        if(current!=null&&current.island!=null){
+            current.island.setVisibility(visible?View.GONE:View.VISIBLE);
+            if(!visible){current.island.refresh();current.island.post(current.island::resize);current.island.invalidate();}
+        }
+    }
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
@@ -54,6 +63,7 @@ public final class IslandService extends Service {
             island.setAlpha(0f);
             try { wm.addView(island,lp); }
             catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
+            current=this;settingsVisible(inSettings);
             spectrum=new OutputSpectrum(this);
             running = true; handler.post(tick);
             getSharedPreferences("placement",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
@@ -70,6 +80,7 @@ public final class IslandService extends Service {
     @Override public void onDestroy() {
         getSharedPreferences("placement",MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(changes);
         handler.removeCallbacksAndMessages(null);
+        if(current==this)current=null;
         if(spectrum!=null)spectrum.close();
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }
         if (island != null) island.destroy(); island = null; running = false;
