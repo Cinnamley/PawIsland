@@ -5,7 +5,10 @@ on:
     paths: ['src/**', 'package*.json', 'index.html', 'vite.config.ts', 'mobile/**', '.github/workflows/mobile-android.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: android-auto
+  cancel-in-progress: false
 jobs:
   debug-apk:
     runs-on: ubuntu-24.04
@@ -49,11 +52,13 @@ jobs:
         run: |
           javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrclib.java tests/LrclibSmoke.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
+      - name: Set monotonic Android version
+        run: echo "PAW_BUILD=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
       - name: Build and verify Android packages
         env:
           PAW_WAVE_FRAMES: ${{ contains(github.event.head_commit.message, '[wave-demo]') && '1' || '0' }}
         run: |
-          gradle --no-daemon :app:assembleDebug :app:assemblePreview :app:assembleWave :app:assembleSkins :app:testDebugUnitTest --stacktrace
+          gradle --no-daemon :app:assembleRelease :app:assembleDebug :app:assemblePreview :app:assembleWave :app:assembleSkins :app:testDebugUnitTest --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
           preview=app/build/outputs/apk/preview/app-preview.apk
           sdk="$ANDROID_HOME/build-tools/35.0.0"
@@ -110,3 +115,30 @@ jobs:
           name: PawIsland-Android-Skins
           path: mobile/app/build/outputs/apk/skins/app-skins.apk
           if-no-files-found: error
+      - name: Sign and publish Stable
+        if: github.ref == 'refs/heads/mobile' && github.repository == 'Cinnamley/PawIsland'
+        env:
+          STORE: ${{ secrets.PAW_ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.PAW_ANDROID_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$STORE" ]; then
+            echo "::warning::Stable disabled until Android signing secrets are configured."
+            exit 0
+          fi
+          test -n "$PASSWORD"
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/mobile --jq .sha)" = "$GITHUB_SHA" || exit 0
+          key="$RUNNER_TEMP/paw-release.jks"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf %s "$STORE" | base64 -d > "$key"
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          apk="PawIsland-$PAW_BUILD.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias pawisland --ks-pass env:PASSWORD --key-pass env:PASSWORD --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          "$sdk/apksigner" verify "$apk"
+          "$sdk/aapt2" dump badging "$apk" > /tmp/stable-info
+          grep -F "package: name='com.cinnamley.pawisland.stable' versionCode='$PAW_BUILD'" /tmp/stable-info
+          printf '{"code":%s,"sha256":"%s"}\n' "$PAW_BUILD" "$(sha256sum "$apk" | cut -d' ' -f1)" > latest.json
+          gh release view android-auto || gh release create android-auto --target "$GITHUB_SHA" --title 'PawIsland Android Stable' --notes 'Install the highest numbered APK once. Subsequent updates appear in PawIsland.' --latest=false
+          gh release upload android-auto "$apk" --clobber
+          gh release upload android-auto latest.json --clobber

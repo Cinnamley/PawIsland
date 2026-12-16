@@ -22,7 +22,7 @@ public final class MainActivity extends Activity {
     private final LinearLayout[] panels=new LinearLayout[3];
     private final java.util.Map<String,Switch> options=new java.util.HashMap<>();
     private final java.util.Map<String,TextView[]> choices=new java.util.HashMap<>();
-    private TextView playerButton;
+    private TextView playerButton,updateButton;
     private TextView startButton,mediaStatus,timingStatus,audioStatus,importStatus;
     private IslandView preview;
     private SharedPreferences placement,island;
@@ -35,7 +35,12 @@ public final class MainActivity extends Activity {
     private final Runnable tick=new Runnable(){
         @Override public void run(){
             if(!resumed)return;
-            refresh();handler.postDelayed(this,500);
+            refresh();
+            if(updateButton!=null){
+                Updates.check(MainActivity.this,false);
+                updateButton.setText(Updates.label());
+            }
+            handler.postDelayed(this,500);
         }
     };
     private int dp(int n){return Ui.dp(this,n);}
@@ -93,6 +98,17 @@ public final class MainActivity extends Activity {
             panels[i].setPadding(dp(22),dp(6),dp(22),0);page.addView(panels[i]);
         }
         positionPanel(panels[0]);appearancePanel(panels[1]);mediaPanel(panels[2]);
+        if(Updates.enabled(this)){
+            LinearLayout panel=panels[0];
+            section(panel,"Cập nhật");
+            Switch auto=option(panel,"Tự kiểm tra","Mỗi 30 phút khi ứng dụng đang chạy.",placement.getBoolean("updateCheck",true));
+            auto.setOnCheckedChangeListener((v,on)->placement.edit().putBoolean("updateCheck",on).apply());
+            Switch wifi=option(panel,"Tự tải qua Wi-Fi","Chỉ dùng Wi-Fi không tính phí dữ liệu.",placement.getBoolean("updateWifi",true));
+            wifi.setOnCheckedChangeListener((v,on)->placement.edit().putBoolean("updateWifi",on).apply());
+            updateButton=action(panel,Updates.label(),Glyph.Mark.RESET,()->Updates.check(this,true));
+            if(state==null&&getIntent().getBooleanExtra("update",false))
+                scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+        }
         boolean pick=getIntent().getBooleanExtra("pickLrc",false);
         boolean correct=getIntent().getBooleanExtra("correctSong",false);
         select(state==null?pick||correct?2:0:state.getInt("tab",0));

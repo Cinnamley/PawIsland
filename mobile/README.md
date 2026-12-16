@@ -72,3 +72,17 @@ gradle :app:assembleDebug :app:assemblePreview :app:assembleWave :app:assembleSk
 ```
 
 GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows.
+
+## Cập nhật Android Stable
+
+Nhánh mobile tạo riêng gói com.cinnamley.pawisland.stable. Cài APK có số lớn nhất ở https://github.com/Cinnamley/PawIsland/releases/tag/android-auto một lần. Tắt đảo của bản thử trước khi bật Stable. Dữ liệu của bản thử không tự chuyển sang Stable. Trong Vị trí → Cập nhật, chọn kiểm tra hoặc bật tự kiểm tra khi app hay đảo chạy và màn hình sáng. Chọn Cài và xác nhận với Android. Khi được yêu cầu, cấp phép cài từ nguồn này rồi quay lại chọn Cài.
+
+Chủ kho dùng một keystore riêng duy nhất và sao lưu ngoại tuyến. Nếu đã có khóa Stable, dùng lại khóa đó. Để tạo lần đầu, chạy bằng JDK trong thư mục riêng ngoài repo.
+
+```sh
+keytool -genkeypair -keystore paw-release.jks -storetype PKCS12 -alias pawisland -keyalg RSA -keysize 3072 -validity 10000
+openssl base64 -A -in paw-release.jks | gh secret set PAW_ANDROID_KEYSTORE_BASE64 -R Cinnamley/PawIsland
+gh secret set PAW_ANDROID_PASSWORD -R Cinnamley/PawIsland
+```
+
+Nhập cùng mật khẩu khi được hỏi. Không commit hoặc gửi khóa qua chat. Chạy lại workflow Android mới nhất trên mobile. Khi thiếu keystore, chỉ có artifact thử nghiệm. Giữ tên workflow và bộ đếm run_number tăng dần để versionCode không bị lùi.

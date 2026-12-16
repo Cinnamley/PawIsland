@@ -519,10 +519,14 @@ final class IslandView extends FrameLayout {
         View line=new View(getContext());line.setBackgroundColor(0x14ffffff);
         put(line,24,y,(int)panelWidth-48,1);
     }
+    private boolean updateShown;
     private void header(int w){
         if(page==MUSIC){
+            updateShown=Updates.available;
+            if(updateShown)button("Cập nhật","Mở cập nhật",8,1,116,54,18,0,
+                ()->getContext().startActivity(Updates.intent(getContext())));
             if(!title.isEmpty()){
-                clockView=label(clock,27,1,90,58,20,WHITE,true);
+                if(!updateShown)clockView=label(clock,27,1,90,58,20,WHITE,true);
                 TextView words=row("Lời",Glyph.Mark.WORDS,w-226,1,92,58,()->change(LYRICS,true));
                 words.setContentDescription("Lời bài hát");
             }
@@ -956,6 +960,7 @@ final class IslandView extends FrameLayout {
         if(v!=null&&!android.text.TextUtils.equals(v.getText(),value))v.setText(value);
     }
     private void syncText(){
+        if(open&&page==MUSIC&&updateShown!=Updates.available){rebuild();return;}
         text(clockView,clock);
         if(sleepView!=null)text(sleepView,"Dừng sau  "+time(SleepTimer.left()+999));
         text(focusView,page==MUSIC&&timer.equals("Chưa bắt đầu")?"Tập trung":timer);

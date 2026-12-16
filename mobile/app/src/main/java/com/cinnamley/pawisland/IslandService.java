@@ -43,6 +43,7 @@ public final class IslandService extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
+            if(interactive&&Updates.enabled(IslandService.this))Updates.check(IslandService.this,false);
             if(island!=null&&(interactive||SleepTimer.armed()))island.refresh();
             if(spectrum!=null)spectrum.sync();
             if(edges!=null)edges.sync(interactive&&!inSettings);
