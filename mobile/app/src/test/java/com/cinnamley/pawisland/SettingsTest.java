@@ -56,8 +56,14 @@ public class SettingsTest {
             assertNull(find(root,"Vị trí ngang"));
             tap(root,"Giảm Độ cao vòng sáng");assertEquals(-1,p.getInt("lensTrim",0));
             tap(root,"Tăng Bán kính camera");assertEquals(1,p.getInt("lensSize",0));
+            SeekBar delay=root.findViewWithTag("slider:foldSeconds");
+            assertEquals(3,delay.getProgress());delay.setProgress(17);
+            assertEquals(20,p.getInt("foldSeconds",0));
+            tap(root,"Tự thu mini");assertNull(find(root,"Thời gian chờ"));
             tap(root,"Bám camera trước");assertNotNull(find(root,"Vị trí ngang"));
             tap(root,"Đặt lại vị trí và kích thước");assertTrue(OverlayWindow.enabled(p));
+            assertTrue(p.getBoolean("autoFold",false));
+            assertEquals(6,p.getInt("foldSeconds",0));
             assertEquals(0,p.getInt("lensTrim",2));assertEquals(0,p.getInt("lensSize",2));
             tap(root,"Giao diện");tap(root,"Peach");tap(root,"Nắng");
             capture(root,"appearance");
@@ -69,6 +75,8 @@ public class SettingsTest {
             glass.setProgress(75);
             assertEquals(2,ui.getInt("theme",0));assertEquals(2,ui.getInt("filter",0));
             tap(root,"Nhạc & lời");capture(root,"providers");
+            assertNotNull(find(root,"Sửa tên để tìm lời"));
+            assertNotNull(find(root,"Thư viện LRC"));
             assertFalse(p.getBoolean("lastwave",false));assertFalse(p.getBoolean("lrclib",false));
             tap(root,"Lời nổi");assertFalse(ui.getBoolean("pill",true));
             controller.recreate();idle();

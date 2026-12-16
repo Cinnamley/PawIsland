@@ -1,4 +1,4 @@
-# PawIsland Mobile · 0.6.1 alpha
+# PawIsland Mobile · 0.7.0 alpha
 
 Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói 15 lớp nhân vật từ `src/shark.json` của phiên bản PC.
 
@@ -11,8 +11,16 @@ Trong Giao diện, kéo “Độ trong suốt của nền” từ 0% đến 100%
 3. Bật **Sóng nhạc** và cấp quyền âm thanh để pet nhún theo nhịp. Nếu muốn xem lời khi thu gọn, bật **Lời nổi**, chọn nguồn lời hoặc nạp tệp LRC.
 4. Vào **Giao diện** để chọn cảnh trời, bộ lọc, **Theo nhạc** và độ sáng. Nút **…** trên đảo mở **Tiện ích** gồm hẹn dừng nhạc, tập trung, âm nền và các chỉnh sửa nhanh. Trong bản xem trước ở chế độ bám camera, chọn **Thử mini** để kiểm tra cách mở và thu đảo.
 
+## Âm nền và tập trung
+
+- Mở **Tiện ích → Không gian**. Chọn Mưa êm, Bếp lửa hoặc Tán cây để nghe ngay. Kéo từng thanh để trộn mưa, lửa, gió và tiếng ồn nâu. Mức 0 tắt riêng lớp đó. Âm tổng điều khiển cả bản phối. Ứng dụng nhớ các mức âm và chỉ phát khi bạn yêu cầu.
+- **Tập trung** có các phiên 15, 25, 45 phút. Chọn số phút để bắt đầu phiên mới, dùng **Tạm dừng** và **Tiếp tục** để giữ thời gian còn lại. Thanh dưới đồng hồ hiển thị tiến độ.
+- **Hẹn dừng** trong Tiện ích dừng âm nền và gửi lệnh tạm dừng cho đúng phiên nhạc đang phát khi bạn hẹn. Nếu phiên đó đã đóng, hẹn giờ sẽ bỏ qua trình phát khác. Android có thể xử lý muộn khi máy ngủ sâu. Bật đảo để giữ âm nền và hẹn giờ khi rời ứng dụng. Tắt đảo sẽ kết thúc cả hai.
+
 ## Điều khiển nhạc và đọc lời
 
+- Trong **Nhạc & lời → Ưu tiên**, chọn một trình phát đang mở để giữ quyền điều khiển kể cả khi tạm dừng. Khi trình phát đó đóng, đảo tự chuyển sang phiên khả dụng. Chọn **Tự động** để bỏ ưu tiên.
+- Vuốt ngang trên đĩa để chuyển bài, vuốt lên trên thanh tiêu đề của đảo nổi để thu gọn.
 - Khi chưa có bài, đảo hiển thị đồng hồ, pet và hai lối tắt. Khi có nhạc, chạm **Lời** hoặc bìa đĩa để xem lời. Các nút phát, chuyển bài và tua phụ thuộc vào thao tác trình phát hỗ trợ.
 - Kéo thanh thời gian để xem trước mốc phát và câu hát đồng bộ. Thả tay để tua. Nếu Android hủy cử chỉ, màn hình trở về thời gian hiện tại.
 - Vuốt dọc phần lời hoặc dùng mũi tên để đọc một đoạn khác. Vị trí đọc được giữ khi nhạc chuyển câu. Chạm **Theo nhạc** để trở về câu đang hát.
@@ -24,7 +32,7 @@ Trong Giao diện, kéo “Độ trong suốt của nền” từ 0% đến 100%
 
 - Chạm vùng vòng sáng hoặc mũi tên nhỏ ngay dưới camera để mở mini. Thanh trạng thái có thể nhận thao tác chạm trước ứng dụng. Khi đó, dùng mũi tên bên dưới.
 - Trong mini, chạm pet để thả hạt sáng. Dùng các nút chuyển bài và phát nhạc tùy khả năng của trình phát. Chạm mũi tên bên phải hoặc vuốt xuống để mở bảng lớn.
-- Kéo mini lên để thu về camera. Mini cũng tự thu sau 6 giây nếu bật tùy chọn này. Khi trình đọc màn hình sử dụng chế độ khám phá bằng cảm ứng, ứng dụng tạm dừng tự thu.
+- Kéo mini lên để thu về camera. Vào **Vị trí → Tự thu mini** để chỉnh thời gian từ 3 đến 20 giây, mặc định 6 giây. Khi trình đọc màn hình sử dụng chế độ khám phá bằng cảm ứng, ứng dụng tạm dừng tự thu.
 - Vào **Vị trí** để chỉnh tâm vòng sáng theo chiều dọc và bán kính. Dùng **−** và **+** để chỉnh từng 1 dp. Giảm độ cao để dịch vòng sáng lên trên. Khi đảo đang bật, mỗi lần chỉnh sẽ hiện vòng sáng thật trong khoảng 1,4 giây. Kích thước bảng lớn độc lập với kích thước camera. Tắt chế độ bám camera để đặt đảo theo phần trăm ngang và dọc.
 - Vào **Giao diện** để chỉnh độ sáng viền từ 0 đến 150%. **Glow hai cạnh màn hình** mặc định tắt. Tùy chọn này dùng hai dải hẹp không nhận chạm và chỉ sáng khi có sóng nhạc, bật Theo nhạc và cho phép chuyển động. Màu đi theo bộ lọc của đảo.
 
@@ -37,7 +45,8 @@ Trong Giao diện, kéo “Độ trong suốt của nền” từ 0% đến 100%
 
 ## Căn lời nổi
 
-- **Tệp trên máy** được ưu tiên. Nạp tệp LRC hoặc Enhanced LRC mã hóa UTF-8, tối đa 1,5 MB. Ứng dụng giữ một tệp cho bài đã chọn.
+- **Tệp trên máy** được ưu tiên. Nạp tệp LRC hoặc Enhanced LRC mã hóa UTF-8, tối đa 1,5 MB. Mỗi bài giữ một bản riêng theo trình phát, tên bài, nghệ sĩ và album. **Thư viện LRC** cho phép xem và gỡ từng bản trong ứng dụng. Tệp gốc vẫn còn trên máy.
+- Nếu video ghi tên kênh thay cho nghệ sĩ, mở **Nhạc & lời → Sửa tên để tìm lời**. Nhập tên bài và để trống nghệ sĩ nếu chưa biết. Chọn **Tên gốc** để dùng lại dữ liệu của trình phát. Chỉnh sửa chỉ áp dụng cho bài này và nguồn đã bật.
 - **Lastwave** và **LRCLIB** là hai tùy chọn độc lập, mặc định tắt. Khi thiếu tệp đã nạp, Lastwave nhận tên bài, nghệ sĩ và thời lượng qua HTTPS tại clashgram.org. LRCLIB nhận tên bài và nghệ sĩ tại lrclib.net. Tiêu đề và nghệ sĩ có thể là tên video và kênh. Chỉ bật nguồn bạn muốn dùng.
 - PawIsland ưu tiên bản có mốc từng từ khớp bản thu. **Từng từ** dùng mốc từ nguồn, **Theo dòng** ước lượng phần tô chữ trong từng câu, **Chữ** chỉ xem ở màn hình mở rộng. Chọn **Bản khác** để xem nguồn và thời lượng. Thời lượng lệch hơn 5 giây, thiếu thời lượng hoặc kết quả dễ nhầm cần chọn thủ công trước khi dùng lời có mốc.
 - Vị trí, tốc độ phát và thao tác tua đến từ MediaSession. Câu có thể hiện sớm tối đa 300 ms nếu câu trước đã hát xong. Từng từ sáng theo thời gian phát đã căn. Khi tạm dừng, hết bài, mất vị trí hoặc đến đoạn nghỉ dài, đảo nhường lại vùng chạm của dòng lời.
@@ -54,4 +63,4 @@ cd mobile
 gradle :app:assembleDebug :app:testDebugUnitTest
 ```
 
-GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows. Trong Tiện ích, bạn có thể hẹn dừng nhạc. Âm thanh nền phát từng lớp.
+GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows.

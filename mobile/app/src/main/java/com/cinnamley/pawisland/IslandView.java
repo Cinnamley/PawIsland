@@ -50,7 +50,7 @@ final class IslandView extends FrameLayout {
     private Bitmap art;
     private TextView clockView,dateView,focusView,followView,trackTime,captionView;
     private final TextView[] rows=new TextView[5];
-    private final Ambient ambient=new Ambient();
+    private final Ambient ambient;
     private int[] palette;
     private int speed,washColor,filter,strength;
     private boolean reduced;
@@ -64,7 +64,7 @@ final class IslandView extends FrameLayout {
         this.preview=preview;this.close=close;open=preview;
         settings=c.getSharedPreferences("island",0);
         placement=c.getSharedPreferences("placement",0);
-        media=new Media(c);focus=new Focus(c);lyrics=new TrackLyrics(this);
+        ambient=Ambient.shared(c);media=new Media(c);focus=new Focus(c);lyrics=new TrackLyrics(this);
         setWillNotDraw(false);setClipChildren(true);
         worker.execute(()->{
             try{PetView.load(c.getAssets());}catch(Exception e){android.util.Log.e("PawIsland","Pet art",e);}
@@ -99,7 +99,7 @@ final class IslandView extends FrameLayout {
             case MUSIC -> title.isEmpty()?266:344;
             case LYRICS -> 380;
             case FOCUS -> 284;
-            case SPACE -> 332;
+            case SPACE -> 412;
             case STYLE -> 366;
             default -> 322;
         }:hasCaption?88:46;
@@ -108,7 +108,7 @@ final class IslandView extends FrameLayout {
         removeCallbacks(foldLater);
         if(mini&&!folding&&placement.getBoolean("autoFold",true)
             &&!getContext().getSystemService(android.view.accessibility.AccessibilityManager.class).isTouchExplorationEnabled())
-            postDelayed(foldLater,6000);
+            postDelayed(foldLater,1000L*Math.max(3,Math.min(20,placement.getInt("foldSeconds",6))));
     }
     private void clearMini(){
         removeCallbacks(foldLater);removeCallbacks(finishFold);
@@ -156,8 +156,52 @@ final class IslandView extends FrameLayout {
         t=Math.max(0,t);
         return unfold=folding?origin*(1-t*t):origin+(1-origin)*CameraDock.reveal(t);
     }
+    // Limit horizontal skips to the record and vertical folding to the header.
+    // Lyrics and the seek bar retain their independent touch streams.
+    private boolean headerTouch,recordTouch,swiped;
+    private float touchX,touchY;
+    private String touchTrack;
+    private boolean panelGesture(MotionEvent e){
+        int action=e.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            swiped=false;touchX=e.getX();touchY=e.getY();touchTrack=key;
+            float x=touchX-left;
+            headerTouch=!preview&&touchY<px(52)&&x>=0&&x<px(panelWidth);
+            recordTouch=page==MUSIC&&!title.isEmpty()&&x>=px(11)&&x<px(170)&&touchY>=px(64)&&touchY<px(209);
+            return false;
+        }
+        if(!headerTouch&&!recordTouch)return false;
+        float dx=e.getX()-touchX,dy=e.getY()-touchY;
+        boolean up=headerTouch&&-dy>Math.abs(dx);
+        boolean skip=recordTouch&&Math.abs(dx)>Math.abs(dy);
+        if(action==MotionEvent.ACTION_POINTER_DOWN||action==MotionEvent.ACTION_CANCEL){
+            boolean consume=swiped;
+            headerTouch=recordTouch=swiped=false;
+            return consume;
+        }
+        if(!swiped&&(up||skip)&&Math.max(Math.abs(dx),Math.abs(dy))>ViewConfiguration.get(getContext()).getScaledTouchSlop()){
+            MotionEvent cancel=MotionEvent.obtain(e);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
+            swiped=true;
+        }
+        if(action==MotionEvent.ACTION_UP){
+            boolean consume=swiped;
+            headerTouch=recordTouch=swiped=false;
+            if(consume&&up&&-dy>=px(24))change(MUSIC,false);
+            if(consume&&skip&&Math.abs(dx)>=px(36)&&touchTrack.equals(key)){
+                long command=dx<0?PlaybackState.ACTION_SKIP_TO_NEXT:PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+                if(Media.supports(controller,command)){
+                    if(dx<0)controller.getTransportControls().skipToNext();
+                    else controller.getTransportControls().skipToPrevious();
+                }else notice("Trình phát không hỗ trợ chuyển bài này.");
+            }
+            return consume;
+        }
+        return swiped;
+    }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(closing)return true;
+        if(open&&panelGesture(e))return true;
         if(open&&page==LYRICS&&rows[2]!=null&&browseGesture(e))return true;
         if(atCamera()){
             int action=e.getActionMasked();
@@ -195,7 +239,7 @@ final class IslandView extends FrameLayout {
                 }
             }
         }
-        return super.dispatchTouchEvent(e);
+        return super.dispatchTouchEvent(e)||(open&&headerTouch);
     }
     private boolean showPill(){
         long pos=current();
@@ -217,7 +261,7 @@ final class IslandView extends FrameLayout {
     }
     private void show(int target,boolean expand){
         boolean fromDock=atCamera();
-        clearMini();open=expand;page=target;browse=-1;choosing=false;rebuild();
+        clearMini();headerTouch=recordTouch=swiped=false;open=expand;page=target;browse=-1;choosing=false;rebuild();
         animate().cancel();
         setScaleX(1);setScaleY(1);
         if(open&&motion()){
@@ -230,7 +274,7 @@ final class IslandView extends FrameLayout {
         if(dead)return;
         dimensions();resize();layoutPanel();
     }
-    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();post(textTick);post(this::rebuild);}
+    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();post(this::rebuild);}
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){
         super.onSizeChanged(w,h,ow,oh);
         setPivotX(w/2f);
@@ -254,16 +298,23 @@ final class IslandView extends FrameLayout {
         watched=next;
         if(next!=null)next.registerCallback(sessionEvents);
     }
-    void onPause(){paused=true;ambient.stop();watch(null);}
-    void onResume(){paused=false;invalidate();}
-    void destroy(){dead=true;animate().cancel();clearMini();watch(null);ambient.stop();worker.shutdownNow();lyrics.destroy();}
+    void onPause(){
+        paused=true;watch(null);
+        removeCallbacks(textTick);textPending=false;
+    }
+    void onResume(){paused=false;invalidate();scheduleText();}
+    void destroy(){dead=true;removeCallbacks(textTick);animate().cancel();clearMini();watch(null);worker.shutdownNow();lyrics.destroy();}
     void refresh(){
         if(dead)return;
-        long sleep=settings.getLong("sleep",0);
-        if((!preview||!IslandService.running)&&sleep>0&&System.currentTimeMillis()>=sleep){
-            if(Media.playing(controller))controller.getTransportControls().pause();
-            settings.edit().remove("sleep").apply();
-            if(open&&page==HUB)layoutPanel();
+        if((!preview||!IslandService.running)&&SleepTimer.armed()&&SleepTimer.left()==0){
+            android.media.session.MediaSession.Token token=SleepTimer.expire();
+            if(token!=null)worker.execute(()->SleepTimer.checkPlayer(media,token));
+        }
+        if(open&&!paused&&getVisibility()==VISIBLE&&
+            (page==HUB&&SleepTimer.armed()!=(sleepView!=null)||
+             page==SPACE&&mixOn!=ambient.playing()||
+             page==FOCUS&&(focusHeld!=focus.paused()||focusRunning!=(focus.remaining()>0)))){
+            timer=focus.label();layoutPanel();
         }
         if(paused||getVisibility()!=VISIBLE||reading)return;
         reading=true;
@@ -282,7 +333,6 @@ final class IslandView extends FrameLayout {
                 if(cover==null&&meta!=null)cover=meta.getBitmap(MediaMetadata.METADATA_KEY_ART);
                 final Bitmap bitmap=cover;
                 String time=android.text.format.DateFormat.format("HH:mm",System.currentTimeMillis()).toString();
-                String remaining=focus.label();
                 post(()->{
                     if(dead||paused||getVisibility()!=VISIBLE)return;
                     watch(mc);
@@ -292,14 +342,15 @@ final class IslandView extends FrameLayout {
                     actions=controls;title=name;artist=by;controller=mc;art=bitmap;key=id;playing=running;
                     duration=len;anchor=stamp;position=pos;rate=state==null?1:state.getPlaybackSpeed();
                     if(dateView!=null&&!clock.equals(time))text(dateView,dayLabel());
-                    timer=remaining;clock=time;
+                    timer=focus.label();clock=time;
+                    if(page==FOCUS||!motion())invalidate();
                     int oldTransparency=transparency,oldTheme=theme,oldSpeed=speed,oldFilter=filter,oldStrength=strength,oldGlow=glow;
                     boolean oldPill=pill,oldDance=dance,oldStars=stars,oldReduced=reduced;
                     prefs();
                     int oldShift=lyrics.shift;
                     lyrics.update(key,title,artist,duration);
                     if(shiftView!=null&&oldShift!=lyrics.shift)text(shiftView,shiftLabel());
-                    if(changed||oldTransparency!=transparency||oldGlow!=glow||oldFilter!=filter||oldReduced!=reduced||oldStrength!=strength||theme!=oldTheme||oldPill!=pill||oldSpeed!=speed||oldDance!=dance||oldStars!=stars)rebuild();
+                    if(changed&&(!open||page==MUSIC||page==LYRICS)||oldTransparency!=transparency||oldGlow!=glow||oldFilter!=filter||oldReduced!=reduced||oldStrength!=strength||theme!=oldTheme||oldPill!=pill||oldSpeed!=speed||oldDance!=dance||oldStars!=stars)rebuild();
                     syncText();
                 });
             }catch(RuntimeException e){android.util.Log.w("PawIsland","Media session changed",e);}
@@ -311,7 +362,12 @@ final class IslandView extends FrameLayout {
             }
         });
     }
-    void lyricsChanged(){browse=-1;rebuild();}
+    void lyricsChanged(){
+        browse=-1;
+        if(open&&page!=MUSIC&&page!=LYRICS)return;
+        if(dragging){syncText();return;}
+        rebuild();
+    }
     private long current(){
         return Playhead.at(position,anchor,rate,playing,duration,SystemClock.elapsedRealtime());
     }
@@ -486,7 +542,7 @@ final class IslandView extends FrameLayout {
         else if(preview)scale=Math.min(scale,getWidth()/520f);
         left=(getWidth()-px(panelWidth))/2;
         removeAllViews();dragging=false;progress=null;manualDrag=trackingRows=false;
-        Arrays.fill(rows,null);clockView=dateView=focusView=trackTime=captionView=shiftView=followView=null;
+        Arrays.fill(rows,null);sleepView=clockView=dateView=focusView=trackTime=captionView=shiftView=followView=null;
         int w=(int)panelWidth,h=(int)panelHeight;
         if(atCamera()){
             cameraPanel(w);
@@ -670,7 +726,9 @@ final class IslandView extends FrameLayout {
         }
         if(lyrics.lines.isEmpty()){
             label(artist,20,163,444,43,21,WHITE,true).setGravity(Gravity.CENTER);
-            option("Nạp tệp LRC",155,225,174,54,true,this::importFile);
+            boolean online=!lyrics.localFile&&(placement.getBoolean("lrclib",false)||placement.getBoolean("lastwave",false));
+            if(online)option("Sửa tên bài",58,225,175,54,true,this::correctSong);
+            option("Nạp tệp LRC",online?251:155,225,174,54,!online,this::importFile);
             return;
         }
         for(int i=0;i<5;i++){
@@ -755,20 +813,39 @@ final class IslandView extends FrameLayout {
         if(rows[2]!=null)((KaraokeText)rows[2]).highlight(browse<0?line:null,pos+lyrics.shift);
         if(captionView!=null)((KaraokeText)captionView).highlight(caption.isEmpty()?null:line,pos+lyrics.shift);
     }
+    private void correctSong(){
+        if(preview)((MainActivity)getContext()).correctSong();
+        else getContext().startActivity(new Intent(getContext(),MainActivity.class).putExtra("correctSong",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
     private void importFile(){
         if(preview)((MainActivity)getContext()).pickLyrics();
         else getContext().startActivity(new Intent(getContext(),MainActivity.class).putExtra("pickLrc",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
+    private TextView sleepView;
+    private boolean focusHeld,focusRunning,mixOn;
+    private void focusChanged(){
+        timer=focus.label();layoutPanel();
+    }
     private void focusPanel(){
-        focusView=label(timer,156,75,296,76,40,WHITE,true);
+        focusHeld=focus.paused();focusRunning=focus.remaining()>0;
+        focusView=label(timer,152,65,287,76,focusRunning?55:34,WHITE,true);
+        focusView.setGravity(Gravity.CENTER);
         focusView.setFontFeatureSettings("tnum");
         int[] mins={15,25,45};
         for(int i=0;i<3;i++){
             int n=mins[i];
-            option(n+" phút",153+i*96,157,92,51,false,()->{focus.start(n);timer=focus.label();syncText();});
+            option(n+" phút",153+i*96,156,92,54,focusRunning&&focus.duration()==n*60000L,()->{
+                focus.start(n);focusChanged();
+            });
         }
-        row("Đặt lại",Glyph.Mark.RESET,149,216,125,54,()->{focus.reset();timer=focus.label();syncText();});
-        row("Không gian",Glyph.Mark.RAIN,277,216,169,54,()->change(SPACE,true));
+        if(focusRunning){
+            option(focusHeld?"Tiếp tục":"Tạm dừng",145,220,116,54,true,()->{focus.toggle();focusChanged();});
+            action("Đặt lại",Glyph.Mark.RESET,263,218,56,()->{focus.reset();focusChanged();});
+            option("Không gian",319,220,129,54,false,()->change(SPACE,true));
+        }else{
+            row("Đặt lại",Glyph.Mark.RESET,149,216,125,54,()->{focus.reset();focusChanged();});
+            row("Không gian",Glyph.Mark.RAIN,277,216,169,54,()->change(SPACE,true));
+        }
     }
     private void hubPanel(){
         rule(60);
@@ -781,19 +858,25 @@ final class IslandView extends FrameLayout {
             if(atCamera())mini(true);
         });
         rule(218);
-        long sleep=settings.getLong("sleep",0);
-        if(sleep>0){
-            label("Dừng nhạc lúc "+android.text.format.DateFormat.format("HH:mm",sleep),27,236,269,62,20,WHITE,true);
-            option("Hủy hẹn",312,240,147,54,true,()->{settings.edit().remove("sleep").apply();layoutPanel();});
+        if(SleepTimer.armed()){
+            sleepView=label("",27,236,269,62,20,WHITE,true);
+            option("Hủy hẹn",312,240,147,54,true,()->{SleepTimer.cancel();layoutPanel();});
         }else{
-            label("Hẹn dừng nhạc",27,236,153,60,18,MUTED,false);
+            label("Hẹn dừng",27,236,128,60,19,MUTED,false);
             for(int i=0;i<3;i++){
                 int n=15*(1<<i);
-                option(n+" phút",180+95*i,236,94,60,false,()->{
-                    settings.edit().putLong("sleep",System.currentTimeMillis()+60000L*n).apply();layoutPanel();
+                option(n+" phút",149+105*i,236,102,60,false,()->{
+                    if(!SleepTimer.arm(controller,ambient.playing(),n)){
+                        notice("Hãy phát nhạc có thể tạm dừng hoặc bật âm nền.");return;
+                    }
+                    if(preview&&!IslandService.running)notice("Bật đảo để giữ hẹn giờ khi rời ứng dụng.");
+                    layoutPanel();
                 });
             }
         }
+    }
+    private void notice(String message){
+        Toast.makeText(getContext(),message,Toast.LENGTH_SHORT).show();
     }
     private void toggle(String name,boolean value){
         settings.edit().putBoolean(name,!value).apply();prefs();rebuild();
@@ -823,30 +906,51 @@ final class IslandView extends FrameLayout {
         option("Theo nhạc",312,305,150,49,dance,()->toggle("dance",dance));
     }
     private void spacePanel(){
-        String[] names={"Mưa đêm","Lửa trại","Gió rừng","Tiếng ồn nâu"};
-        for(int i=0;i<4;i++){
-            int n=i+1;
-            option(names[i],149+i%2*157,79+i/2*60,153,54,ambient.mode==n,()->{ambient.play(n);layoutPanel();});
-        }
-        label("Âm lượng",156,204,112,50,17,MUTED,false);
-        SeekBar volume=new SeekBar(getContext());volume.setMax(100);volume.setProgress((int)(ambient.volume*100));
-        volume.setContentDescription("Âm lượng");
-        volume.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
-        volume.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
-        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
-            public void onProgressChanged(SeekBar s,int n,boolean user){ambient.volume=n/100f;}
-            public void onStartTrackingTouch(SeekBar s){}
-            public void onStopTrackingTouch(SeekBar s){}
+        mixOn=ambient.playing();
+        option(mixOn?"Tạm dừng":"Phát nền",274,4,134,52,mixOn,()->{
+            if(ambient.playing())ambient.stop();
+            else if(!ambient.start()){notice("Tăng âm tổng và ít nhất một lớp âm.");return;}
+            if(ambient.playing()&&preview&&!IslandService.running)notice("Bật đảo để nghe khi rời ứng dụng.");
+            layoutPanel();
         });
-        put(volume,247,204,223,50);
-        row("Tắt nền",Glyph.Mark.POWER,150,263,144,55,()->{ambient.stop();layoutPanel();});
-        row("Tập trung",Glyph.Mark.CLOCK,302,263,161,55,()->change(FOCUS,true));
+        String[] presets={"Mưa êm","Bếp lửa","Tán cây"};
+        for(int i=0;i<presets.length;i++){
+            int n=i;boolean match=true;
+            for(int j=0;j<SoundMix.LAYERS;j++)match&=ambient.level(j)==Ambient.PRESETS[i][j];
+            option(presets[i],141+109*i,61,106,50,match,()->{ambient.preset(n);layoutPanel();});
+        }
+        String[] names={"Mưa đêm","Lửa trại","Gió rừng","Ồn nâu","Âm tổng"};
+        for(int i=0;i<names.length;i++){
+            int n=i,y=114+46*i;
+            label(names[i],146,y,97,46,18,n==4?accent:WHITE,n==4);
+            TextView value=label(ambient.level(n)+"%",401,y,59,46,16,MUTED,false);
+            value.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
+            value.setFontFeatureSettings("tnum");
+            SeekBar volume=new SeekBar(getContext());volume.setMax(100);volume.setProgress(ambient.level(n));
+            volume.setContentDescription(names[i]);
+            volume.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
+            volume.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
+            volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                boolean touch;
+                public void onProgressChanged(SeekBar bar,int level,boolean user){
+                    if(!user)return;
+                    ambient.level(n,level);text(value,level+"%");
+                    if(!touch)ambient.save();
+                }
+                public void onStartTrackingTouch(SeekBar bar){touch=true;}
+                public void onStopTrackingTouch(SeekBar bar){touch=false;ambient.save();bar.post(IslandView.this::layoutPanel);}
+            });
+            put(volume,236,y,174,46);
+        }
+        row("Hẹn dừng",Glyph.Mark.CLOCK,145,347,149,53,()->change(HUB,true));
+        option("Tập trung",298,347,160,53,false,()->change(FOCUS,true));
     }
     private static void text(TextView v,String value){
         if(v!=null&&!android.text.TextUtils.equals(v.getText(),value))v.setText(value);
     }
     private void syncText(){
         text(clockView,clock);
+        if(sleepView!=null)text(sleepView,"Dừng sau  "+time(SleepTimer.left()+999));
         text(focusView,page==MUSIC&&timer.equals("Chưa bắt đầu")?"Tập trung":timer);
         if(followView!=null){
             text(followView,browse<0?"Đang theo nhạc":"Theo nhạc");
@@ -865,7 +969,7 @@ final class IslandView extends FrameLayout {
         String next=cue!=null&&Lrc.visible(cue,pos)?cue.text:"";
         boolean newLine=!caption.equals(next);
         caption=next;
-        if(!open&&(pill&&playing&&!caption.isEmpty())!=hasCaption){
+        if(!open&&(pill&&playing&&!caption.isEmpty())!=hasCaption&&showPill()!=hasCaption){
             rebuild();return;
         }
         text(captionView,caption.isEmpty()&&open?lyrics.message:caption);
@@ -887,18 +991,35 @@ final class IslandView extends FrameLayout {
                 }
             }
         }
+        lastText=SystemClock.uptimeMillis();
         highlight();
+        scheduleText();
+    }
+    private long lastText;
+    private boolean textPending;
+    private void scheduleText(){
+        if(dead||paused||textPending||!playing||!isShown()||!isAttachedToWindow())return;
+        boolean timed=!lyrics.lines.isEmpty()&&!lyrics.plain&&position>=0;
+        if(open?page!=MUSIC&&page!=LYRICS:!pill||!timed)return;
+        if(page==LYRICS&&open&&(rows[2]==null||!timed||browse>=0))return;
+        textPending=true;
+        if(timed&&motion()&&(rows[2]!=null||captionView!=null&&!caption.isEmpty()))
+            postOnAnimation(textTick);
+        else postDelayed(textTick,timed?55:200);
     }
     private final Runnable textTick=new Runnable(){
         public void run(){
-            if(dead||!isAttachedToWindow())return;
-            boolean active=!paused&&playing&&isShown()&&(!open||page==LYRICS||page==MUSIC);
-            if(active)syncText();
-            postDelayed(this,active&&!lyrics.lines.isEmpty()?33:active?180:500);
+            textPending=false;
+            if(dead||paused||!playing||!isAttachedToWindow()||!isShown())return;
+            // Only the karaoke paint needs display-rate updates.
+            if(SystemClock.uptimeMillis()-lastText>=48)syncText();
+            else{highlight();scheduleText();}
         }
     };
-    @Override protected void onDetachedFromWindow(){clearMini();removeCallbacks(textTick);super.onDetachedFromWindow();}
-    private final Path triangle=new Path();
+    @Override protected void onDetachedFromWindow(){
+        clearMini();removeCallbacks(textTick);textPending=false;super.onDetachedFromWindow();
+    }
+
     private long playAction(){
         return PlaybackState.ACTION_PLAY_PAUSE|(playing?PlaybackState.ACTION_PAUSE:PlaybackState.ACTION_PLAY);
     }
@@ -959,9 +1080,8 @@ final class IslandView extends FrameLayout {
         halo.step(scene,dt,glow,animate);
         if(atCamera()){
             drawCamera(c,dt,now,animate);
-            highlight();
             if(isShown()&&(animate||transition>=0)){
-                if(!mini&&data==null&&!hasCaption)postInvalidateDelayed(33);
+                if(!mini&&data==null)postInvalidateDelayed(33);
                 else postInvalidateOnAnimation();
             }
             return;
@@ -980,6 +1100,13 @@ final class IslandView extends FrameLayout {
         }
         if(open&&petSize()>0&&!player&&transparency<100)sky.landscape(c,palette,stars,h,transparency);
         if(transparency<100&&(!open||page==MUSIC))scene.sky(c,w,h,stars,!open);
+        if(open&&page==FOCUS){
+            paint.setColor(0x35ffffff);c.drawRoundRect(164,143,428,147,2,2,paint);
+            float done=focus.progress();
+            if(done>0){
+                paint.setColor(accent);c.drawRoundRect(164,143,164+264*done,147,2,2,paint);
+            }
+        }
         if(player){
             scene.vinyl(c);
             paint.setColor(0xff08090e);c.drawCircle(90,141,73,paint);
@@ -1021,7 +1148,6 @@ final class IslandView extends FrameLayout {
         if(animate&&(!open||petSize()>0))halo.sparks(c,now);
         if((!open||player)&&transparency<100)halo.border(c,0,0,w,h,r,!open);
         c.restore();
-        highlight();
         if(animate&&isShown()&&(!open||petSize()>0))postInvalidateOnAnimation();
     }
 }

@@ -45,6 +45,8 @@ final class EdgeLights {
                 }
                 strips[i].colors(SoundScene.primary(filter,color),SoundScene.secondary(filter,color));
                 strips[i].gain=glow*.01f*settings.getInt("strength",100)*.01f;
+                // Restart the draw loop when fresh FFT data follows a short gap.
+                strips[i].postInvalidateOnAnimation();
             }
         }catch(RuntimeException error){
             close();retry=SystemClock.uptimeMillis()+15000;

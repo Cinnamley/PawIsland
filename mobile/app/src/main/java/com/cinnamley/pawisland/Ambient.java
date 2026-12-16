@@ -1,50 +1,81 @@
 package com.cinnamley.pawisland;
 
+import android.content.*;
 import android.media.*;
 import java.util.Random;
 
-// Local noise synthesis; only one user-started mixer across preview and overlay.
+/** Preview and overlay share one output. A saved mix never starts playback by itself. */
 final class Ambient {
-    private static volatile Ambient owner;
-    private volatile Thread thread;
-    volatile int mode;
-    volatile float volume=.35f;
-    void stop(){thread=null;mode=0;if(owner==this)owner=null;}
-    void play(int choice){
-        if(mode==choice){stop();return;}
-        if(owner!=null)owner.stop();
-        owner=this;mode=choice;
-        thread=new Thread(()->mix(choice),"paw-ambience");
-        thread.start();
+    private static Ambient instance;
+    static synchronized Ambient shared(Context context){
+        if(instance==null)instance=new Ambient(context.getApplicationContext());
+        return instance;
     }
-    private void mix(int choice){
-        int hz=24000;
-        short[] data=new short[960];
-        Random random=new Random();
-        AudioTrack player=null;
-        try{
-            player=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
-                .setAudioFormat(new AudioFormat.Builder().setSampleRate(hz).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                .setBufferSizeInBytes(Math.max(7680,AudioTrack.getMinBufferSize(hz,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT))).build();
-            player.play();
-            float brown=0,pink=0,crackle=0;
-            long n=0;
-            while(thread==Thread.currentThread()){
-                float gain=volume;
-                for(int i=0;i<data.length;i++,n++){
-                    float white=random.nextFloat()*2-1;
-                    brown=.98f*brown+.04f*white;pink=.87f*pink+.13f*white;
-                    if(choice==2&&random.nextFloat()<.0009f)crackle=white;
-                    crackle*=.956f;
-                    double value=choice==1?pink+.13f*white:choice==2?brown+crackle:
-                        choice==3?brown*(1+.45*Math.sin(n/15500.0)):brown;
-                    data[i]=(short)(Math.max(-1,Math.min(1,value))*gain*17000);
+    static void endSession(){if(instance!=null)instance.stop();}
+    static final int[][] PRESETS={{76,0,28,12},{0,86,17,30},{15,0,68,49}};
+    private final SharedPreferences prefs;
+    private volatile int[] levels={76,0,28,12,35};
+    private volatile Thread thread;
+    private final Object output=new Object();
+    private Ambient(Context context){
+        prefs=context.getSharedPreferences("ambience",0);
+        for(int i=0;i<levels.length;i++)levels[i]=SoundMix.limit(prefs.getInt("gain"+i,levels[i]));
+    }
+    int level(int i){return levels[i];}
+    void level(int i,int n){
+        int[] copy=levels.clone();
+        copy[i]=SoundMix.limit(n);levels=copy;
+    }
+    void save(){
+        SharedPreferences.Editor edit=prefs.edit();
+        for(int i=0;i<levels.length;i++)edit.putInt("gain"+i,levels[i]);
+        edit.apply();
+        if(!SoundMix.audible(levels))stop();
+    }
+    void preset(int n){
+        int[] copy=levels.clone();
+        System.arraycopy(PRESETS[n],0,copy,0,SoundMix.LAYERS);
+        levels=copy;save();start();
+    }
+    boolean playing(){return thread!=null;}
+    synchronized void stop(){thread=null;}
+    synchronized boolean start(){
+        if(!SoundMix.audible(levels))return false;
+        if(thread==null){
+            thread=new Thread(this::play,"paw-ambience");
+            thread.start();
+        }
+        return true;
+    }
+    private void play(){
+        // Wait for a previous stream to release its device, even after rapid taps.
+        synchronized(output){
+            if(thread!=Thread.currentThread())return;
+            int hz=SoundMix.HZ;
+            short[] data=new short[480];
+            SoundMix mix=new SoundMix(new Random());
+            AudioTrack player=null;
+            try{
+                player=new AudioTrack.Builder().setAudioAttributes(new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(new AudioFormat.Builder().setSampleRate(hz).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(Math.max(3840,AudioTrack.getMinBufferSize(hz,AudioFormat.CHANNEL_OUT_MONO,AudioFormat.ENCODING_PCM_16BIT))).build();
+                player.play();
+                while(thread==Thread.currentThread()){
+                    mix.fill(data,levels);
+                    int offset=0;
+                    while(offset<data.length&&thread==Thread.currentThread()){
+                        int count=player.write(data,offset,data.length-offset);
+                        if(count<=0)return;
+                        offset+=count;
+                    }
                 }
-                if(player.write(data,0,data.length)<0)break;
+            }catch(RuntimeException e){android.util.Log.w("PawIsland","Ambient output",e);}
+            finally{
+                if(player!=null)player.release();
+                synchronized(this){if(thread==Thread.currentThread())thread=null;}
             }
-        }catch(RuntimeException e){android.util.Log.w("PawIsland","Ambient output",e);}
-        finally{if(player!=null)player.release();if(thread==Thread.currentThread())stop();}
+        }
     }
 }

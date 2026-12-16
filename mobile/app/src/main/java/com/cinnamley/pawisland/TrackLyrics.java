@@ -7,6 +7,7 @@ import org.json.*;
 
 final class TrackLyrics {
     private final SharedPreferences local,settings;
+    private final LyricsStore library;
     private final ExecutorService worker=Executors.newFixedThreadPool(2);
     private static final android.util.LruCache<String,List<Match>> cache=new android.util.LruCache<>(8);
     private String lastKey="",lastFile="",lastPick="",cacheKey="";
@@ -19,12 +20,19 @@ final class TrackLyrics {
     int shift;
     TrackLyrics(IslandView view){
         owner=view;
+        library=new LyricsStore(view.getContext());
         local=view.getContext().getSharedPreferences("lyrics",0);
         settings=view.getContext().getSharedPreferences("placement",0);
     }
     void nudge(int ms){
         shift=Math.max(-120000,Math.min(120000,ms));
         local.edit().putInt("shift:"+lastKey,shift).apply();
+    }
+    static void correct(Context context,String key,String title,String artist){
+        if(key.isEmpty())return;
+        context.getSharedPreferences("lyrics",0).edit()
+            .putString("title:"+key,title).putString("artist:"+key,artist)
+            .remove("pick:"+key).apply();
     }
     void retry(){cache.remove(cacheKey);cacheKey="";owner.refresh();}
     void destroy(){generation++;worker.shutdownNow();}
@@ -35,10 +43,12 @@ final class TrackLyrics {
         worker.execute(()->apply(choice.raw,choice.source(),choice.parsed,id));
     }
     void update(String key,String title,String artist,long duration){
-        String file=key.equals(local.getString("track",""))?local.getString("raw",""):"";
+        String file=library.version(key);
+        String queryTitle=local.getString("title:"+key,title);
+        String queryArtist=local.getString("artist:"+key,artist);
         boolean lrc=settings.getBoolean("lrclib",false),word=settings.getBoolean("lastwave",false);
         String selected=local.getString("pick:"+key,"");
-        String lookupKey=key+"\n"+(file.isEmpty()?duration+"|"+lrc+"|"+word:"local");
+        String lookupKey=key+"\n"+(file.isEmpty()?duration+"|"+lrc+"|"+word+"\n"+queryTitle+"\n"+queryArtist:"local");
         // Adjustment can be made by either the preview or the overlay.
         shift=local.getInt("shift:"+key,0);
         if(lastPick.equals(selected)&&cacheKey.equals(lookupKey)&&lastFile.equals(file))return;
@@ -48,7 +58,12 @@ final class TrackLyrics {
         choices=Collections.emptyList();lines=Collections.emptyList();plain=false;owner.post(owner::lyricsChanged);
         if(key.isEmpty()){message="Phát nhạc để đồng bộ lời";return;}
         if(!file.isEmpty()){
-            message="Đang mở lời…";worker.execute(()->apply(file,"LRC trên máy",null,id));return;
+            message="Đang mở lời…";
+            worker.execute(()->{
+                try{apply(library.read(key,file),"LRC trên máy",null,id);}
+                catch(java.io.IOException e){notice(id,"Lỗi tệp · Nạp lại hoặc gỡ trong Nhạc & lời");}
+            });
+            return;
         }
         if(!lrc&&!word){message="Bật nguồn lời trong Nhạc & lời";return;}
         message="Đang tìm lời đồng bộ…";
@@ -58,8 +73,8 @@ final class TrackLyrics {
             worker.execute(()->search.publish(existing,true));
             return;
         }
-        if(word)worker.execute(()->search.words(title,artist,duration));
-        if(lrc)worker.execute(()->search.lrclib(title,artist,duration));
+        if(word)worker.execute(()->search.words(queryTitle,queryArtist,duration));
+        if(lrc)worker.execute(()->search.lrclib(queryTitle,queryArtist,duration));
     }
     // Independent requests let the first usable result appear without waiting on
     // another provider. A manual choice or track change invalidates both jobs.

@@ -9,14 +9,32 @@ final class Media {
     private final Context context;
     Media(Context context) { this.context = context; }
 
-    MediaController active() {
+    List<MediaController> sessions(){
         try {
-            MediaSessionManager manager = context.getSystemService(MediaSessionManager.class);
-            List<MediaController> controllers = manager.getActiveSessions(new ComponentName(context, MediaAccess.class));
-            for (MediaController c : controllers) if (playing(c)) return c;
-            for (MediaController c : controllers) if (c.getMetadata() != null) return c;
-        } catch (SecurityException ignored) {}
-        return null;
+            MediaSessionManager manager=context.getSystemService(MediaSessionManager.class);
+            return manager.getActiveSessions(new ComponentName(context,MediaAccess.class));
+        }catch(SecurityException ignored){return Collections.emptyList();}
+    }
+    String preferred(){return context.getSharedPreferences("island",0).getString("player","");}
+    String label(String pkg){
+        try{
+            var pm=context.getPackageManager();
+            return pm.getApplicationLabel(pm.getApplicationInfo(pkg,0)).toString();
+        }catch(android.content.pm.PackageManager.NameNotFoundException ignored){return pkg;}
+    }
+    MediaController active(){
+        String pinned=preferred();
+        MediaController best=null;
+        int score=0;
+        for(MediaController c:sessions()){
+            boolean playing=playing(c);
+            boolean named=!value(c.getMetadata(),MediaMetadata.METADATA_KEY_TITLE).isEmpty();
+            if(!playing&&!named)continue;
+            // A pinned player remains controllable while paused. Fall back if it closes.
+            int rank=(pinned.equals(c.getPackageName())?4:0)+(playing?2:0)+(named?1:0);
+            if(rank>score){score=rank;best=c;}
+        }
+        return best;
     }
     static boolean playing(MediaController c) {
         PlaybackState s = c == null ? null : c.getPlaybackState();

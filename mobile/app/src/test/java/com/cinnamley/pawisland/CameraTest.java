@@ -192,6 +192,9 @@ public class CameraTest {
             }
             idle(350);child(v,"Mở mini").performClick();idle(6500);
             assertEquals(small,v.getHeight());child(v,"Mở mini");
+            a.getSharedPreferences("placement",0).edit().putInt("foldSeconds",3).apply();
+            child(v,"Mở mini").performClick();idle(2600);child(v,"Mở đảo");
+            idle(800);child(v,"Mở mini");assertEquals(small,v.getHeight());
             a.getSharedPreferences("placement",0).edit().putBoolean("autoFold",false).apply();
             child(v,"Mở mini").performClick();idle(6500);child(v,"Mở đảo");
             a.getSharedPreferences("placement",0).edit().putBoolean("cameraDock",false).apply();

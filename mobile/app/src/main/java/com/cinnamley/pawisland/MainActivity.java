@@ -22,6 +22,7 @@ public final class MainActivity extends Activity {
     private final LinearLayout[] panels=new LinearLayout[3];
     private final java.util.Map<String,Switch> options=new java.util.HashMap<>();
     private final java.util.Map<String,TextView[]> choices=new java.util.HashMap<>();
+    private TextView playerButton;
     private TextView startButton,mediaStatus,timingStatus,audioStatus,importStatus;
     private IslandView preview;
     private SharedPreferences placement,island;
@@ -93,9 +94,11 @@ public final class MainActivity extends Activity {
         }
         positionPanel(panels[0]);appearancePanel(panels[1]);mediaPanel(panels[2]);
         boolean pick=getIntent().getBooleanExtra("pickLrc",false);
-        select(state==null?pick?2:0:state.getInt("tab",0));
+        boolean correct=getIntent().getBooleanExtra("correctSong",false);
+        select(state==null?pick||correct?2:0:state.getInt("tab",0));
         setContentView(scroll);
         if(state==null&&pick)scroll.post(this::pickLyrics);
+        else if(state==null&&correct)scroll.post(this::correctSong);
     }
     private void select(int index){
         selected=index;
@@ -114,8 +117,14 @@ public final class MainActivity extends Activity {
         LinearLayout lens=Ui.column(this),free=Ui.column(this);
         panel.addView(lens);panel.addView(free);
         Ui.gap(lens,2);
-        Switch fold=option(lens,"Tự thu mini sau 6 giây","",placement.getBoolean("autoFold",true));
-        fold.setOnCheckedChangeListener((v,on)->placement.edit().putBoolean("autoFold",on).apply());
+        Switch fold=option(lens,"Tự thu mini","Vuốt lên để thu ngay.",placement.getBoolean("autoFold",true));
+        LinearLayout timeout=Ui.column(this);lens.addView(timeout);
+        SeekBar delay=slider(timeout,"Thời gian chờ","foldSeconds",3,20,6);
+        timeout.setVisibility(fold.isChecked()?View.VISIBLE:View.GONE);
+        fold.setOnCheckedChangeListener((v,on)->{
+            placement.edit().putBoolean("autoFold",on).apply();
+            timeout.setVisibility(on?View.VISIBLE:View.GONE);
+        });
         Ui.gap(lens,2);
         SeekBar trim=slider(lens,"Độ cao vòng sáng","lensTrim",-14,14,0);
         SeekBar radius=slider(lens,"Bán kính camera","lensSize",-4,5,0);
@@ -135,6 +144,7 @@ public final class MainActivity extends Activity {
         action(panel,"Đặt lại vị trí và kích thước",Glyph.Mark.RESET,()->{
             camera.setChecked(available&&IslandView.isA56());gap.setProgress(0);size.setProgress(35);
             x.setProgress(50);y.setProgress(0);trim.setProgress(14);radius.setProgress(4);
+            fold.setChecked(true);delay.setProgress(3);
             preview.placementChanged();
         });
     }
@@ -154,7 +164,9 @@ public final class MainActivity extends Activity {
     }
     private void mediaPanel(LinearLayout panel){
         mediaStatus=action(panel,"Kết nối trình phát",Glyph.Mark.NOTE,this::mediaAccess);
-        timingStatus=hint(panel,"");Ui.rule(panel);
+        timingStatus=hint(panel,"");
+        playerButton=action(panel,"",Glyph.Mark.MIX,this::choosePlayer);playerLabel();
+        Ui.rule(panel);
         spectrum=option(panel,"Sóng nhạc","Android yêu cầu quyền micrô để đọc phổ đầu ra. PawIsland không ghi âm.",
             placement.getBoolean("spectrum",false)&&hasAudio());
         spectrum.setOnCheckedChangeListener((button,on)->{
@@ -165,7 +177,7 @@ public final class MainActivity extends Activity {
             placement.edit().putBoolean("spectrum",on).apply();
         });
         audioStatus=hint(panel,"");Ui.rule(panel);
-        preference(panel,"pill","Lời nổi","Chạm dòng lời để mở toàn bài.",true);
+        preference(panel,"pill","Lời nổi","Chạm lời để mở toàn bài. Vuốt ngang bìa đĩa để chuyển bài.",true);
         Ui.rule(panel);
         section(panel,"Nguồn lời");
         hint(panel,"Ưu tiên tệp trên máy. Chỉ gửi thông tin bài hát đến nguồn bạn bật khi chưa có tệp.");
@@ -174,8 +186,87 @@ public final class MainActivity extends Activity {
         Switch online=option(panel,"LRCLIB","Tìm lời theo dòng. Gửi tên bài và nghệ sĩ đến lrclib.net.",placement.getBoolean("lrclib",false));
         online.setOnCheckedChangeListener((button,on)->placement.edit().putBoolean("lrclib",on).apply());
         Ui.rule(panel);
+        action(panel,"Sửa tên để tìm lời",Glyph.Mark.NOTE,this::correctSong);
         action(panel,"Nạp LRC cho bài hiện tại",Glyph.Mark.IMPORT,this::pickLyrics);
-        importStatus=hint(panel,"Tệp UTF-8, tối đa 1,5 MB.");
+        importStatus=hint(panel,"Mỗi bài giữ một tệp UTF-8, tối đa 1,5 MB.");
+        action(panel,"Thư viện LRC",Glyph.Mark.WORDS,this::library);
+    }
+    private void playerLabel(){
+        String pkg=media.preferred();
+        playerButton.setText("Ưu tiên  ·  "+(pkg.isEmpty()?"Tự động":media.label(pkg)));
+    }
+    private void choosePlayer(){
+        java.util.List<String> packages=new java.util.ArrayList<>();
+        java.util.List<String> names=new java.util.ArrayList<>();
+        packages.add("");names.add("Tự động");
+        String chosen=media.preferred();
+        for(MediaController c:media.sessions()){
+            String pkg=c.getPackageName();
+            if(packages.contains(pkg))continue;
+            packages.add(pkg);names.add(media.label(pkg));
+        }
+        if(!packages.contains(chosen)){
+            packages.add(chosen);names.add(media.label(chosen)+" · Đã đóng");
+        }
+        new AlertDialog.Builder(this).setTitle("Ưu tiên trình phát")
+            .setSingleChoiceItems(names.toArray(new String[0]),packages.indexOf(chosen),(dialog,n)->{
+                island.edit().putString("player",packages.get(n)).apply();
+                playerLabel();preview.refresh();dialog.dismiss();
+            }).setNegativeButton("Đóng",null).show();
+    }
+    private EditText input(LinearLayout box,String hint,String text){
+        EditText field=new EditText(this);
+        field.setHint(hint);field.setSingleLine();field.setText(text);
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(240)});
+        field.setContentDescription(hint);box.addView(field);return field;
+    }
+    void correctSong(){
+        MediaController current=media.active();
+        android.media.MediaMetadata info=current==null?null:current.getMetadata();
+        String key=Media.key(current,info);
+        if(key.isEmpty()){toast("Hãy phát một bài trước.");return;}
+        if(!new LyricsStore(this).version(key).isEmpty()){
+            toast("Bài này đang dùng tệp trong Thư viện LRC.");return;
+        }
+        SharedPreferences prefs=getSharedPreferences("lyrics",0);
+        LinearLayout box=Ui.column(this);box.setPadding(dp(22),dp(8),dp(22),0);
+        EditText title=input(box,"Tên bài",prefs.getString("title:"+key,Media.value(info,android.media.MediaMetadata.METADATA_KEY_TITLE)));
+        EditText artist=input(box,"Nghệ sĩ",prefs.getString("artist:"+key,Media.value(info,android.media.MediaMetadata.METADATA_KEY_ARTIST)));
+        AlertDialog prompt=new AlertDialog.Builder(this).setTitle("Sửa tên để tìm lời")
+            .setMessage("Chỉ áp dụng cho bài này và nguồn lời bạn bật. Có thể để trống nghệ sĩ nếu chỉ biết tên kênh.")
+            .setView(box).setNegativeButton("Hủy",null)
+            .setNeutralButton("Tên gốc",(dialog,n)->{TrackLyrics.correct(this,key,null,null);preview.refresh();})
+            .setPositiveButton("Lưu",null).show();
+        prompt.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String name=title.getText().toString().trim();
+            if(name.isEmpty()){title.setError("Nhập tên bài");return;}
+            TrackLyrics.correct(this,key,name,artist.getText().toString().trim());
+            preview.refresh();prompt.dismiss();
+        });
+    }
+    private void toast(String message){Toast.makeText(this,message,Toast.LENGTH_SHORT).show();}
+    private void library(){
+        LyricsStore store=new LyricsStore(this);
+        java.util.List<String> keys=store.tracks();
+        if(keys.isEmpty()){toast("Chưa có tệp LRC đã lưu.");return;}
+        String[] labels=new String[keys.size()];
+        for(int i=0;i<labels.length;i++)labels[i]=LyricsStore.label(keys.get(i));
+        new AlertDialog.Builder(this).setTitle("Thư viện LRC · "+keys.size())
+            .setItems(labels,(dialog,n)->{
+                String key=keys.get(n),version=store.version(key);
+                new AlertDialog.Builder(this).setTitle("Gỡ lời đã lưu?")
+                    .setMessage(labels[n]+"
+
+Tệp gốc trên máy vẫn được giữ. Nếu đã bật nguồn lời trực tuyến, PawIsland sẽ tìm lại khi phát bài này.")
+                    .setNegativeButton("Hủy",null)
+                    .setPositiveButton("Gỡ lời",(d,i)->new Thread(()->{
+                        String status;
+                        try{status=store.remove(key,version)?"Đã gỡ lời đã lưu.":"Tệp đã thay đổi.";}
+                        catch(IOException e){status="Không thể cập nhật thư viện.";}
+                        final String result=status;
+                        runOnUiThread(()->{if(!isDestroyed()){toast(result);preview.refresh();}});
+                    },"paw-remove").start()).show();
+            }).setNegativeButton("Đóng",null).show();
     }
     private void mediaAccess(){
         new AlertDialog.Builder(this).setTitle("Kết nối trình phát")
@@ -253,11 +344,11 @@ public final class MainActivity extends Activity {
         });
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
-        boolean surface=key.equals("transparency");
+        boolean surface=key.equals("transparency"),delay=key.equals("foldSeconds");
         SharedPreferences prefs=key.equals("glow")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
-        String unit=key.equals("cameraGap")||calibration?" dp":"%";
+        String unit=delay?" giây":key.equals("cameraGap")||calibration?" dp":"%";
         Ui.gap(panel,15);
         LinearLayout title=Ui.row(this);panel.addView(title);
         Ui.fill(title,Ui.text(this,name,16,Ui.INK,false));
@@ -274,7 +365,7 @@ public final class MainActivity extends Activity {
                 if(calibration&&preview.isShown())preview.placementChanged();
             }
             public void onStartTrackingTouch(SeekBar b){
-                if(surface)return;
+                if(surface||delay)return;
                 handler.removeCallbacks(hideGuide);
                 if(IslandService.running){
                     preview.setVisibility(View.INVISIBLE);
@@ -283,7 +374,7 @@ public final class MainActivity extends Activity {
                 }
             }
             public void onStopTrackingTouch(SeekBar b){
-                if(surface)return;
+                if(surface||delay)return;
                 IslandService.settingsVisible(true);preview.setVisibility(View.VISIBLE);preview.placementChanged();
             }
         });
@@ -336,6 +427,7 @@ public final class MainActivity extends Activity {
         }
         boolean granted=mediaGranted();
         timingStatus.setVisibility(granted?View.VISIBLE:View.GONE);
+        playerButton.setVisibility(granted?View.VISIBLE:View.GONE);
         if(granted)update(timingStatus,preview.timingStatus());
         update(mediaStatus,granted?"Quản lý kết nối trình phát":"Kết nối trình phát");
         preview.refresh();
@@ -390,12 +482,17 @@ public final class MainActivity extends Activity {
                 new LyricsStore(getApplicationContext()).save(key,raw); message = "Đã nạp lời đồng bộ cho bài đã chọn.";
             } catch (Exception e) { message = "Không nạp được lời. Hãy chọn tệp LRC UTF-8 hợp lệ, tối đa 1,5 MB."; }
             final String status = message;
-            runOnUiThread(() -> { if (!isDestroyed()) importStatus.setText(status); });
+            runOnUiThread(() -> { if (!isDestroyed()) {importStatus.setText(status);toast(status);preview.refresh();} });
         },"pawisland-lrc").start();
     }
     @Override protected void onDestroy() { preview.destroy(); super.onDestroy(); }
     @Override protected void onStart(){super.onStart();IslandService.settingsVisible(true);}
-    @Override protected void onStop(){handler.removeCallbacks(hideGuide);IslandService.settingsVisible(false);super.onStop();}
+    @Override protected void onStop(){
+        handler.removeCallbacks(hideGuide);
+        IslandService.settingsVisible(false);
+        if(!IslandService.running&&!isChangingConfigurations()){Ambient.endSession();SleepTimer.cancel();}
+        super.onStop();
+    }
     @Override protected void onResume() { super.onResume(); preview.onResume(); resumed=true; handler.post(tick); }
     @Override protected void onPause() { preview.onPause(); resumed=false; handler.removeCallbacks(tick); super.onPause(); }
 }

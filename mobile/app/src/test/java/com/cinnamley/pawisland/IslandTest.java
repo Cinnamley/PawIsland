@@ -62,6 +62,14 @@ public class IslandTest {
             view.backgroundChanged();
             String[] tabs={"Tiện ích","Tập trung","Không gian","Tiện ích","Giao diện","Tiện ích","Về đảo","Thu gọn","Mở đảo"};
             for(int i=0;i<tabs.length;i++){tap(view,tabs[i]);render(view,"page"+i);}
+            tap(view,"Tiện ích");tap(view,"Tập trung");
+            tap(view,"25 phút");tap(view,"Tạm dừng");
+            render(view,"focus-paused");assertTrue(new Focus(activity).paused());
+            tap(view,"Tiếp tục");assertFalse(new Focus(activity).paused());
+            tap(view,"Đặt lại");tap(view,"Không gian");
+            int sliders=0;
+            for(int i=0;i<view.getChildCount();i++)if(view.getChildAt(i) instanceof SeekBar)sliders++;
+            assertEquals(5,sliders);
             tap(view,"Tiện ích");tap(view,"Giao diện");
             for(String filter:SoundScene.FILTERS)tap(view,filter);
             tap(view,"150%");tap(view,"Giảm chuyển động");

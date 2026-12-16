@@ -21,18 +21,34 @@ public final class IslandService extends Service {
     }
     static void settingsVisible(boolean visible){
         inSettings=visible;
-        if(current!=null&&current.island!=null){
-            current.island.setVisibility(visible?View.GONE:View.VISIBLE);
-            if(!visible){current.island.refresh();current.island.post(current.island::resize);current.island.invalidate();}
+        if(current!=null)current.visibility();
+    }
+    private boolean interactive,registered;
+    private void visibility(){
+        if(island==null)return;
+        if(!interactive||inSettings){
+            island.onPause();island.setVisibility(View.GONE);
+            if(edges!=null)edges.close();
+        }else{
+            island.setVisibility(View.VISIBLE);island.onResume();
+            island.refresh();island.post(island::resize);
         }
     }
+    private final BroadcastReceiver display=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent intent){
+            interactive=getSystemService(PowerManager.class).isInteractive();
+            visibility();handler.removeCallbacks(tick);handler.post(tick);
+        }
+    };
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
-            if (island != null) island.refresh();
+            if(island!=null&&(interactive||SleepTimer.armed()))island.refresh();
             if(spectrum!=null)spectrum.sync();
-            if(edges!=null)edges.sync(!inSettings);
-            handler.postDelayed(this, 500);
+            if(edges!=null)edges.sync(interactive&&!inSettings);
+            long delay=interactive?500:10000;
+            if(SleepTimer.armed())delay=Math.min(delay,Math.max(100,SleepTimer.left()));
+            handler.postDelayed(this,delay);
         }
     };
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -62,8 +78,13 @@ public final class IslandService extends Service {
             OverlayWindow.fit(lp,island.atCamera());
             island.setAlpha(0f);
             try { wm.addView(island,lp); }
-            catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
-            current=this;settingsVisible(inSettings);
+            catch (RuntimeException failure) { island.destroy();island = null; stopSelf(); return START_NOT_STICKY; }
+            IntentFilter screenEvents=new IntentFilter(Intent.ACTION_SCREEN_ON);
+            screenEvents.addAction(Intent.ACTION_SCREEN_OFF);
+            if(Build.VERSION.SDK_INT>=33)registerReceiver(display,screenEvents,Context.RECEIVER_NOT_EXPORTED);
+            else registerReceiver(display,screenEvents);
+            registered=true;interactive=getSystemService(PowerManager.class).isInteractive();
+            current=this;visibility();
             spectrum=new OutputSpectrum(this);
             edges=new EdgeLights(this);
             running = true; handler.post(tick);
@@ -82,7 +103,8 @@ public final class IslandService extends Service {
     @Override public void onDestroy() {
         getSharedPreferences("placement",MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(changes);
         handler.removeCallbacksAndMessages(null);
-        if(current==this)current=null;
+        if(registered)unregisterReceiver(display);
+        if(current==this){current=null;Ambient.endSession();SleepTimer.cancel();}
         if(edges!=null)edges.close();
         if(spectrum!=null)spectrum.close();
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }
