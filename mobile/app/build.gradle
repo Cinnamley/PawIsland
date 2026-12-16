@@ -8,8 +8,8 @@ android {
         applicationId 'com.cinnamley.pawisland'
         minSdk 26
         targetSdk 35
-        versionCode (System.getenv('PAW_BUILD') ?: '16').toInteger()
-        versionName (System.getenv('PAW_BUILD') ? '0.8.' + System.getenv('PAW_BUILD') : '0.8.1-alpha')
+        versionCode = (System.getenv('PAW_BUILD') ?: '16').toInteger()
+        versionName = (System.getenv('PAW_BUILD') ? '0.8.' + System.getenv('PAW_BUILD') : '0.8.1-alpha')
         manifestPlaceholders = [appLabel: 'PawIsland', mediaLabel: 'PawIsland · Media']
     }
     // Allow testing an ephemeral CI build without removing a previous installation.
