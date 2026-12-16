@@ -364,7 +364,7 @@ public final class MainActivity extends Activity {
                 label.setText((min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
                 if(surface)preview.backgroundChanged();
-                if(key.equals("glow"))preview.invalidate();
+                if(key.equals("glow"))preview.glowChanged();
                 if(calibration&&preview.isShown())preview.placementChanged();
             }
             public void onStartTrackingTouch(SeekBar b){

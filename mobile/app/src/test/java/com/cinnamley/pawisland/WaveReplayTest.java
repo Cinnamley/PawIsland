@@ -67,6 +67,16 @@ public class WaveReplayTest {
     private static void paint(Canvas c,View v,int x,int y){
         c.save();c.translate(x,y);v.draw(c);c.restore();
     }
+    // The two canvases are painted sequentially. During a release even one
+    // millisecond changes the expected brightness. Bound each draw by its clock.
+    private static void paintAndCheck(Canvas c,IslandView v,int y,SoundScene scene,Rhythm.Frame frame){
+        long start=SystemClock.elapsedRealtime();
+        paint(c,v,0,y);
+        long end=SystemClock.elapsedRealtime();
+        float brightest=frame.light(start,1),dimmest=frame.light(end,1);
+        assertTrue("brightness "+scene.light+" outside "+dimmest+".."+brightest,
+            scene.light<=brightest+.00001f&&scene.light>=dimmest-.00001f);
+    }
     @Test public void replayMusicOnBothSurfaces()throws Exception{
         boolean export="1".equals(System.getenv("PAW_WAVE_FRAMES"));
         int count=export?225:24;
@@ -121,8 +131,9 @@ public class WaveReplayTest {
                 c.drawText("PawIsland",51,66,type);
                 type.setTextSize(23);type.setColor(0xff9aecd9);type.setTextAlign(Paint.Align.RIGHT);
                 c.drawText("Wave 2D   /   "+Wave2D.STYLES[style],729,66,type);
-                paint(c,full,0,106);paint(c,mini,0,755);
-                assertEquals(player.light,compact.light,.001);
+                paintAndCheck(c,full,106,player,OutputSpectrum.latest);
+                paintAndCheck(c,mini,755,compact,OutputSpectrum.latest);
+                assertEquals(style,player.wave.style);
                 assertEquals(style,compact.wave.style);
                 brightest=Math.max(brightest,compact.light);
                 dimmest=Math.min(dimmest,compact.light);

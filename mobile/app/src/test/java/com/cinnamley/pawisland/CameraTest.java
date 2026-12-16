@@ -19,6 +19,32 @@ import static org.junit.Assert.*;
 @Config(sdk=34,qualifiers="w390dp-h844dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class CameraTest {
+    @Test public void cameraWaveKeepsCenterClearAndRespectsReducedMotion()throws Exception{
+        CameraDock d=new CameraDock(945,2.5f,88,472,47,42,0,0);
+        SoundScene s=new SoundScene();s.configure(1,0xff87caff);
+        byte[] fft=new byte[1024];fft[4]=98;
+        Rhythm.Frame f=new Rhythm().sample(fft,48000,1000);
+        s.update(f,1000,.016f,1,true,100);
+        assertTrue(s.light>.9f);assertTrue(s.wave.motion.level>.9f);
+        Halo h=new Halo();h.step(s,.016f,100,true);
+        Bitmap b=Bitmap.createBitmap(280,5*d.height(false,false),Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(b);c.scale(5,5);
+        h.lens(c,d,28,0,s,false,0xff13182d);
+        int y=Math.round(d.cy*5);
+        assertEquals(Color.BLACK,b.getPixel(140,y));
+        for(int x:new int[]{45,235}){
+            int brightest=0;
+            for(int i=x-13;i<=x+13;i++)for(int j=y-22;j<=y+22;j++)
+                brightest=Math.max(brightest,Color.green(b.getPixel(i,j)));
+            assertTrue("wave on both sides",brightest>120);
+        }
+        File images=new File("build/island-previews");images.mkdirs();
+        try(FileOutputStream out=new FileOutputStream(new File(images,"camera-wave.png"))){
+            b.compress(Bitmap.CompressFormat.PNG,100,out);
+        }
+        s.update(f,1016,.016f,1,false,100);
+        assertEquals(0,s.light,0);assertEquals(0,s.wave.motion.level,0);
+    }
     @Test public void lensOriginAndStatusBar(){
         ShadowBuild.setModel("SM-A566B");
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();

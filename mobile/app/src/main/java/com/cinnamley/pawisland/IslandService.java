@@ -85,8 +85,12 @@ public final class IslandService extends Service {
             else registerReceiver(display,screenEvents);
             registered=true;interactive=getSystemService(PowerManager.class).isInteractive();
             current=this;visibility();
-            spectrum=new OutputSpectrum(this);
             edges=new EdgeLights(this);
+            spectrum=new OutputSpectrum(this,()->{
+                if(current!=this||!interactive||inSettings)return;
+                edges.sync(true);
+                island.postInvalidateOnAnimation();
+            });
             running = true; handler.post(tick);
             getSharedPreferences("placement",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
         }

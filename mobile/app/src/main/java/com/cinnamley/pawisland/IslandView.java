@@ -135,6 +135,7 @@ final class IslandView extends FrameLayout {
         invalidate();
     }
     void styleChanged(){prefs();rebuild();}
+    void glowChanged(){glow=settings.getInt("glow",100);invalidate();}
     void placementChanged(){
         if(dead)return;
         clearMini();rebuild();

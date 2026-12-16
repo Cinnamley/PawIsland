@@ -9,6 +9,14 @@ import android.os.*;
 final class OutputSpectrum {
     private final HandlerThread thread=new HandlerThread("paw-spectrum");
     private final Handler worker;
+    private final Handler ui=new Handler(Looper.getMainLooper());
+    private final Runnable onReady;
+    private boolean listening,closed;
+    private final AudioManager.AudioPlaybackCallback playback=new AudioManager.AudioPlaybackCallback(){
+        @Override public void onPlaybackConfigChanged(java.util.List<android.media.AudioPlaybackConfiguration> changes){
+            sync();
+        }
+    };
     private final AudioManager audio;
     private final PowerManager power;
     private final Context context;
@@ -21,17 +29,25 @@ final class OutputSpectrum {
     private PcmSpectrum spectrum;
     static volatile Rhythm.Frame latest;
 
-    OutputSpectrum(Context c){
-        context=c;
+    OutputSpectrum(Context c,Runnable onReady){
+        context=c;this.onReady=onReady;
         audio=c.getSystemService(AudioManager.class);
         power=c.getSystemService(PowerManager.class);
         thread.start();
         worker=new Handler(thread.getLooper());
     }
     void sync(){
-        boolean wanted=context.getSharedPreferences("placement",0).getBoolean("spectrum",false)
+        if(closed)return;
+        boolean enabled=context.getSharedPreferences("placement",0).getBoolean("spectrum",false)
             && context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
-            && power.isInteractive() && audio.isMusicActive();
+            && power.isInteractive();
+        // Wake on playback start. The service tick remains a fallback for OEMs
+        // that suppress playback callbacks or change routes mid-song.
+        if(enabled&&!listening){
+            try{audio.registerAudioPlaybackCallback(playback,ui);listening=true;}
+            catch(RuntimeException ignored){}
+        }else if(!enabled)unlisten();
+        boolean wanted=enabled&&audio.isMusicActive();
         if(wanted==running)return;
         running=wanted;
         worker.post(()->{
@@ -75,8 +91,10 @@ final class OutputSpectrum {
             boolean signal=false;
             for(int level:frame.levels)if(level>0){signal=true;break;}
             status=signal?(pcm?"Wave 2D · Đang nhận âm thanh":"Wave 2D · Đang dùng phổ âm"):"Chưa có tín hiệu âm thanh";
+            Rhythm.Frame old=latest;
             latest=frame;
-            worker.postDelayed(thisRead,signal?24:48);
+            if(old==null||!old.fresh(frame.sampled))ui.post(onReady);
+            worker.postDelayed(thisRead,24);
         }catch(RuntimeException error){
             release();
             status="Không đọc được đầu ra âm thanh trên thiết bị này";
@@ -92,8 +110,13 @@ final class OutputSpectrum {
         latest=null;
         status="";
     }
+    private void unlisten(){
+        if(!listening)return;
+        listening=false;
+        try{audio.unregisterAudioPlaybackCallback(playback);}catch(RuntimeException ignored){}
+    }
     void close(){
-        running=false;
+        closed=true;running=false;unlisten();ui.removeCallbacks(onReady);
         worker.removeCallbacksAndMessages(null);
         worker.post(this::release);
         thread.quitSafely();

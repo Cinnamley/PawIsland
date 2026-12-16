@@ -1,10 +1,10 @@
-# PawIsland Mobile · 0.7.0 alpha
+# PawIsland Mobile · 0.8.0 alpha · Wave 2D
 
 Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói 15 lớp nhân vật từ `src/shark.json` của phiên bản PC.
 
 ## Cài bản thử song song
 
-Nếu đang dùng APK debug cũ, chọn **PawIsland Preview**. Bản này có mã ứng dụng riêng, cài cạnh PawIsland. Tắt đảo cũ trước khi bật đảo mới để tránh hai lớp điều khiển. Cấp quyền lại cho Preview và chọn đúng **PawIsland Preview · Media**. Cấu hình, thư viện và quyền của hai bản độc lập. Không cần gỡ PawIsland cũ.
+Cài **PawIsland Wave** (`com.cinnamley.pawisland.wave`) cạnh PawIsland hoặc PawIsland Preview. Tắt đảo cũ trước khi bật đảo mới để tránh hai lớp điều khiển. Cấp quyền lại cho Wave và chọn đúng **PawIsland Wave · Media**. Cấu hình, thư viện và quyền của từng bản độc lập.
 
 APK debug từ các lượt dựng khác nhau có thể dùng chữ ký khác nhau. Chỉ cài đè khi cùng mã ứng dụng và cùng chữ ký. Gỡ ứng dụng sẽ xóa thiết lập và các tệp riêng đã nạp trong bản đó.
 
@@ -14,7 +14,7 @@ Trong Giao diện, kéo “Độ trong suốt của nền” từ 0% đến 100%
 
 1. Mở PawIsland. Bản xem trước cho phép chạm pet, mở tiện ích và thử màu ngay trong ứng dụng. Chọn **Cấp quyền** để cho phép hiển thị trên ứng dụng khác, rồi quay lại chọn **Bật đảo**.
 2. Trong **Nhạc & lời**, chọn **Kết nối trình phát** để cấp quyền truy cập thông báo cho PawIsland. Phát nhạc hoặc video trong một ứng dụng có MediaSession như MeeTube.
-3. Bật **Sóng nhạc** và cấp quyền âm thanh để pet nhún theo nhịp. Nếu muốn xem lời khi thu gọn, bật **Lời nổi**, chọn nguồn lời hoặc nạp tệp LRC.
+3. Bật **Sóng nhạc** và cấp quyền âm thanh để xem Wave 2D và ánh sáng theo bass. Nếu muốn xem lời khi thu gọn, bật **Lời nổi**, chọn nguồn lời hoặc nạp tệp LRC.
 4. Vào **Giao diện** để chọn cảnh trời, bộ lọc, **Theo nhạc** và độ sáng. Nút **…** trên đảo mở **Tiện ích** gồm hẹn dừng nhạc, tập trung, âm nền và các chỉnh sửa nhanh. Trong bản xem trước ở chế độ bám camera, chọn **Thử mini** để kiểm tra cách mở và thu đảo.
 
 ## Âm nền và tập trung
@@ -40,14 +40,16 @@ Trong Giao diện, kéo “Độ trong suốt của nền” từ 0% đến 100%
 - Trong mini, chạm pet để thả hạt sáng. Dùng các nút chuyển bài và phát nhạc tùy khả năng của trình phát. Chạm mũi tên bên phải hoặc vuốt xuống để mở bảng lớn.
 - Kéo mini lên để thu về camera. Vào **Vị trí → Tự thu mini** để chỉnh thời gian từ 3 đến 20 giây, mặc định 6 giây. Khi trình đọc màn hình sử dụng chế độ khám phá bằng cảm ứng, ứng dụng tạm dừng tự thu.
 - Vào **Vị trí** để chỉnh tâm vòng sáng theo chiều dọc và bán kính. Dùng **−** và **+** để chỉnh từng 1 dp. Giảm độ cao để dịch vòng sáng lên trên. Khi đảo đang bật, mỗi lần chỉnh sẽ hiện vòng sáng thật trong khoảng 1,4 giây. Kích thước bảng lớn độc lập với kích thước camera. Tắt chế độ bám camera để đặt đảo theo phần trăm ngang và dọc.
-- Vào **Giao diện** để chỉnh độ sáng viền từ 0 đến 150%. **Glow hai cạnh màn hình** mặc định tắt. Tùy chọn này dùng hai dải hẹp không nhận chạm và chỉ sáng khi có sóng nhạc, bật Theo nhạc và cho phép chuyển động. Màu đi theo bộ lọc của đảo.
+- Vào **Giao diện** để chỉnh độ sáng viền từ 0 đến 150%. **Glow hai cạnh màn hình** mặc định tắt. Tùy chọn này dùng hai dải hẹp không nhận chạm và sáng theo bass khi bật Sóng nhạc và cho phép chuyển động. Màu đi theo bộ lọc của đảo.
 
 ## Chuyển động và ánh sáng
 
 - **Gốc** giữ màu ảnh. **Cực quang** vẽ dải sáng chuyển động. **Nắng** phủ tông ấm. **Tinh vân** thêm ánh tím và sao lấp lánh. Công tắc **Sao** điều khiển các hạt sáng.
-- Bass làm đầu và chân pet nhún luân phiên. Năng lượng dải trung điều khiển quầng sáng và miệng. Dải cao điều khiển tai và hạt sáng. Vòng phổ bao quanh đĩa khi có tín hiệu, còn đảo thu gọn vẽ 24 dải.
+- Trong **Giao diện → Wave 2D**, chọn **Dải lụa** để xem các đường sóng nhiều lớp, **Đối xứng** cho hai nửa phản chiếu hoặc **Nét mảnh** cho một đường sáng. Sóng chạy trên thanh tua ở bảng nhạc, cạnh đồng hồ khi thu gọn và hai bên camera khi bật chế độ bám camera.
+- Ánh sáng của sóng, viền, đồng hồ, đĩa và camera nhận mức bass từ cùng một mẫu âm thanh. Khi bass tăng, các vùng này sáng ngay ở lần vẽ tiếp theo, kể cả hai nhịp sát nhau. Ánh sáng dịu dần khi bass giảm. Hiệu ứng không có đếm ngược hoặc thời gian chờ giữa hai nhịp. **Hẹn dừng** và **Tập trung** hoạt động độc lập.
+- **Theo nhạc** ở mục Giao diện điều khiển chuyển động của pet. Tắt nhún theo nhạc vẫn giữ sóng và ánh sáng.
 - **Cường độ nhạc** có ba mức 50%, 100% và 150%. **Tốc độ pet** điều chỉnh nhịp chuyển động tự nhiên độc lập với âm thanh. **Giảm chuyển động** dừng hoạt ảnh trang trí, vẫn giữ lời đồng bộ.
-- Android yêu cầu quyền micrô cho Visualizer. Ứng dụng phân tích phổ của đầu ra chung ngay trên máy khi đảo bật, màn hình sáng và có nhạc. Không ghi âm micrô, lưu hay gửi âm thanh. Khi nhiều ứng dụng cùng phát, phổ có thể phản ánh cả phần âm thanh trộn. Một số máy hoặc ứng dụng không cung cấp phổ.
+- Android yêu cầu quyền micrô cho Visualizer. Khi bật Sóng nhạc và đảo nổi, ứng dụng đọc dạng sóng đầu ra ngay trên máy lúc màn hình sáng và nhạc đang phát. Nếu thiết bị chỉ cung cấp phổ âm, ứng dụng vẽ đường cong từ phổ đó. Khi mất tín hiệu, hiệu ứng nhạc dừng. Không ghi âm micrô, lưu hay gửi âm thanh. Khi nhiều ứng dụng cùng phát, phổ có thể phản ánh cả phần âm thanh trộn. Một số máy hoặc ứng dụng không cung cấp phổ.
 
 ## Căn lời nổi
 
@@ -66,7 +68,7 @@ Dùng Java 17, Android SDK 35 và Gradle 8.9 từ thư mục gốc.
 
 ```sh
 cd mobile
-gradle :app:assembleDebug :app:assemblePreview :app:testDebugUnitTest
+gradle :app:assembleDebug :app:assemblePreview :app:assembleWave :app:testDebugUnitTest
 ```
 
 GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows.
