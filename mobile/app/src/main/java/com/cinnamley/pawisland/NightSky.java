@@ -28,9 +28,9 @@ final class NightSky {
             float x=i*10,y=140+39*(float)Math.sin(i/6.)+(i*13)%19,s=.6f+(i%5)*.22f;
             for(int k=0;k<3;k++){
                 float w=(5+3*k)*s,top=y+10*k*s;
-                trees.moveTo(x,top);trees.lineTo(x-w,top+14*s);trees.lineTo(x+w,top+14*s);trees.close();
+                trees.moveTo(x,top);trees.lineTo(x+w,top+14*s);trees.lineTo(x-w,top+14*s);trees.close();
             }
-            trees.addRect(x-s,y+31*s,x+s,266,Path.Direction.CCW);
+            trees.addRect(x-s,y+31*s,x+s,266,Path.Direction.CW);
         }
         trees.moveTo(0,179);trees.quadTo(100,229,202,166);trees.lineTo(202,266);trees.lineTo(0,266);trees.close();
     }

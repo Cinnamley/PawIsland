@@ -39,6 +39,10 @@ public class IslandTest {
             frame.compress(Bitmap.CompressFormat.PNG,100,file);
         }
     }
+    private static void field(IslandView view,String name,Object value) throws Exception {
+        java.lang.reflect.Field f=IslandView.class.getDeclaredField(name);
+        f.setAccessible(true);f.set(view,value);
+    }
     @Test public void nativePanels() throws Exception {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
         PetView.load(activity.getAssets());
@@ -50,6 +54,20 @@ public class IslandTest {
             render(view,"music");
             String[] tabs={"Hub","Tập trung","Không gian","Hoạt động AI","Giao diện","Lời bài hát","Thu gọn","Mở đảo"};
             for(int i=0;i<tabs.length;i++){tap(view,tabs[i]);render(view,"page"+i);}
+            field(view,"title","Đường về dưới ánh trăng");
+            field(view,"artist","PawIsland");
+            field(view,"playing",true);
+            field(view,"duration",180000L);
+            field(view,"position",68000L);
+            java.lang.reflect.Field holder=IslandView.class.getDeclaredField("lyrics");
+            holder.setAccessible(true);
+            TrackLyrics lyrics=(TrackLyrics)holder.get(view);
+            lyrics.lines=Lrc.parse("[00:10]Bình minh\n[00:45]Mây trắng\n[01:03]Đường về dưới ánh trăng\n[01:14]Cánh rừng\n[01:28]Sương đêm");
+            lyrics.message="LRC trên máy";
+            view.lyricsChanged();
+            render(view,"playing");
+            tap(view,"Lời bài hát");render(view,"synced");
+            tap(view,"Thu gọn");render(view,"caption");
         }finally{view.destroy();}
     }
     @Test public void matchByTrackArtistAndDuration() throws Exception {

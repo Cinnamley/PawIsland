@@ -11,11 +11,12 @@ final class TrackLyrics {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private static final android.util.LruCache<String,String> cache=new android.util.LruCache<>(12);
     private String lastKey="",lastFile="";
+    private long lastDuration;
     private boolean lastEnabled;
     private volatile int generation;
     private final IslandView owner;
     List<Lrc.Line> lines=Collections.emptyList();
-    String message="";
+    String message="Phát nhạc để đồng bộ lời";
     boolean plain;
     TrackLyrics(IslandView view){
         owner=view;
@@ -27,8 +28,8 @@ final class TrackLyrics {
     void update(String key,String title,String artist,long duration){
         String file=key.equals(local.getString("track",""))?local.getString("raw",""):"";
         boolean online=settings.getBoolean("lrclib",false);
-        if(key.equals(lastKey)&&lastFile.equals(file)&&online==lastEnabled&&!message.isEmpty())return;
-        lastKey=key;lastFile=file;lastEnabled=online;
+        if(key.equals(lastKey)&&lastFile.equals(file)&&online==lastEnabled&&lastDuration==duration)return;
+        lastKey=key;lastDuration=duration;lastFile=file;lastEnabled=online;
         final int id=++generation;
         lines=Collections.emptyList();plain=false;owner.post(owner::lyricsChanged);
         if(key.isEmpty()){message="Phát nhạc để đồng bộ lời";return;}

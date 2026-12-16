@@ -51,6 +51,8 @@ final class IslandView extends FrameLayout {
             try{PetView.load(c.getAssets());}catch(Exception e){android.util.Log.e("PawIsland","Pet art",e);}
             postInvalidate();
         });
+        clock=android.text.format.DateFormat.format("HH:mm",System.currentTimeMillis()).toString();
+        timer=focus.label();
         prefs();dimensions();
     }
     private void prefs(){
@@ -65,11 +67,14 @@ final class IslandView extends FrameLayout {
     private boolean showPill(){return pill&&playing&&!lyrics.lines.isEmpty()&&!lyrics.plain;}
     private void change(int target,boolean expand){
         open=expand;page=target;offset=0;rebuild();
+        animate().cancel();
+        setScaleY(1);
         if(open&&android.animation.ValueAnimator.areAnimatorsEnabled()){
             setPivotY(0);setScaleY(.94f);animate().scaleY(1).setDuration(165).start();
         }
     }
     private void rebuild(){
+        if(dead)return;
         dimensions();resize();layoutPanel();
     }
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();post(textTick);post(this::rebuild);}
@@ -273,11 +278,11 @@ final class IslandView extends FrameLayout {
         trackTime=label("",x,187,w,17,11,MUTED,false);
         label(time(duration),x+w-60,187,60,17,11,MUTED,false).setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         int mid=x+w/2;
-        button("◀◀","Bài trước",mid-96,207,54,46,15,0,()->{
+        button("","Bài trước",mid-96,207,54,46,15,0,()->{
             if(Media.supports(controller,PlaybackState.ACTION_SKIP_TO_PREVIOUS))controller.getTransportControls().skipToPrevious();
         });
-        playButton=button(playing?"Ⅱ":"▶",playing?"Tạm dừng":"Phát",mid-26,207,52,46,21,0x36b7c8ff,()->Media.toggle(controller));
-        button("▶▶","Bài sau",mid+42,207,54,46,15,0,()->{
+        playButton=button("",playing?"Tạm dừng":"Phát",mid-26,207,52,46,21,0x36b7c8ff,()->Media.toggle(controller));
+        button("","Bài sau",mid+42,207,54,46,15,0,()->{
             if(Media.supports(controller,PlaybackState.ACTION_SKIP_TO_NEXT))controller.getTransportControls().skipToNext();
         });
     }
@@ -288,8 +293,13 @@ final class IslandView extends FrameLayout {
     }
     private void lyricsPanel(){
         label(title.isEmpty()?"Lời bài hát":title,22,52,322,28,17,WHITE,true);
-        label(lyrics.message,22,80,420,24,13,accent,false);
-        chip("Thử lại",356,54,106,false,()->{lyrics.retry();});
+        label(lyrics.lines.isEmpty()&&!title.isEmpty()?artist:lyrics.message,22,80,420,24,13,accent,false);
+        if(!title.isEmpty())chip("Thử lại",356,54,106,false,lyrics::retry);
+        if(lyrics.lines.isEmpty()){
+            label(title.isEmpty()?"Chưa có bài hát":lyrics.message,25,147,434,45,17,WHITE,true).setGravity(Gravity.CENTER);
+            chip("Nạp LRC",177,214,130,false,this::importFile);
+            return;
+        }
         for(int i=0;i<5;i++){
             final int row=i;
             rows[i]=button("","Dòng lời",18,110+i*32,448,32,i==2?18:15,i==2?CARD:0,()->{
@@ -300,18 +310,16 @@ final class IslandView extends FrameLayout {
         }
         chip("↑",70,279,50,false,()->scroll(-1));chip("Theo nhạc",130,279,108,offset==0,()->{offset=0;syncText();});
         chip("↓",248,279,50,false,()->scroll(1));
-        chip("Nạp LRC",308,279,148,false,()->{
-            if(preview)((MainActivity)getContext()).pickLyrics();
-            else openSettings();
-        });
+        chip("Nạp LRC",308,279,148,false,this::importFile);
     }
     private void scroll(int step){
         if(lyrics.lines.isEmpty())return;
         offset+=Math.max(0,Math.min(lyrics.lines.size()-1,active+step))-active;
         syncText();
     }
-    private void openSettings(){
-        if(!preview)getContext().startActivity(new Intent(getContext(),MainActivity.class).putExtra("pickLrc",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    private void importFile(){
+        if(preview)((MainActivity)getContext()).pickLyrics();
+        else getContext().startActivity(new Intent(getContext(),MainActivity.class).putExtra("pickLrc",true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
     private void focusPanel(){
         label("Tập trung",148,55,290,25,18,accent,true);
@@ -366,7 +374,9 @@ final class IslandView extends FrameLayout {
         label("Hoạt động AI",135,57,330,32,18,WHITE,true);
         for(int i=0;i<2;i++){
             int y=97+i*89;
-            label("",132,y,336,81,14,WHITE,false).setBackgroundColor(CARD);
+            android.graphics.drawable.GradientDrawable card=new android.graphics.drawable.GradientDrawable();
+            card.setCornerRadius(px(14));card.setColor(CARD);card.setStroke(1,0x30ffffff);
+            label("",132,y,336,81,14,WHITE,false).setBackground(card);
             label(i==0?"Codex":"Google Antigravity",149,y+10,302,28,16,WHITE,true);
             label("Chưa kết nối",149,y+42,300,24,14,MUTED,false);
         }
@@ -407,6 +417,7 @@ final class IslandView extends FrameLayout {
         }
         caption=lo==0?"":lyrics.lines.get(lo-1).text;
         text(captionView,caption.isEmpty()&&open?"Lời bài hát  ›":caption);
+        if(captionView!=null&&!open)captionView.setVisibility(caption.isEmpty()?INVISIBLE:VISIBLE);
         active=Math.max(0,Math.min(lyrics.lines.size()-1,Math.max(0,lo-1)+offset));
         if(rows[0]!=null)for(int i=0;i<5;i++){
             int index=active+i-2;
@@ -446,6 +457,19 @@ final class IslandView extends FrameLayout {
         }
         paint.setStyle(Paint.Style.FILL);c.restore();
     }
+    private final Path triangle=new Path();
+    private void transport(Canvas c,float x,boolean backwards,boolean skip){
+        c.save();c.translate(x,230);if(backwards)c.scale(-1,1);
+        paint.setColor(skip?WHITE:accent);
+        if(!skip&&playing){
+            c.drawRoundRect(-7,-9,-2,9,1,1,paint);c.drawRoundRect(2,-9,7,9,1,1,paint);
+        }else{
+            triangle.rewind();triangle.moveTo(-7,-9);triangle.lineTo(7,0);triangle.lineTo(-7,9);triangle.close();
+            c.drawPath(triangle,paint);
+            if(skip)c.drawRect(8,-9,10,9,paint);
+        }
+        c.restore();
+    }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         if(dead||paused||getWidth()==0)return;
@@ -476,6 +500,10 @@ final class IslandView extends FrameLayout {
                     coverBounds.set(42,93,138,189);paint.setColor(WHITE);c.drawBitmap(art,null,coverBounds,paint);
                 }else{paint.setColor(accent);c.drawCircle(90,141,48,paint);}
                 paint.setColor(palette[1]);c.drawCircle(90,141,5,paint);c.restore();
+            }
+            if(page==MUSIC){
+                int center=title.isEmpty()?320:311;
+                transport(c,center-69,true,true);transport(c,center,false,false);transport(c,center+69,false,true);
             }
             paint.setColor(0x20ffffff);c.drawRect(12,47,w-12,48,paint);
             for(int i=0;i<6;i++)icon(c,i+1,w-263+i*46);
