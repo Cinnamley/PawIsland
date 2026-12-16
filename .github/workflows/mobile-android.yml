@@ -15,15 +15,6 @@ jobs:
         working-directory: mobile
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - name: Bundle shared desktop UI
-        working-directory: .
-        run: |
-          npm ci
-          npx vite build --outDir mobile/app/src/main/assets --emptyOutDir
-          test -s mobile/app/src/main/assets/index.html
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -54,7 +45,17 @@ jobs:
           javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrclib.java tests/LrclibSmoke.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
       - name: Build debug APK
-        run: gradle --no-daemon :app:assembleDebug
+        run: |
+          gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -p "$apk" assets/shark.json | cmp - ../src/shark.json
+          ! unzip -Z1 "$apk" | grep -E "^assets/.*\.(js|html)$"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Native-panel-tests
+          path: mobile/app/build/island-previews/
+          if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
           name: PawIsland-Android-debug

@@ -16,7 +16,7 @@ import java.nio.charset.StandardCharsets;
 public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView overlayStatus, mediaStatus, startButton, focusStatus, importStatus;
-    private IslandWeb preview;
+    private IslandView preview;
     private TextView audioStatus;
     private Switch spectrum;
     private static final int AUDIO=22;
@@ -51,7 +51,7 @@ public final class MainActivity extends Activity {
         page.addView(Ui.text(this,"PawIsland",34,Ui.INK,true));
 
         Ui.gap(page,20);
-        preview = new IslandWeb(this,true,null); page.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(this,250)));
+        preview = new IslandView(this,true,null); page.addView(preview,new LinearLayout.LayoutParams(-1,Ui.dp(this,250)));
         Ui.gap(page,24);
         LinearLayout controls=card(page);
         section(controls,"Đảo nổi");
@@ -69,7 +69,7 @@ public final class MainActivity extends Activity {
         camera.setText("Camera Galaxy A56 5G");
         camera.setTextColor(Ui.INK);
         camera.setMinHeight(Ui.dp(this,48));
-        camera.setChecked(placement.getBoolean("a56",IslandWeb.isA56()));
+        camera.setChecked(placement.getBoolean("a56",IslandView.isA56()));
         position.addView(camera);
         SeekBar gap=slider(position,"Khoảng cách camera","cameraGap",0,40,0);
         camera.setOnCheckedChangeListener((button,enabled)->{
@@ -80,7 +80,7 @@ public final class MainActivity extends Activity {
         SeekBar x=slider(position,"Ngang · trái → phải","x",0,100,50);
         SeekBar y=slider(position,"Dọc · trên → dưới","y",0,100,0);
         position.addView(Ui.button(this,"Khôi phục vị trí và kích thước",()->{
-            camera.setChecked(IslandWeb.isA56());gap.setProgress(0);size.setProgress(35);x.setProgress(50);y.setProgress(0);
+            camera.setChecked(IslandView.isA56());gap.setProgress(0);size.setProgress(35);x.setProgress(50);y.setProgress(0);
         }));
         Ui.gap(page,14);
         LinearLayout music=card(page);
@@ -122,8 +122,9 @@ public final class MainActivity extends Activity {
         music.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); music.addView(importStatus);
         Ui.gap(page,14);
-        page.addView(Ui.text(this,"0.2.5 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.3.0 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
+        if(state==null&&getIntent().getBooleanExtra("pickLrc",false))scroll.post(this::pickLyrics);
     }
     private LinearLayout card(LinearLayout page){
         LinearLayout box=Ui.column(this);

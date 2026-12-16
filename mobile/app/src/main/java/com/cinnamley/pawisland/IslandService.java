@@ -10,16 +10,9 @@ import android.view.*;
 public final class IslandService extends Service {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private WindowManager wm;
-    private IslandWeb island;
+    private IslandView island;
     private OutputSpectrum spectrum;
     static boolean running;
-    private final Runnable wave=new Runnable(){
-        @Override public void run(){
-            if(island==null)return;
-            island.sendSpectrum();
-            handler.postDelayed(this,OutputSpectrum.latest==null?250:33);
-        }
-    };
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
@@ -44,7 +37,7 @@ public final class IslandService extends Service {
         startForeground(10,n);
         if (island == null) {
             wm = getSystemService(WindowManager.class);
-            island = new IslandWeb(this,false,this::stopSelf);
+            island = new IslandView(this,false,this::stopSelf);
             int screen = getResources().getDisplayMetrics().widthPixels;
             int width = Math.min(Ui.dp(this, 520), screen);
             WindowManager.LayoutParams lp = new WindowManager.LayoutParams(width,Ui.dp(this, 56),
@@ -62,7 +55,7 @@ public final class IslandService extends Service {
             try { wm.addView(island,lp); }
             catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
             spectrum=new OutputSpectrum(this);
-            running = true; handler.post(tick); handler.post(wave);
+            running = true; handler.post(tick);
             getSharedPreferences("placement",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
         }
         return START_NOT_STICKY;

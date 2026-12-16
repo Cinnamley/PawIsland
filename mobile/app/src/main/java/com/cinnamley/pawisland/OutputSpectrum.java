@@ -5,7 +5,6 @@ import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.media.audiofx.Visualizer;
 import android.os.*;
-import java.util.Arrays;
 
 final class OutputSpectrum {
     private final HandlerThread thread=new HandlerThread("paw-spectrum");
@@ -18,7 +17,7 @@ final class OutputSpectrum {
     private int hz;
     private boolean running;
     static volatile String status="";
-    static volatile String latest;
+    static volatile int[] latest;
     static volatile long sampled;
 
     OutputSpectrum(Context c){
@@ -57,7 +56,7 @@ final class OutputSpectrum {
             boolean signal=false;
             for(int level:bands)if(level>0){signal=true;break;}
             status=signal?"Đang nhận sóng nhạc":"Chưa có tín hiệu âm thanh";
-            latest=Arrays.toString(bands);
+            latest=bands;
             sampled=SystemClock.elapsedRealtime();
             worker.postDelayed(thisRead,33);
         }catch(RuntimeException error){

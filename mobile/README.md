@@ -1,17 +1,22 @@
-# PawIsland Mobile · 0.2.5 alpha
+# PawIsland Mobile · 0.3.0 alpha
 
-Đảo nổi và khung xem trước dùng chung React, rig.js, shark.json và CSS với PC. Android WebView tải giao diện đóng gói sẵn. Bật “Tự tìm lời trên LRCLIB” trong Nhạc đang phát để gửi tên bài và nghệ sĩ đến LRCLIB qua HTTPS. Tệp LRC trên máy được ưu tiên. Cập nhật Android System WebView trước khi thử. Cấp quyền hiển thị trên ứng dụng khác để bật đảo, cấp truy cập thông báo để điều khiển MediaSession. Chạm đồng hồ để mở và thu gọn.
-Bật Sóng nhạc trong Nhạc đang phát và cấp quyền âm thanh để dùng Visualizer cho đầu ra hệ thống. Chỉ xử lý các dải tần cục bộ khi đảo bật, màn hình sáng và có nhạc phát. Một số máy hoặc ứng dụng có thể không cung cấp tín hiệu.
+Android vẽ đảo nổi và màn hình xem trước bằng Canvas cùng các điều khiển native. Gradle lấy 15 lớp ảnh nhân vật từ src/shark.json của PC. APK không cần WebView, JavaScript hoặc máy chủ giao diện.
 
-Nạp tệp LRC UTF-8 trong ứng dụng khi bài đang phát. Bản này giữ một bài cục bộ. Chưa có khay tệp hay thông số CPU/RAM Windows. Bộ đếm trong từng WebView hoạt động riêng. Chưa kiểm tra trên thiết bị thật.
+Cấp quyền hiển thị trên ứng dụng khác để bật đảo. Chạm đồng hồ để mở và thu gọn. Vào Hub để hẹn dừng nhạc. Các thiết lập màu, sao, tốc độ, lời nổi và chuyển động theo nhạc được lưu trên máy.
+
+## Nhạc đang phát
+
+- Cấp quyền truy cập thông báo để đọc MediaSession và điều khiển ứng dụng nhạc hỗ trợ.
+- Bật “Tự tìm lời trên LRCLIB” để gửi tên bài và nghệ sĩ đến LRCLIB qua HTTPS. Tệp LRC đã nạp cho bài hiện tại được ưu tiên. Bản này hiển thị theo dòng, chưa tô sáng từng từ.
+- Bật “Sóng nhạc” và cấp quyền âm thanh để dùng Visualizer cho đầu ra hệ thống. Chỉ xử lý các dải tần cục bộ khi đảo bật, màn hình sáng và có nhạc phát. Một số máy hoặc ứng dụng có thể không cung cấp tín hiệu.
+
+Âm thanh nền phát từng lớp. Chưa hỗ trợ nguồn AI trên PC, khay tệp và số liệu CPU/RAM của Windows. Hoạt ảnh dùng các lớp ảnh gốc với chuyển động được viết riêng cho Android.
 
 ## Build từ thư mục gốc
 
-Dùng Node 22, Java 17, Android SDK 35 và Gradle 8.9.
+Dùng Java 17, Android SDK 35 và Gradle 8.9.
 
 ```sh
-npm ci
-npx vite build --outDir mobile/app/src/main/assets --emptyOutDir
 cd mobile
 gradle :app:assembleDebug
 ```
