@@ -264,6 +264,7 @@ public final class MainActivity extends Activity {
         TextView label=Ui.text(this,value+unit,15,Ui.ACCENT,true);
         label.setFontFeatureSettings("tnum");title.addView(label);
         SeekBar bar=new SeekBar(this);
+        bar.setTag("slider:"+key);
         bar.setContentDescription(name);bar.setMax(max-min);bar.setProgress(value-min);
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
             public void onProgressChanged(SeekBar b,int progress,boolean user){

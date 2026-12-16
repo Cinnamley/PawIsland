@@ -61,7 +61,7 @@ public class SettingsTest {
             assertEquals(0,p.getInt("lensTrim",2));assertEquals(0,p.getInt("lensSize",2));
             tap(root,"Giao diện");tap(root,"Peach");tap(root,"Nắng");
             capture(root,"appearance");
-            SeekBar glass=(SeekBar)find(root,"Độ trong suốt của nền");
+            SeekBar glass=root.findViewWithTag("slider:transparency");
             assertNotNull(glass);assertEquals(40,glass.getProgress());
             glass.setProgress(100);assertEquals(100,ui.getInt("transparency",-1));
             capture(root,"clear");
