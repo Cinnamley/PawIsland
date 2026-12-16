@@ -1,8 +1,10 @@
-# PawIsland Mobile · 0.6.0 alpha
+# PawIsland Mobile · 0.6.1 alpha
 
 Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói 15 lớp nhân vật từ `src/shark.json` của phiên bản PC.
 
 ## Bắt đầu
+
+Trong Giao diện, kéo “Độ trong suốt của nền” từ 0% đến 100%. Mặc định 40%. Ở 100%, nền đảo được ẩn, giữ chữ, nhân vật, điều khiển và vòng camera. Màn hình cài đặt dùng hình nền hệ thống với lớp phủ tối.
 
 1. Mở PawIsland. Bản xem trước cho phép chạm pet, mở tiện ích và thử màu ngay trong ứng dụng. Chọn **Cấp quyền** để cho phép hiển thị trên ứng dụng khác, rồi quay lại chọn **Bật đảo**.
 2. Trong **Nhạc & lời**, chọn **Kết nối trình phát** để cấp quyền truy cập thông báo cho PawIsland. Phát nhạc hoặc video trong một ứng dụng có MediaSession như MeeTube.

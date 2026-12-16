@@ -34,6 +34,28 @@ final class NightSky {
         }
         trees.moveTo(0,179);trees.quadTo(100,229,202,166);trees.lineTo(202,266);trees.lineTo(0,266);trees.close();
     }
+    // A feathered static landscape is cached so the pet can animate independently.
+    private Bitmap ridge;
+    private int[] ridgeTheme;
+    private boolean ridgeStars;
+    private final Paint layer=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+    private final RectF target=new RectF();
+    void landscape(Canvas c,int[] colors,boolean stars,float height,int transparency){
+        if(ridge==null||ridgeTheme!=colors||ridgeStars!=stars){
+            ridgeTheme=colors;ridgeStars=stars;
+            if(ridge==null)ridge=Bitmap.createBitmap(404,532,Bitmap.Config.ARGB_8888);
+            ridge.eraseColor(Color.TRANSPARENT);
+            Canvas off=new Canvas(ridge);off.scale(2,2);
+            draw(off,colors,stars,266);
+            Paint mask=new Paint();
+            mask.setShader(new LinearGradient(68,0,202,0,Color.WHITE,Color.TRANSPARENT,Shader.TileMode.CLAMP));
+            mask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            off.drawRect(0,0,202,266,mask);
+        }
+        target.set(0,0,202,height);
+        layer.setAlpha(Math.round(255*(1-transparency/100f)));
+        c.drawBitmap(ridge,null,target,layer);
+    }
     void draw(Canvas c,int[] colors,boolean stars,float height){
         if(last!=colors){
             last=colors;

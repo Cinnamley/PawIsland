@@ -64,9 +64,9 @@ final class Halo {
         }
         pen.setShader(null);
     }
-    void lens(Canvas c,CameraDock dock,float cx,float amount,SoundScene music,boolean mini){
+    void lens(Canvas c,CameraDock dock,float cx,float amount,SoundScene music,boolean mini,int backing){
         float cy=dock.cy,r=dock.radius+1.65f,half=r+(dock.wing-r)*amount;
-        pen.setStyle(Paint.Style.FILL);pen.setColor(0xff070914);
+        pen.setStyle(Paint.Style.FILL);pen.setColor(backing);
         c.drawRoundRect(cx-half,cy-r,cx+half,cy+r,r,r,pen);
         if(amount>.02f){
             border(c,cx-half,cy-r,2*half,2*r,r,true);
@@ -95,7 +95,7 @@ final class Halo {
             c.drawCircle(cx,cy,r,pen);
         }
         if(!mini||amount<.55f){
-            pen.setStyle(Paint.Style.FILL);pen.setColor(0xff101422);
+            pen.setStyle(Paint.Style.FILL);pen.setColor(backing);
             float y=dock.upper;
             c.drawRoundRect(cx-21,y-3,cx+21,y+16,10,10,pen);
             border(c,cx-21,y-3,42,19,10,true);

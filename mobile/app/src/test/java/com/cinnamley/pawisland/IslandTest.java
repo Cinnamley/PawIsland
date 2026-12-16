@@ -52,6 +52,14 @@ public class IslandTest {
         host.addView(view,new FrameLayout.LayoutParams(-1,600));
         try{
             render(view,"music");
+            android.content.SharedPreferences surface=activity.getSharedPreferences("island",0);
+            surface.edit().putInt("transparency",100).apply();
+            view.backgroundChanged();
+            Bitmap clear=Bitmap.createBitmap(view.getWidth(),view.getHeight(),Bitmap.Config.ARGB_8888);
+            view.draw(new Canvas(clear));
+            assertEquals(0,Color.alpha(clear.getPixel(view.getWidth()/2,10)));
+            surface.edit().putInt("transparency",40).apply();
+            view.backgroundChanged();
             String[] tabs={"Tiện ích","Tập trung","Không gian","Tiện ích","Giao diện","Tiện ích","Về đảo","Thu gọn","Mở đảo"};
             for(int i=0;i<tabs.length;i++){tap(view,tabs[i]);render(view,"page"+i);}
             tap(view,"Tiện ích");tap(view,"Giao diện");

@@ -45,7 +45,9 @@ public final class MainActivity extends Activity {
         placement=getSharedPreferences("placement",MODE_PRIVATE);
         island=getSharedPreferences("island",MODE_PRIVATE);
         ScrollView scroll=new ScrollView(this);
-        scroll.setFillViewport(true);scroll.setBackgroundColor(Ui.BG);
+        scroll.setFillViewport(true);scroll.setBackground(new android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[]{0xa0081019,0xd6080c13,0xe207090f}));
         scroll.setVerticalScrollBarEnabled(false);
         if(Build.VERSION.SDK_INT>=30){
             scroll.setOnApplyWindowInsetsListener((v,insets)->{
@@ -80,9 +82,11 @@ public final class MainActivity extends Activity {
             LinearLayout item=Ui.column(this);
             TextView t=Ui.button(this,TABS[i],()->select(n));
             t.setTextSize(15);t.setPadding(0,dp(6),0,dp(6));tabs[i]=t;item.addView(t);
-            marks[i]=new View(this);item.addView(marks[i],-1,dp(2));Ui.fill(tabRow,item);
+            marks[i]=new View(this);
+            LinearLayout.LayoutParams line=new LinearLayout.LayoutParams(dp(26),dp(2));
+            line.gravity=Gravity.CENTER_HORIZONTAL;item.addView(marks[i],line);Ui.fill(tabRow,item);
         }
-        Ui.rule(page);
+        Ui.gap(page,6);
         for(int i=0;i<panels.length;i++){
             panels[i]=Ui.column(this);
             panels[i].setPadding(dp(22),dp(6),dp(22),0);page.addView(panels[i]);
@@ -98,7 +102,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<tabs.length;i++){
             boolean on=index==i;
             tabs[i].setSelected(on);tabs[i].setTextColor(on?Ui.ACCENT:Ui.MUTED);
-            marks[i].setBackgroundColor(on?Ui.ACCENT:0);
+            marks[i].setBackground(Ui.surface(this,on?Ui.ACCENT:0,1,0));
             panels[i].setVisibility(on?View.VISIBLE:View.GONE);
         }
     }
@@ -109,10 +113,10 @@ public final class MainActivity extends Activity {
         if(!available)camera.setVisibility(View.GONE);
         LinearLayout lens=Ui.column(this),free=Ui.column(this);
         panel.addView(lens);panel.addView(free);
-        Ui.rule(lens);
+        Ui.gap(lens,2);
         Switch fold=option(lens,"Tự thu mini sau 6 giây","",placement.getBoolean("autoFold",true));
         fold.setOnCheckedChangeListener((v,on)->placement.edit().putBoolean("autoFold",on).apply());
-        Ui.rule(lens);
+        Ui.gap(lens,2);
         SeekBar trim=slider(lens,"Độ cao vòng sáng","lensTrim",-14,14,0);
         SeekBar radius=slider(lens,"Bán kính camera","lensSize",-4,5,0);
         SeekBar gap=slider(free,"Cách camera","cameraGap",0,40,0);
@@ -135,6 +139,7 @@ public final class MainActivity extends Activity {
         });
     }
     private void appearancePanel(LinearLayout panel){
+        slider(panel,"Độ trong suốt của nền","transparency",0,100,40);
         section(panel,"Màu đảo");
         choice(panel,"theme",Ui.THEMES,3);
         section(panel,"Bộ lọc ánh sáng");
@@ -221,8 +226,8 @@ public final class MainActivity extends Activity {
             boolean on=i==selected;
             if(item.isSelected()==on&&item.getTag()!=null)continue;
             item.setSelected(on);item.setTag(key);
-            item.setTextColor(on?Ui.INK:Ui.MUTED);
-            item.setBackground(Ui.ripple(this,on?Ui.PANEL:0,10));
+            item.setTextColor(on?Ui.ACCENT:Ui.MUTED);
+            Ui.mark(item,on?Ui.ACCENT:0,dp(16),dp(2));
         }
     }
     private Switch option(LinearLayout panel,String label,String detail,boolean checked){
@@ -248,7 +253,8 @@ public final class MainActivity extends Activity {
         });
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
-        SharedPreferences prefs=key.equals("glow")?island:placement;
+        boolean surface=key.equals("transparency");
+        SharedPreferences prefs=key.equals("glow")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
         String unit=key.equals("cameraGap")||calibration?" dp":"%";
@@ -263,9 +269,11 @@ public final class MainActivity extends Activity {
             public void onProgressChanged(SeekBar b,int progress,boolean user){
                 label.setText((min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
+                if(surface)preview.backgroundChanged();
                 if(calibration&&preview.isShown())preview.placementChanged();
             }
             public void onStartTrackingTouch(SeekBar b){
+                if(surface)return;
                 handler.removeCallbacks(hideGuide);
                 if(IslandService.running){
                     preview.setVisibility(View.INVISIBLE);
@@ -274,6 +282,7 @@ public final class MainActivity extends Activity {
                 }
             }
             public void onStopTrackingTouch(SeekBar b){
+                if(surface)return;
                 IslandService.settingsVisible(true);preview.setVisibility(View.VISIBLE);preview.placementChanged();
             }
         });
@@ -319,10 +328,10 @@ public final class MainActivity extends Activity {
         if(!command.equals(startButton.getTag())){
             startButton.setTag(command);startButton.setText(command);
             startButton.setContentDescription(running?"Tắt đảo nổi":command.equals("Cấp quyền")?"Cấp quyền hiển thị trên ứng dụng khác":"Bật đảo nổi");
-            int fg=running?Ui.INK:Ui.BG;
+            int fg=running?Ui.INK:Ui.ACCENT;
             startButton.setTextColor(fg);
             startButton.setCompoundDrawables(new Glyph(Glyph.Mark.POWER,fg,dp(17)),null,null,null);
-            startButton.setBackground(Ui.ripple(this,running?Ui.PANEL:Ui.ACCENT,14));
+            startButton.setBackground(Ui.ripple(this,0,14));
         }
         boolean granted=mediaGranted();
         timingStatus.setVisibility(granted?View.VISIBLE:View.GONE);

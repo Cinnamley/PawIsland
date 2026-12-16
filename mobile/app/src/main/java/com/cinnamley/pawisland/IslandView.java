@@ -31,7 +31,7 @@ final class IslandView extends FrameLayout {
     private boolean mini,hasCaption,folding,pulling,closing;
     private float unfold,origin,swipeY,swipeX;
     private long transition=-1;
-    private int glow;
+    private int glow,transparency,backing;
     private final Runnable foldLater=()->mini(false);
     private final Runnable finishFold=()->{
         folding=false;mini=false;transition=-1;unfold=0;rebuild();
@@ -81,6 +81,7 @@ final class IslandView extends FrameLayout {
         strength=settings.getInt("strength",100);
         reduced=settings.getBoolean("reduced",false);
         glow=settings.getInt("glow",100);
+        readBackground();
         scene.configure(filter,accent);
         speed=settings.getInt("speed",100);pill=settings.getBoolean("pill",true);
     }
@@ -119,6 +120,15 @@ final class IslandView extends FrameLayout {
             closing=false;
             show(MUSIC,false);
         }
+    }
+    private void readBackground(){
+        transparency=settings.getInt("transparency",40);
+        backing=Ui.backing(transparency);
+    }
+    void backgroundChanged(){
+        readBackground();
+        if(!open&&captionView!=null)layoutPanel();
+        invalidate();
     }
     void styleChanged(){prefs();rebuild();}
     void placementChanged(){
@@ -283,13 +293,13 @@ final class IslandView extends FrameLayout {
                     duration=len;anchor=stamp;position=pos;rate=state==null?1:state.getPlaybackSpeed();
                     if(dateView!=null&&!clock.equals(time))text(dateView,dayLabel());
                     timer=remaining;clock=time;
-                    int oldTheme=theme,oldSpeed=speed,oldFilter=filter,oldStrength=strength,oldGlow=glow;
+                    int oldTransparency=transparency,oldTheme=theme,oldSpeed=speed,oldFilter=filter,oldStrength=strength,oldGlow=glow;
                     boolean oldPill=pill,oldDance=dance,oldStars=stars,oldReduced=reduced;
                     prefs();
                     int oldShift=lyrics.shift;
                     lyrics.update(key,title,artist,duration);
                     if(shiftView!=null&&oldShift!=lyrics.shift)text(shiftView,shiftLabel());
-                    if(changed||oldGlow!=glow||oldFilter!=filter||oldReduced!=reduced||oldStrength!=strength||theme!=oldTheme||oldPill!=pill||oldSpeed!=speed||oldDance!=dance||oldStars!=stars)rebuild();
+                    if(changed||oldTransparency!=transparency||oldGlow!=glow||oldFilter!=filter||oldReduced!=reduced||oldStrength!=strength||theme!=oldTheme||oldPill!=pill||oldSpeed!=speed||oldDance!=dance||oldStars!=stars)rebuild();
                     syncText();
                 });
             }catch(RuntimeException e){android.util.Log.w("PawIsland","Media session changed",e);}
@@ -396,6 +406,7 @@ final class IslandView extends FrameLayout {
     }
     private TextView label(TextView v,String s,int x,int y,int w,int h,int size,int color,boolean bold){
         v.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
+        v.setShadowLayer(Math.max(1,scale*2),0,scale*.7f,0xb0000000);
         v.setText(s);v.setTextColor(color);v.setSingleLine();v.setIncludeFontPadding(false);
         v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,size*scale);
         v.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
@@ -436,12 +447,13 @@ final class IslandView extends FrameLayout {
         return v;
     }
     private TextView option(String name,int x,int y,int width,int height,boolean selected,Runnable task){
-        TextView v=button(name,name,x,y,width,height,17,selected?0x24ffffff:0,task);
+        TextView v=button(name,name,x,y,width,height,17,0,task);
+        Ui.mark(v,selected?accent:0,px(18),Math.max(1,px(2)));
         v.setTextColor(selected?accent:WHITE);v.setSelected(selected);
         return v;
     }
     private void rule(int y){
-        View line=new View(getContext());line.setBackgroundColor(0x1effffff);
+        View line=new View(getContext());line.setBackgroundColor(0x14ffffff);
         put(line,24,y,(int)panelWidth-48,1);
     }
     private void header(int w){
@@ -483,7 +495,7 @@ final class IslandView extends FrameLayout {
             clockView=label(clock,72,0,76,46,16,WHITE,true);
             button("","Mở đảo",68,0,w-68,46,15,0,()->change(MUSIC,true));
             if(hasCaption){
-                captionView=lineButton("Xem lời bài hát",0,52,w,36,16,0xf0141724,true,()->change(LYRICS,true));
+                captionView=lineButton("Xem lời bài hát",0,52,w,36,16,backing,true,()->change(LYRICS,true));
                 captionView.setPadding(px(10),0,px(10),0);
             }
         }else{
@@ -521,7 +533,7 @@ final class IslandView extends FrameLayout {
             button("","Mở đảo",cx+48,top,38,38,12,0,()->change(MUSIC,true));
         }else button("","Mở mini",cx-28,0,56,top+18,12,0,()->mini(true));
         if(hasCaption){
-            captionView=lineButton("Xem lời bài hát",0,dock.body(mini)+2,w,32,14,0xf5121521,true,()->change(LYRICS,true));
+            captionView=lineButton("Xem lời bài hát",0,dock.body(mini)+2,w,32,14,backing,true,()->change(LYRICS,true));
             captionView.setPadding(px(10),0,px(10),0);
         }
     }
@@ -909,15 +921,15 @@ final class IslandView extends FrameLayout {
     private void drawCamera(Canvas c,float dt,long now,boolean animate){
         float cx=panelWidth*.5f,amount=opening(now);
         c.save();c.translate(left,0);c.scale(scale,scale);
-        halo.lens(c,dock,cx,amount,scene,mini);
+        halo.lens(c,dock,cx,amount,scene,mini,backing);
         if(mini&&amount>.01f){
             float top=dock.upper+1;
             c.save();
             c.translate(cx,top);
             c.scale(.23f+.77f*amount,amount);
-            paint.setColor(0xff0c0e18);
+            paint.setColor(backing);
             c.drawRoundRect(-85,0,85,36,18,18,paint);
-            halo.border(c,-85,0,170,36,18,true);
+            if(transparency<100)halo.border(c,-85,0,170,36,18,true);
             if(idleMini()){
                 c.drawText(clock,0,24,miniClock);
             }else{
@@ -957,17 +969,17 @@ final class IslandView extends FrameLayout {
         float h=open?panelHeight:46,w=panelWidth,r=open?26:16;
         c.save();c.translate(left,0);c.scale(scale,scale);
         outline.rewind();outline.addRoundRect(0,0,w,h,r,r,Path.Direction.CW);c.clipPath(outline);
-        c.drawColor(palette[1]);
+        c.drawColor(backing);
         boolean player=open&&page==MUSIC&&!title.isEmpty();
-        if(open&&page==LYRICS){
+        if(open&&page==LYRICS&&transparency<100){
             if(wash==null||washColor!=accent){
                 washColor=accent;
                 wash=new RadialGradient(245,210,295,accent&0xffffff|0x20000000,0,Shader.TileMode.CLAMP);
             }
             paint.setShader(wash);paint.setColor(WHITE);c.drawRect(0,0,w,h,paint);paint.setShader(null);
         }
-        if(open&&petSize()>0&&!player)sky.draw(c,palette,stars,h);
-        if(!open||page==MUSIC)scene.sky(c,w,h,stars,!open);
+        if(open&&petSize()>0&&!player&&transparency<100)sky.landscape(c,palette,stars,h,transparency);
+        if(transparency<100&&(!open||page==MUSIC))scene.sky(c,w,h,stars,!open);
         if(player){
             scene.vinyl(c);
             paint.setColor(0xff08090e);c.drawCircle(90,141,73,paint);
@@ -1007,11 +1019,7 @@ final class IslandView extends FrameLayout {
         if(!open||petSize()>0)
             pet.draw(c,open?petLeft():12,h,open?petSize():52,animate?dt:0,now,scene,speed/100f);
         if(animate&&(!open||petSize()>0))halo.sparks(c,now);
-        if(!open||player)halo.border(c,0,0,w,h,r,!open);
-        else{
-            paint.setColor(0x20ffffff);paint.setStrokeWidth(1.5f);paint.setStyle(Paint.Style.STROKE);
-            c.drawRoundRect(.75f,.75f,w-.75f,h-.75f,r,r,paint);paint.setStyle(Paint.Style.FILL);
-        }
+        if((!open||player)&&transparency<100)halo.border(c,0,0,w,h,r,!open);
         c.restore();
         highlight();
         if(animate&&isShown()&&(!open||petSize()>0))postInvalidateOnAnimation();

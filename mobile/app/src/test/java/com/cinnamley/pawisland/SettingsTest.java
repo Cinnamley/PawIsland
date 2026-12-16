@@ -61,12 +61,19 @@ public class SettingsTest {
             assertEquals(0,p.getInt("lensTrim",2));assertEquals(0,p.getInt("lensSize",2));
             tap(root,"Giao diện");tap(root,"Peach");tap(root,"Nắng");
             capture(root,"appearance");
+            SeekBar glass=(SeekBar)find(root,"Độ trong suốt của nền");
+            assertNotNull(glass);assertEquals(40,glass.getProgress());
+            glass.setProgress(100);assertEquals(100,ui.getInt("transparency",-1));
+            capture(root,"clear");
+            glass.setProgress(0);assertEquals(255,Color.alpha(Ui.backing(glass.getProgress())));
+            glass.setProgress(75);
             assertEquals(2,ui.getInt("theme",0));assertEquals(2,ui.getInt("filter",0));
             tap(root,"Nhạc & lời");capture(root,"providers");
             assertFalse(p.getBoolean("lastwave",false));assertFalse(p.getBoolean("lrclib",false));
             tap(root,"Lời nổi");assertFalse(ui.getBoolean("pill",true));
             controller.recreate();idle();
             root=controller.get().findViewById(android.R.id.content);
+            assertEquals(75,ui.getInt("transparency",-1));
             assertTrue(find(root,"Nhạc & lời").isSelected());assertNotNull(find(root,"Lastwave"));
         }finally{controller.pause().stop().destroy();}
     }
