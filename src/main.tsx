@@ -110,7 +110,7 @@ if (phone) {
     const root = document.documentElement;
     const w = root.clientWidth;
     const h = root.clientHeight;
-    const section = document.querySelector("main.native section");
+    const section = document.querySelector<HTMLElement>("main.native section");
     const target = phone.preview() ? Math.min(1, w / 520) : phone.scale();
     const scale = !section || phone.preview() ? target : Math.min(target,
       w / (section.offsetWidth + 4), h / (section.offsetHeight + 4));
