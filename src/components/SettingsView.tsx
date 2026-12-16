@@ -143,6 +143,19 @@ export function SettingsView({
         </div>
       ) : tab === "look" ? (
         <div className="settings-group">
+          <div className="row-between">
+            <span className="row-label">Skin</span>
+            <div className="segment" role="group" aria-label="Skin nhân vật">
+              {(["shark", "layered"] as const).map(skin => (
+                <button type="button" key={skin} aria-pressed={prefs.skin === skin}
+                  className={prefs.skin === skin ? "active" : ""}
+                  onClick={() => onSave({...prefs, skin})}>
+                  {prefs.skin === skin && <motion.span layoutId="skin-bg" className="seg-indicator" />}
+                  <span className="seg-text">{skin === "shark" ? "Cá mập" : "Bông"}</span>
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="colors">
             <div className="swatches">
               {THEMES.map((t, i) => (

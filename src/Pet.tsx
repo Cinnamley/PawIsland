@@ -10,6 +10,7 @@ export interface GlobalGaze {
 }
 
 export interface PetProps {
+  skin: import("./utils/prefs").Prefs["skin"];
   bass: { current: number };
   dance: boolean;
   happy: boolean;
@@ -27,11 +28,12 @@ export function Pet(props: PetProps) {
   const ref = useRef<HTMLCanvasElement>(null);
   const options = useRef(props);
   options.current = props;
-  useEffect(() => mount(ref.current!, options), []);
+  useEffect(() => mount(ref.current!, options), [props.skin]);
   return (
     <canvas
       ref={ref}
-      aria-label="Mèo cáo mũ cá mập"
+      aria-label={props.skin === "layered" ? "Bông" : "Mèo cáo mũ cá mập"}
+      data-skin={props.skin}
       data-testid="pet-canvas"
       data-mood={props.mood}
       data-calm={props.calm ? "true" : "false"}

@@ -85,6 +85,8 @@ test("focusTimer transitions through start, tick, completion, and reset", () => 
 });
 
 test("normalizePrefs migrates legacy saved settings and clamps out-of-range values", () => {
+  assert.equal(normalizePrefs({skin:"layered"}).skin,"layered");
+  assert.equal(normalizePrefs({skin:"unknown"}).skin,"shark");
   const migrated = normalizePrefs({ theme: 99, glass: 10, motion: 999, stars: false });
   assert.equal(migrated.theme, 3);
   assert.equal(migrated.glass, 10);

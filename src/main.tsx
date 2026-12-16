@@ -1409,6 +1409,7 @@ function App() {
               onClick={() => triggerHappy(1200)}
             >
               <Pet
+                skin={prefs.skin}
                 bass={bass}
                 dance={prefs.dance && song.playing}
                 speed={speed}

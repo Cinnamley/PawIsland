@@ -79,6 +79,15 @@ async function run(browser, desktop) {
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("paw.timing"))[0][1]),5000);
       await click("Mở tuỳ chỉnh");
       await shot("settings");
+      const skins = page.getByRole("group",{name:"Skin nhân vật"});
+      const pet = page.getByTestId("pet-canvas");
+      for (const [name,id] of [["Bông","layered"],["Cá mập","shark"]]) {
+        await skins.getByRole("button",{name,exact:true}).click();
+        await pause();
+        assert.equal(await pet.getAttribute("data-skin"),id);
+        assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("pawIsland")).skin),id);
+        await shot("skin-"+id);
+      }
       await tab("Nhạc");
       await label("Tìm lời trên LRCLIB").uncheck();
       await page.locator('input[accept="audio/*"]').setInputFiles(resolve("demo/PaperMoon.mp3"));

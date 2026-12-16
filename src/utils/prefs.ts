@@ -8,6 +8,7 @@ export interface Prefs {
   gap: number;
   player: string;
   onlineLyrics: boolean;
+  skin: "shark" | "layered";
   theme: number;
   glass: number;
   motion: number;
@@ -79,6 +80,7 @@ export const DEFAULT_PREFS: Prefs = {
   gap: 0,
   player: "",
   onlineLyrics: true,
+  skin: "shark",
   theme: 3,
   glass: 72,
   motion: 100,
@@ -117,6 +119,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     gap: clampNumber(obj.gap, DEFAULT_PREFS.gap, 0, 160),
     player: typeof obj.player === "string" ? obj.player.slice(0, 512) : "",
     onlineLyrics: obj.onlineLyrics !== false,
+    skin: obj.skin === "layered" ? "layered" : "shark",
     theme: clampNumber(obj.theme, DEFAULT_PREFS.theme, 0, THEMES.length - 1),
     glass: clampNumber(obj.glass, DEFAULT_PREFS.glass, 0, 100),
     motion: clampNumber(obj.motion, DEFAULT_PREFS.motion, 60, 150),

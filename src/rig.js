@@ -1,5 +1,6 @@
 // Upgraded Live2D-grade 2.5D canvas rig for Mèo Cáo Mũ Cá Mập.
-import ASSETS from "./shark.json";
+import shark from "./shark.json";
+import layered from "./layered.json";
 import {
   clamp,
   smoothstep,
@@ -12,6 +13,7 @@ import {
 import { computePetEarReaction } from "./utils/aiActivity";
 
 export function mount(canvas, options) {
+  const ASSETS = options.current.skin === "layered" ? layered : shark;
   let stopped = false,
     frame = 0;
   function schedule() {
