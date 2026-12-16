@@ -30,19 +30,19 @@ public class CameraTest {
         Bitmap b=Bitmap.createBitmap(280,5*d.height(false,false),Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(b);c.scale(5,5);
         h.lens(c,d,28,0,s,false,0xff13182d);
+        File images=new File("build/island-previews");images.mkdirs();
+        try(FileOutputStream out=new FileOutputStream(new File(images,"camera-wave.png"))){
+            b.compress(Bitmap.CompressFormat.PNG,100,out);
+        }
         int y=Math.round(d.cy*5);
         int inner=(int)(d.radius*5)-2;
         for(int i=-inner;i<=inner;i++)for(int j=-inner;j<=inner;j++)
-            if(i*i+j*j<=inner*inner)assertEquals(Color.BLACK,b.getPixel(140+i,y+j));
+            if(i*i+j*j<=inner*inner)assertEquals("inside lens "+i+","+j,Color.BLACK,b.getPixel(140+i,y+j));
         for(int x:new int[]{45,235}){
             int brightest=0;
             for(int i=x-13;i<=x+13;i++)for(int j=y-22;j<=y+22;j++)
                 brightest=Math.max(brightest,Color.green(b.getPixel(i,j)));
             assertTrue("wave on both sides",brightest>120);
-        }
-        File images=new File("build/island-previews");images.mkdirs();
-        try(FileOutputStream out=new FileOutputStream(new File(images,"camera-wave.png"))){
-            b.compress(Bitmap.CompressFormat.PNG,100,out);
         }
         s.update(f,1016,.016f,1,false,100);
         assertEquals(0,s.light,0);assertEquals(0,s.wave.motion.level,0);

@@ -97,9 +97,9 @@ final class Halo {
             c.drawCircle(cx,cy,r,pen);
         }
         // Wide bloom strokes extend inwards as well. Mask the physical lens
-        // last, retaining the 1.65 dp illuminated rim outside its footprint.
+        // last, including a small buffer for the antialiased edge of the mask.
         pen.setStyle(Paint.Style.FILL);pen.setColor(Color.BLACK);
-        c.drawCircle(cx,cy,dock.radius,pen);
+        c.drawCircle(cx,cy,dock.radius+.75f,pen);
         if(!mini||amount<.55f){
             pen.setStyle(Paint.Style.FILL);pen.setColor(backing);
             float y=dock.upper;
