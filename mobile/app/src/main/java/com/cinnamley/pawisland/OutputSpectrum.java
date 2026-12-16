@@ -18,6 +18,7 @@ final class OutputSpectrum {
     private volatile boolean running;
     static volatile String status="";
     private Rhythm rhythm;
+    private PcmSpectrum spectrum;
     static volatile Rhythm.Frame latest;
 
     OutputSpectrum(Context c){
@@ -49,16 +50,25 @@ final class OutputSpectrum {
                 if(effect.setCaptureSize(size)!=Visualizer.SUCCESS || effect.setEnabled(true)!=Visualizer.SUCCESS)
                     throw new IllegalStateException();
                 fft=new byte[size];waveform=new byte[size];
-                rhythm=new Rhythm();
+                rhythm=new Rhythm();spectrum=new PcmSpectrum(size);
                 hz=effect.getSamplingRate()/1000;
                 if(hz<=0)throw new IllegalStateException();
             }
-            if(effect.getFft(fft)!=Visualizer.SUCCESS)throw new IllegalStateException();
-            boolean pcm=false;
-            try{pcm=effect.getWaveForm(waveform)==Visualizer.SUCCESS;}
-            catch(RuntimeException unsupported){ /* FFT remains usable on these drivers. */ }
+            boolean captured=false,pcm=false;
             Rhythm.Frame frame;
             try{
+                try{captured=effect.getWaveForm(waveform)==Visualizer.SUCCESS;}
+                catch(RuntimeException unsupported){ /* Try native FFT below. */ }
+                if(captured)pcm=spectrum.transform(waveform,fft);
+                if(!pcm){
+                    boolean nativeFft=false;
+                    try{nativeFft=effect.getFft(fft)==Visualizer.SUCCESS;}
+                    catch(RuntimeException unsupported){ /* A silent waveform is valid. */ }
+                    if(!nativeFft){
+                        if(!captured)throw new IllegalStateException();
+                        java.util.Arrays.fill(fft,(byte)0);
+                    }
+                }
                 frame=rhythm.sample(fft,pcm?waveform:null,hz,SystemClock.elapsedRealtime());
             }finally{java.util.Arrays.fill(waveform,(byte)0);}
             if(!running)return;
@@ -78,7 +88,7 @@ final class OutputSpectrum {
             try{effect.release();}catch(RuntimeException ignored){}
             effect=null;
         }
-        waveform=null;fft=null;rhythm=null;
+        waveform=null;fft=null;rhythm=null;spectrum=null;
         latest=null;
         status="";
     }

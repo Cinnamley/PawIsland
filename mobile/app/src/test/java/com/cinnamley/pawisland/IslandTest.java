@@ -107,7 +107,9 @@ public class IslandTest {
                 surface.edit().putInt("waveStyle",style).apply();
                 view.styleChanged();render(view,"wave-"+style);
             }
-            tap(view,"Thu gọn");render(view,"wave-small");
+            tap(view,"Thu gọn");
+            OutputSpectrum.latest=rhythm.sample(fft,samples,48000,android.os.SystemClock.elapsedRealtime());
+            render(view,"wave-small");
             tap(view,"Mở đảo");
             OutputSpectrum.latest=null;
             tap(view,"Lời bài hát");render(view,"synced");

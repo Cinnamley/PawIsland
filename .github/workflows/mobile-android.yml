@@ -41,7 +41,7 @@ jobs:
       - name: Check waveform and bass response
         run: |
           base=app/src/main/java/com/cinnamley/pawisland
-          javac -d /tmp/paw-test "$base"/{Bands,Rhythm,WaveSignal,WaveMotion}.java tests/WaveTest.java
+          javac -d /tmp/paw-test "$base"/{Bands,Rhythm,WaveSignal,WaveMotion,PcmSpectrum}.java tests/WaveTest.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.WaveTest
       - name: Check live LRCLIB search
         continue-on-error: true
@@ -50,6 +50,8 @@ jobs:
           javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrclib.java tests/LrclibSmoke.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
       - name: Build and verify Android packages
+        env:
+          PAW_WAVE_FRAMES: ${{ contains(github.event.head_commit.message, '[wave-demo]') && '1' || '0' }}
         run: |
           gradle --no-daemon :app:assembleDebug :app:assemblePreview :app:assembleWave :app:testDebugUnitTest --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
@@ -74,6 +76,13 @@ jobs:
         with:
           name: Native-panel-tests
           path: mobile/app/build/island-previews/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[wave-demo]')
+        with:
+          name: Wave-2D-frames
+          path: mobile/app/build/wave-frames/
+          retention-days: 2
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:

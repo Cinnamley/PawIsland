@@ -15,6 +15,16 @@ public final class WaveTest {
             byte[] fft=new byte[size],pcm=new byte[size];
             int low=2*Math.max(1,Math.round(95f*size/hz));
             for(int i=0;i<size;i++)pcm[i]=(byte)(128+90*Math.sin(Math.PI*low*i/size));
+            PcmSpectrum analyser=new PcmSpectrum(size);
+            check(analyser.transform(pcm,fft),"PCM capture");
+            check(Math.abs(fft[low+1]+90)<=1&&Math.abs(fft[low])<=1,"bin amplitude and phase");
+            check(new Rhythm().sample(fft,pcm,hz,0).light(0,1)>.90f,"PCM to bass");
+            byte[] known=fft.clone();
+            check(analyser.transform(pcm,fft)&&Arrays.equals(known,fft),"reused FFT scratch");
+            Arrays.fill(pcm,(byte)128);
+            check(!analyser.transform(pcm,fft),"silent PCM");
+            check(Arrays.equals(fft,new byte[size]),"clear last signal");
+            for(int i=0;i<size;i++)pcm[i]=(byte)(128+90*Math.sin(Math.PI*low*i/size));
             Rhythm r=new Rhythm();
             WaveMotion w=new WaveMotion();
             fft[low]=100;
