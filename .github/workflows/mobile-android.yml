@@ -46,7 +46,7 @@ jobs:
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
       - name: Build debug APK
         run: |
-          gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest
+          gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -p "$apk" assets/shark.json | cmp - ../src/shark.json
           ! unzip -Z1 "$apk" | grep -E "^assets/.*\.(js|html)$"
