@@ -1,7 +1,8 @@
 package com.cinnamley.pawisland;
 
 import android.content.Context;
-import android.media.session.*;
+import android.media.session.MediaController;
+import android.media.session.PlaybackState;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.widget.*;
