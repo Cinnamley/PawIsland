@@ -47,6 +47,7 @@ final class Match {
             String synced=row.isNull("syncedLyrics")?"":row.optString("syncedLyrics");
             boolean timed=synced.contains("[")&&synced.contains(":");
             String raw=timed?synced:row.isNull("plainLyrics")?"":row.optString("plainLyrics");
+            if(raw.trim().isEmpty())raw=synced;
             if(raw.trim().isEmpty()||t.isEmpty())continue;
             boolean known=duration>10000&&secs>10;
             double delta=known?Math.abs(duration/1000.-secs):0;

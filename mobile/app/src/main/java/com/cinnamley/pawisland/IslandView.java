@@ -314,8 +314,8 @@ final class IslandView extends FrameLayout {
         label(title.isEmpty()?"Lời bài hát":title,22,51,282,25,16,WHITE,true);
         label(lyrics.message,22,76,280,20,12,accent,false);
         boolean list=!lyrics.choices.isEmpty()&&(choosing||lyrics.lines.isEmpty());
-        if(!title.isEmpty()){
-            if(!lyrics.choices.isEmpty())chip(list?(lyrics.lines.isEmpty()?"Đầu trang":"Quay lại"):"Bản khác",303,54,87,false,()->{
+        if(!title.isEmpty()&&!lyrics.localFile){
+            if(!lyrics.choices.isEmpty()&&(!list||!lyrics.lines.isEmpty()||choicePage>0))chip(list?(lyrics.lines.isEmpty()?"Đầu trang":"Quay lại"):"Bản khác",303,54,87,false,()->{
                 if(list&&!lyrics.lines.isEmpty()){choosing=false;layoutPanel();}
                 else choose(0);
             });

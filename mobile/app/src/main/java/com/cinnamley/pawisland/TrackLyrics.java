@@ -17,7 +17,7 @@ final class TrackLyrics {
     List<Lrc.Line> lines=Collections.emptyList();
     List<Match> choices=Collections.emptyList();
     String message="Phát nhạc để đồng bộ lời";
-    boolean plain;
+    boolean plain,localFile;
     int shift;
     TrackLyrics(IslandView view){
         owner=view;
@@ -41,6 +41,7 @@ final class TrackLyrics {
         boolean online=settings.getBoolean("lrclib",false);
         String selected=local.getString("pick:"+key,"");
         if(lastPick.equals(selected)&&key.equals(lastKey)&&lastFile.equals(file)&&online==lastEnabled&&lastDuration==duration)return;
+        localFile=!file.isEmpty();
         lastPick=selected;lastKey=key;lastDuration=duration;lastFile=file;lastEnabled=online;
         shift=local.getInt("shift:"+key,0);
         int id=++generation;

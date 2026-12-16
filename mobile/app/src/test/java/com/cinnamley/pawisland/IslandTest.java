@@ -58,7 +58,7 @@ public class IslandTest {
             field(view,"artist","PawIsland");
             field(view,"playing",true);
             field(view,"duration",180000L);
-            field(view,"position",68000L);
+            field(view,"position",64000L);
             java.lang.reflect.Field holder=IslandView.class.getDeclaredField("lyrics");
             holder.setAccessible(true);
             TrackLyrics lyrics=(TrackLyrics)holder.get(view);
@@ -69,10 +69,12 @@ public class IslandTest {
             tap(view,"Lời bài hát");render(view,"synced");
             tap(view,"Lời sớm hơn 100 ms");assertEquals(100,lyrics.shift);
             tap(view,"Đặt lại độ lệch");assertEquals(0,lyrics.shift);
+            field(view,"title","ALL THE TIME");
+            lyrics.message="Chọn đúng bản thu";
             lyrics.choices=java.util.Arrays.asList(new Match("ALL THE TIME","Artist A",180,"[00:01]Test",true,50,true),
                 new Match("ALL THE TIME","Artist B",181,"[00:01]Demo",true,49,true));
             view.lyricsChanged();tap(view,"Bản khác");render(view,"choices");
-            tap(view,"Quay lại");tap(view,"Thu gọn");render(view,"caption");
+            tap(view,"Quay lại");field(view,"title","Đường về dưới ánh trăng");tap(view,"Thu gọn");render(view,"caption");
         }finally{view.destroy();}
     }
     @Test public void topicAndAmbiguousResults() throws Exception {
