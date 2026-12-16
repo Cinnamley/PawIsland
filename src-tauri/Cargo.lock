@@ -2417,6 +2417,7 @@ dependencies = [
  "image",
  "rustfft",
  "serde",
+ "serde_json",
  "sysinfo",
  "tauri",
  "tauri-build",
