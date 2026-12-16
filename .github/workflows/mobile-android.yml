@@ -44,10 +44,18 @@ jobs:
         run: |
           javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrclib.java tests/LrclibSmoke.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
-      - name: Build debug APK
+      - name: Build and verify both APKs
         run: |
-          gradle --no-daemon :app:assembleDebug :app:testDebugUnitTest --stacktrace
+          gradle --no-daemon :app:assembleDebug :app:assemblePreview :app:testDebugUnitTest --stacktrace
           apk=app/build/outputs/apk/debug/app-debug.apk
+          preview=app/build/outputs/apk/preview/app-preview.apk
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          "$sdk/apksigner" verify "$apk"
+          "$sdk/apksigner" verify "$preview"
+          "$sdk/aapt2" dump badging "$preview" > /tmp/preview-info
+          grep -F "package: name='com.cinnamley.pawisland.preview'" /tmp/preview-info
+          grep -F "launchable-activity: name='com.cinnamley.pawisland.MainActivity'" /tmp/preview-info
+          unzip -p "$preview" assets/shark.json | cmp - ../src/shark.json
           unzip -p "$apk" assets/shark.json | cmp - ../src/shark.json
           ! unzip -Z1 "$apk" | grep -E "^assets/.*\.(js|html)$"
       - uses: actions/upload-artifact@v4
@@ -60,4 +68,9 @@ jobs:
         with:
           name: PawIsland-Android-debug
           path: mobile/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-Android-preview
+          path: mobile/app/build/outputs/apk/preview/app-preview.apk
           if-no-files-found: error

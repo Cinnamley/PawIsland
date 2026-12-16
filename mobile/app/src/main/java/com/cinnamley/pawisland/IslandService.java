@@ -61,7 +61,7 @@ public final class IslandService extends Service {
         PendingIntent stop = PendingIntent.getService(this, 2, new Intent(this,IslandService.class).setAction("stop"),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this,"island")
-                .setSmallIcon(com.cinnamley.pawisland.R.drawable.ic_paw).setContentTitle("PawIsland đang nổi")
+                .setSmallIcon(com.cinnamley.pawisland.R.drawable.ic_paw).setContentTitle(getApplicationInfo().loadLabel(getPackageManager())+" đang nổi")
                 .setContentText("Chạm để mở cài đặt").setContentIntent(open).setOngoing(true)
                 .addAction(new Notification.Action.Builder(null,"Tắt đảo",stop).build()).build();
         startForeground(10,n);

@@ -2,6 +2,12 @@
 
 Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói 15 lớp nhân vật từ `src/shark.json` của phiên bản PC.
 
+## Cài bản thử song song
+
+Nếu đang dùng APK debug cũ, chọn **PawIsland Preview**. Bản này có mã ứng dụng riêng, cài cạnh PawIsland. Tắt đảo cũ trước khi bật đảo mới để tránh hai lớp điều khiển. Cấp quyền lại cho Preview và chọn đúng **PawIsland Preview · Media**. Cấu hình, thư viện và quyền của hai bản độc lập. Không cần gỡ PawIsland cũ.
+
+APK debug từ các lượt dựng khác nhau có thể dùng chữ ký khác nhau. Chỉ cài đè khi cùng mã ứng dụng và cùng chữ ký. Gỡ ứng dụng sẽ xóa thiết lập và các tệp riêng đã nạp trong bản đó.
+
 ## Bắt đầu
 
 Trong Giao diện, kéo “Độ trong suốt của nền” từ 0% đến 100%. Mặc định 40%. Ở 100%, nền đảo được ẩn, giữ chữ, nhân vật, điều khiển và vòng camera. Màn hình cài đặt dùng hình nền hệ thống với lớp phủ tối.
@@ -60,7 +66,7 @@ Dùng Java 17, Android SDK 35 và Gradle 8.9 từ thư mục gốc.
 
 ```sh
 cd mobile
-gradle :app:assembleDebug :app:testDebugUnitTest
+gradle :app:assembleDebug :app:assemblePreview :app:testDebugUnitTest
 ```
 
 GitHub Actions đóng gói APK thử nghiệm từ nhánh mobile và lưu ảnh kiểm thử các màn hình native. Bản Android chưa hỗ trợ nguồn AI, khay tệp và số liệu hệ thống của Windows.
