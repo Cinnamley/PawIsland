@@ -17,7 +17,7 @@ public final class MainActivity extends Activity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView overlayStatus, mediaStatus, startButton, focusStatus, importStatus;
     private IslandView preview;
-    private TextView audioStatus;
+    private TextView audioStatus,timingStatus;
     private Switch spectrum;
     private static final int AUDIO=22;
     private Focus focus;
@@ -86,6 +86,8 @@ public final class MainActivity extends Activity {
         LinearLayout music=card(page);
         section(music,"Nhạc đang phát");
         mediaStatus = Ui.text(this,"",14,Ui.MUTED,false); music.addView(mediaStatus);
+        timingStatus=Ui.text(this,"",14,Ui.ACCENT,false);
+        music.addView(timingStatus);
         Ui.gap(music,8);
         music.addView(Ui.button(this,"Cấp quyền truy cập media",() -> new AlertDialog.Builder(this)
                 .setTitle("Quyền truy cập thông báo")
@@ -101,6 +103,15 @@ public final class MainActivity extends Activity {
         online.setOnCheckedChangeListener((button,on)->placement.edit().putBoolean("lrclib",on).apply());
         music.addView(online);
         music.addView(Ui.text(this,"Gửi tên bài và nghệ sĩ đến LRCLIB khi chưa có tệp LRC trên máy.",13,Ui.MUTED,false));
+        Switch words=new Switch(this);
+        words.setText("Tìm mốc từng từ trên Lastwave");
+        words.setTextColor(Ui.INK);
+        words.setMinHeight(Ui.dp(this,48));
+        words.setChecked(placement.getBoolean("lastwave",false));
+        words.setOnCheckedChangeListener((button,on)->placement.edit().putBoolean("lastwave",on).apply());
+        music.addView(words);
+        music.addView(Ui.text(this,"Khi chưa có LRC trên máy, gửi tên bài, nghệ sĩ và thời lượng đến Lastwave (clashgram.org). Tùy bài có mốc từng từ hoặc từng dòng.",13,Ui.MUTED,false));
+        Ui.gap(music,8);
         spectrum=new Switch(this);
         spectrum.setText("Sóng nhạc theo âm thanh hệ thống");
         spectrum.setTextColor(Ui.INK);
@@ -118,11 +129,13 @@ public final class MainActivity extends Activity {
         music.addView(Ui.text(this,"Android yêu cầu quyền micrô để hiển thị phổ âm thanh đầu ra. PawIsland không thu từ micrô hay lưu âm thanh.",13,Ui.MUTED,false));
         audioStatus=Ui.text(this,"",14,Ui.ACCENT,false);
         music.addView(audioStatus);
+        Ui.gap(music,8);
+        music.addView(Ui.text(this,"Trong Giao diện, bật Theo nhạc để pet nhún theo bass và chọn bộ lọc ánh sáng. Khi xem video, giữ một dòng lời đúng lúc nghe câu đó để căn lại.",13,Ui.MUTED,false));
         Ui.gap(music,10);
         music.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); music.addView(importStatus);
         Ui.gap(page,14);
-        page.addView(Ui.text(this,"0.3.1 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.4.0 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
         if(state==null&&getIntent().getBooleanExtra("pickLrc",false))scroll.post(this::pickLyrics);
     }
@@ -173,7 +186,10 @@ public final class MainActivity extends Activity {
         audioStatus.setText(!spectrum.isChecked()?"Sóng nhạc đang tắt":!IslandService.running?"Hãy bật đảo nổi":state.isEmpty()?"Đang chờ phát nhạc":state);
         overlayStatus.setText(Settings.canDrawOverlays(this) ? "Quyền hiển thị: Đã cấp" : "Quyền hiển thị: Chưa cấp");
         startButton.setText(IslandService.running ? "Tắt đảo nổi" : "Bật đảo nổi");
-        mediaStatus.setText(mediaGranted() ? "Truy cập media: Đã cấp" : "Truy cập media: Chưa cấp");
+        boolean granted=mediaGranted();
+        timingStatus.setVisibility(granted?View.VISIBLE:View.GONE);
+        if(granted)timingStatus.setText(preview.timingStatus());
+        mediaStatus.setText(granted ? "Truy cập media: Đã cấp" : "Truy cập media: Chưa cấp");
         preview.refresh();
     }
     private void toggleOverlay() {

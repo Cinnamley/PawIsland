@@ -7,11 +7,9 @@ import org.json.*;
 
 final class TrackLyrics {
     private final SharedPreferences local,settings;
-    private final ExecutorService worker=Executors.newSingleThreadExecutor();
+    private final ExecutorService worker=Executors.newFixedThreadPool(2);
     private static final android.util.LruCache<String,List<Match>> cache=new android.util.LruCache<>(8);
-    private String lastKey="",lastFile="",lastPick="";
-    private long lastDuration;
-    private boolean lastEnabled;
+    private String lastKey="",lastFile="",lastPick="",cacheKey="";
     private volatile int generation;
     private final IslandView owner;
     List<Lrc.Line> lines=Collections.emptyList();
@@ -25,80 +23,121 @@ final class TrackLyrics {
         settings=view.getContext().getSharedPreferences("placement",0);
     }
     void nudge(int ms){
-        shift=Math.max(-10000,Math.min(10000,ms));
+        shift=Math.max(-120000,Math.min(120000,ms));
         local.edit().putInt("shift:"+lastKey,shift).apply();
     }
-    void retry(){cache.remove(lastKey+"\n"+lastDuration);lastKey="";owner.refresh();}
+    void retry(){cache.remove(cacheKey);cacheKey="";owner.refresh();}
     void destroy(){generation++;worker.shutdownNow();}
     void select(Match choice){
-        lastPick=choice.artist+"\n"+choice.title+"\n"+choice.seconds;
+        lastPick=choice.pick();
         local.edit().putString("pick:"+lastKey,lastPick).apply();
         int id=++generation;
-        worker.execute(()->apply(choice.raw,choice.artist,id));
+        worker.execute(()->apply(choice.raw,choice.source(),choice.parsed,id));
     }
     void update(String key,String title,String artist,long duration){
         String file=key.equals(local.getString("track",""))?local.getString("raw",""):"";
-        boolean online=settings.getBoolean("lrclib",false);
+        boolean lrc=settings.getBoolean("lrclib",false),word=settings.getBoolean("lastwave",false);
         String selected=local.getString("pick:"+key,"");
-        if(lastPick.equals(selected)&&key.equals(lastKey)&&lastFile.equals(file)&&online==lastEnabled&&lastDuration==duration)return;
-        localFile=!file.isEmpty();
-        lastPick=selected;lastKey=key;lastDuration=duration;lastFile=file;lastEnabled=online;
+        String lookupKey=key+"\n"+(file.isEmpty()?duration+"|"+lrc+"|"+word:"local");
+        // Adjustment can be made by either the preview or the overlay.
         shift=local.getInt("shift:"+key,0);
+        if(lastPick.equals(selected)&&cacheKey.equals(lookupKey)&&lastFile.equals(file))return;
+        localFile=!file.isEmpty();
+        lastPick=selected;lastKey=key;lastFile=file;cacheKey=lookupKey;
         int id=++generation;
         choices=Collections.emptyList();lines=Collections.emptyList();plain=false;owner.post(owner::lyricsChanged);
         if(key.isEmpty()){message="Phát nhạc để đồng bộ lời";return;}
         if(!file.isEmpty()){
-            message="Đang mở lời…";worker.execute(()->apply(file,"LRC trên máy",id));return;
+            message="Đang mở lời…";worker.execute(()->apply(file,"LRC trên máy",null,id));return;
         }
-        if(!online){message="Bật LRCLIB trong Nhạc đang phát";return;}
-        message="Đang tìm lời trên LRCLIB…";
-        worker.execute(()->lookup(id,key,title,artist,duration));
+        if(!lrc&&!word){message="Bật nguồn lời trong Nhạc đang phát";return;}
+        message="Đang tìm lời đồng bộ…";
+        List<Match> existing=cache.get(lookupKey);
+        Lookup search=new Lookup(id,lookupKey,selected,lrc&&word?2:1);
+        if(existing!=null){
+            worker.execute(()->search.publish(existing,true));
+            return;
+        }
+        if(word)worker.execute(()->search.words(title,artist,duration));
+        if(lrc)worker.execute(()->search.lrclib(title,artist,duration));
     }
-    private void lookup(int id,String key,String title,String by,long duration){
-        if(id!=generation)return;
-        String cacheKey=key+"\n"+duration;
-        List<Match> found=cache.get(cacheKey);
-        if(found==null){
+    // Independent requests let the first usable result appear without waiting on
+    // another provider. A manual choice or track change invalidates both jobs.
+    private final class Lookup {
+        final int id;
+        final String key,saved;
+        final Map<String,Match> all=new LinkedHashMap<>();
+        int pending;
+        boolean success;
+        Lookup(int id,String key,String saved,int pending){
+            this.id=id;this.key=key;this.saved=saved;this.pending=pending;
+        }
+        void words(String title,String by,long duration){
+            if(id!=generation||!settings.getBoolean("lastwave",false))return;
+            Map<String,Match> pool=new LinkedHashMap<>();
+            String[] pair=Match.pairs(title,by).get(0);
+            boolean ok=false;
+            try{
+                Lastwave.collect(pool,Lastwave.fetch(pair[0],pair[1],duration),title,by,duration);
+                ok=true;
+            }catch(Exception ignored){}
+            finish(pool,ok);
+        }
+        void lrclib(String title,String by,long duration){
+            if(id!=generation)return;
             Map<String,Match> pool=new LinkedHashMap<>();
             List<String[]> variants=Match.pairs(title,by);
             String clean=Match.clean(title);
             if(!Match.artist(by).isEmpty())variants.add(new String[]{clean,""});
-            boolean success=false;
+            boolean ok=false;
             for(int i=0;i<=variants.size();i++){
-                if(id!=generation)return;
+                if(id!=generation||!settings.getBoolean("lrclib",false))return;
                 try{
                     String[] pair=i<variants.size()?variants.get(i):null;
                     String json=pair==null?Lrclib.search(clean):Lrclib.track(pair[0],pair[1]);
                     Match.collect(pool,json,title,by,duration);
-                    success=true;
+                    ok=true;
                     Match good=Match.automatic(Match.rank(pool));
-                    if(good!=null&&good.synced&&!Match.artist(by).isEmpty())break;
+                    if(good!=null&&good.synced&&!Match.artist(by).isEmpty()
+                        &&(saved.isEmpty()||saved.endsWith("\nLastwave")||pool.values().stream().anyMatch(m->m.pick().equals(saved))))break;
                 }catch(Exception ignored){}
             }
-            if(!success){notice(id,"Không kết nối được LRCLIB");return;}
-            found=Match.rank(pool);
-            if(!found.isEmpty())cache.put(cacheKey,found);
+            finish(pool,ok);
         }
-        final List<Match> result=found;
-        owner.post(()->{if(id==generation)choices=result;});
-        Match best=Match.automatic(found);
-        String saved=local.getString("pick:"+key,"");
-        for(Match row:found)if(saved.equals(row.artist+"\n"+row.title+"\n"+row.seconds))best=row;
-        if(best==null){notice(id,found.isEmpty()?"Chưa tìm thấy lời":"Chọn đúng bản thu");return;}
-        apply(best.raw,best.artist,id);
+        synchronized void finish(Map<String,Match> found,boolean ok){
+            if(id!=generation)return;
+            all.putAll(found);success|=ok;
+            boolean done=--pending==0;
+            if(done&&!success){notice(id,"Không kết nối được nguồn lời");return;}
+            List<Match> result=Match.rank(all);
+            if(done&&!result.isEmpty())cache.put(key,result);
+            publish(result,done);
+        }
+        void publish(List<Match> result,boolean done){
+            if(id!=generation)return;
+            Match best=Match.automatic(result);
+            for(Match row:result)if(saved.equals(row.pick()))best=row;
+            if(!done&&(best==null||!best.synced||!saved.isEmpty()&&!best.pick().equals(saved)))return;
+            owner.post(()->{if(id==generation)choices=result;});
+            if(best==null){
+                notice(id,result.isEmpty()?"Chưa tìm thấy lời":"Chọn đúng bản thu");
+                return;
+            }
+            apply(best.raw,best.source(),best.parsed,id);
+        }
     }
     private void notice(int id,String text){
-        owner.post(()->{if(id==generation){message=text;owner.lyricsChanged();}});
+        owner.post(()->{if(id==generation){lines=Collections.emptyList();message=text;owner.lyricsChanged();}});
     }
-    private void apply(String raw,String source,int id){
+    private void apply(String raw,String source,List<Lrc.Line> ready,int id){
         if(id!=generation)return;
-        List<Lrc.Line> parsed=Lrc.parse(raw);
+        List<Lrc.Line> parsed=ready==null?Lrc.parse(raw):ready;
         boolean untimed=parsed.isEmpty();
         if(untimed)for(String row:raw.split("\\R"))if(!row.trim().isEmpty())parsed.add(new Lrc.Line(0,row));
+        String status=source+(untimed?" · Chữ":Lrc.hasWords(parsed)?" · Từng từ":" · Theo dòng");
         owner.post(()->{
             if(id!=generation)return;
-            lines=parsed;plain=untimed;
-            message=source+(plain?" · Chữ":Lrc.hasWords(parsed)?" · Từng từ":" · Theo dòng");
+            lines=parsed;plain=untimed;message=status;
             owner.lyricsChanged();
         });
     }

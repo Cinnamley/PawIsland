@@ -17,8 +17,8 @@ final class OutputSpectrum {
     private int hz;
     private boolean running;
     static volatile String status="";
-    static volatile int[] latest;
-    static volatile long sampled;
+    private Rhythm rhythm;
+    static volatile Rhythm.Frame latest;
 
     OutputSpectrum(Context c){
         context=c;
@@ -48,16 +48,16 @@ final class OutputSpectrum {
                 if(effect.setCaptureSize(size)!=Visualizer.SUCCESS || effect.setEnabled(true)!=Visualizer.SUCCESS)
                     throw new IllegalStateException();
                 fft=new byte[size];
+                rhythm=new Rhythm();
                 hz=effect.getSamplingRate()/1000;
                 if(hz<=0)throw new IllegalStateException();
             }
             if(effect.getFft(fft)!=Visualizer.SUCCESS)throw new IllegalStateException();
-            int[] bands=Bands.levels(fft,hz);
+            Rhythm.Frame frame=rhythm.sample(fft,hz,SystemClock.elapsedRealtime());
             boolean signal=false;
-            for(int level:bands)if(level>0){signal=true;break;}
+            for(int level:frame.levels)if(level>0){signal=true;break;}
             status=signal?"Đang nhận sóng nhạc":"Chưa có tín hiệu âm thanh";
-            latest=bands;
-            sampled=SystemClock.elapsedRealtime();
+            latest=frame;
             worker.postDelayed(thisRead,33);
         }catch(RuntimeException error){
             release();

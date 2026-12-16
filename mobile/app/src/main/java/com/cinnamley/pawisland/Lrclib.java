@@ -15,16 +15,19 @@ final class Lrclib {
             (artist.isEmpty()?"":"&artist_name="+URLEncoder.encode(artist,"UTF-8")));
     }
     private static String fetch(String params) throws IOException {
+        return request("https://lrclib.net/api/search?",params);
+    }
+    static String request(String endpoint,String params) throws IOException {
         if(params.length()>3500)throw new IOException("Query too long");
-        URL url=new URL("https://lrclib.net/api/search?"+params);
+        URL url=new URL(endpoint+params);
         HttpsURLConnection connection=(HttpsURLConnection)url.openConnection();
         try {
             connection.setInstanceFollowRedirects(false);
             connection.setConnectTimeout(4500);
-            connection.setReadTimeout(6000);
+            connection.setReadTimeout(9000);
             connection.setRequestProperty("Accept","application/json");
             connection.setRequestProperty("User-Agent","PawIsland Android (https://github.com/Cinnamley/PawIsland)");
-            if(connection.getResponseCode()!=200)throw new IOException("LRCLIB unavailable");
+            if(connection.getResponseCode()!=200)throw new IOException("Lyrics unavailable");
             try(InputStream in=connection.getInputStream(); ByteArrayOutputStream out=new ByteArrayOutputStream()){
                 byte[] buffer=new byte[8192];
                 int n;

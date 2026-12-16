@@ -17,17 +17,20 @@ final class Lrc {
         final long time; final String text;
         final ArrayList<Integer> chars=new ArrayList<>();
         final ArrayList<Long> starts=new ArrayList<>();
+        final ArrayList<Long> stops=new ArrayList<>();
         boolean explicit;
-        long end;
+        long cutoff=-1;
+        long end,hideAt;
         Line(long time,String text){this.time=time;this.text=text;}
         // Wallpaper Cin weights longer words, CJK and punctuation when only line times exist.
         void prepare(long next){
             if(text.isEmpty())return;
             if(explicit){
-                end=Math.min(next,starts.get(starts.size()-1)+750);
+                long last=starts.get(starts.size()-1);
+                end=Math.min(next,cutoff>last?cutoff:last+750);
                 return;
             }
-            chars.clear();starts.clear();
+            chars.clear();starts.clear();stops.clear();
             Matcher words=TOKEN.matcher(text);
             double weight=0;
             while(words.find()){
@@ -51,6 +54,7 @@ final class Lrc {
             while(i+1<starts.size()&&starts.get(i+1)<=pos)i++;
             int from=chars.get(i),to=i+1<chars.size()?chars.get(i+1):text.length();
             long until=i+1<starts.size()?starts.get(i+1):end;
+            if(i<stops.size())until=Math.min(until,stops.get(i));
             return from+(to-from)*Math.min(1f,(pos-starts.get(i))/(float)Math.max(1,until-starts.get(i)));
         }
     }
@@ -79,7 +83,10 @@ final class Lrc {
                     int at=words.start()-removed;
                     removed+=words.end()-words.start();
                     long start=stamp(words)+offset+raw-first;
-                    if(at>=lyric.length())break;
+                    if(at>=lyric.length()){
+                        if(!line.starts.isEmpty()&&start>line.starts.get(line.starts.size()-1))line.cutoff=start;
+                        break;
+                    }
                     if(!line.starts.isEmpty()&&start<line.starts.get(line.starts.size()-1))break;
                     line.chars.add(at);line.starts.add(start);
                 }
@@ -87,21 +94,49 @@ final class Lrc {
                 lines.add(line);
             }
         }
-        lines.sort(Comparator.comparingLong(line->line.time));
-        for(int i=0;i<lines.size();i++){
-            Line l=lines.get(i);
-            l.prepare(i+1<lines.size()?lines.get(i+1).time:l.time+5200);
-        }
+        prepare(lines);
         return lines;
     }
 
-    static String active(List<Line> lines, long position) {
+    static void prepare(List<Line> lines){
+        lines.sort(Comparator.comparingLong(line->line.time));
+        for(int i=0;i<lines.size();i++){
+            Line l=lines.get(i);
+            long next=i+1<lines.size()?lines.get(i+1).time:Long.MAX_VALUE/4;
+            l.prepare(next);
+            // Keep the window stable across breaths. Release its touch area in long breaks.
+            long hold=l.cutoff>l.time?l.cutoff:Math.max(l.time+5000,l.end+1800);
+            l.hideAt=next-hold<3000?next:hold;
+        }
+    }
+
+    // Announce a line just before the onset, but never advance a word or a silent cue.
+    static int displayIndex(List<Line> lines,long position){
+        int index=indexAt(lines,position);
+        if(index+1<lines.size()){
+            Line next=lines.get(index+1);
+            if(!next.text.isEmpty()&&next.time-position<=300 &&
+                (index<0||lines.get(index).text.isEmpty()||lines.get(index).end<=position))return index+1;
+        }
+        return index;
+    }
+
+    static boolean visible(Line line,long position){
+        return !line.text.isEmpty()&&position<line.hideAt;
+    }
+
+    static int indexAt(List<Line> lines,long position){
         int lo = 0, hi = lines.size() - 1, best = -1;
         while (lo <= hi) {
             int mid = (lo + hi) >>> 1;
             if (lines.get(mid).time <= position) { best = mid; lo = mid + 1; }
             else hi = mid - 1;
         }
-        return best < 0 ? "" : lines.get(best).text;
+        return best;
+    }
+
+    static String active(List<Line> lines,long position){
+        int best=indexAt(lines,position);
+        return best<0?"":lines.get(best).text;
     }
 }
