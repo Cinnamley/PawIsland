@@ -1005,7 +1005,8 @@ final class IslandView extends FrameLayout {
         if(page==LYRICS&&open&&(rows[2]==null||!timed||browse>=0))return;
         textPending=true;
         if(timed&&motion()&&(rows[2]!=null||captionView!=null&&!caption.isEmpty()))
-            postOnAnimation(textTick);
+            // Prevent a second callback in the same frame on a coarse uptime clock.
+            postOnAnimationDelayed(textTick,1);
         else postDelayed(textTick,timed?55:200);
     }
     private final Runnable textTick=new Runnable(){

@@ -60,6 +60,15 @@ public class CameraTest {
             assertEquals(d.cx,placed.x+placed.width/2,1);
             child(v,"Mở đảo").performClick();idle(450);
             assertNotEquals(0,placed.getFitInsetsTypes());
+            long now=SystemClock.uptimeMillis();
+            for(int i=0;i<=2;i++){
+                MotionEvent e=MotionEvent.obtain(now,now+50*i,i==0?MotionEvent.ACTION_DOWN:
+                    i==1?MotionEvent.ACTION_MOVE:MotionEvent.ACTION_UP,v.getWidth()*.35f,v.getHeight()*(.16f-.07f*i),0);
+                v.dispatchTouchEvent(e);e.recycle();
+            }
+            idle(300);assertTrue(v.atCamera());
+            child(v,"Mở mini").performClick();idle(450);
+            child(v,"Mở đảo").performClick();idle(450);
             v.alignCamera();idle(250);
             assertEquals(0,placed.getFitInsetsTypes());assertEquals(width,placed.width);
         }finally{wm.removeViewImmediate(v);v.destroy();}

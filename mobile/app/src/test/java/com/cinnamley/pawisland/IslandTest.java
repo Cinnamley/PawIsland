@@ -173,6 +173,10 @@ public class IslandTest {
             var f=IslandView.class.getDeclaredField("lyrics");f.setAccessible(true);
             ((TrackLyrics)f.get(v)).lines=Lrc.parse("[00:01]Đầu bài\n[00:10]Giữa bài");
             v.lyricsChanged();render(v,"long-title");
+            // A record swipe cancels the tap on the cover even if skipping is unavailable.
+            gesture(v,MotionEvent.ACTION_DOWN,.25f,.40f);
+            gesture(v,MotionEvent.ACTION_MOVE,.15f,.40f);
+            gesture(v,MotionEvent.ACTION_UP,.09f,.40f);
             Timeline seek=(Timeline)child(v,"Tua nhạc");
             assertFalse(seek.isEnabled());seek.setEnabled(true);
             TextView lyric=null;

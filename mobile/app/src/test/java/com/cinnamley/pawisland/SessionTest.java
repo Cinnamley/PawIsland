@@ -1,7 +1,8 @@
 package com.cinnamley.pawisland;
 
 import android.content.*;
-import android.os.SystemClock;
+import org.robolectric.shadows.ShadowSystemClock;
+import java.time.Duration;
 import android.provider.Settings;
 import org.junit.*;
 import org.junit.runner.RunWith;
@@ -14,6 +15,7 @@ import static org.junit.Assert.*;
 public class SessionTest {
     private final String a="music\nGió\nAn\nMột",b="music\nGió\nAn\nHai";
     private Context app;
+    private static void advance(int ms){ShadowSystemClock.advanceBy(Duration.ofMillis(ms));}
     @Before public void setup(){
         app=RuntimeEnvironment.getApplication();
         app.getSharedPreferences("lyrics",0).edit().clear().commit();
@@ -55,11 +57,11 @@ public class SessionTest {
     @Test public void focusSurvivesRecreationAndPause(){
         Focus focus=new Focus(app);focus.start(15);
         assertEquals("15:00",focus.label());
-        SystemClock.sleep(60000);focus.toggle();
+        advance(60000);focus.toggle();
         assertEquals("14:00",focus.label());assertTrue(focus.paused());
-        SystemClock.sleep(90000);focus=new Focus(app);
+        advance(90000);focus=new Focus(app);
         assertEquals("14:00",focus.label());assertEquals(1f/15,focus.progress(),.001f);
-        focus.toggle();SystemClock.sleep(840000);
+        focus.toggle();advance(840000);
         assertEquals("Hoàn thành!",focus.label());
         focus.reset();assertFalse(focus.started());
     }
@@ -73,7 +75,7 @@ public class SessionTest {
         assertFalse(SleepTimer.arm(null,false,15));
         assertTrue(SleepTimer.arm(null,true,15));
         assertTrue(SleepTimer.armed());assertEquals(900000,SleepTimer.left());
-        SystemClock.sleep(901000);
+        advance(901000);
         assertEquals(0,SleepTimer.left());
         assertNull(SleepTimer.expire());assertFalse(SleepTimer.armed());
     }
