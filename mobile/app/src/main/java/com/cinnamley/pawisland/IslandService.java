@@ -12,9 +12,13 @@ public final class IslandService extends Service {
     private WindowManager wm;
     private IslandView island;
     private OutputSpectrum spectrum;
+    private EdgeLights edges;
     static boolean running;
     private static boolean inSettings;
     private static IslandService current;
+    static void alignCamera(){
+        if(current!=null&&current.island!=null)current.island.alignCamera();
+    }
     static void settingsVisible(boolean visible){
         inSettings=visible;
         if(current!=null&&current.island!=null){
@@ -27,6 +31,7 @@ public final class IslandService extends Service {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
             if (island != null) island.refresh();
             if(spectrum!=null)spectrum.sync();
+            if(edges!=null)edges.sync(!inSettings);
             handler.postDelayed(this, 500);
         }
     };
@@ -54,33 +59,31 @@ public final class IslandService extends Service {
                     WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT);
             lp.gravity = Gravity.TOP | Gravity.LEFT;
-            if(Build.VERSION.SDK_INT>=28)
-                lp.layoutInDisplayCutoutMode=WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
-            if(Build.VERSION.SDK_INT>=30){
-                lp.setFitInsetsTypes(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                lp.setFitInsetsIgnoringVisibility(true);
-            }
+            OverlayWindow.fit(lp,island.atCamera());
             island.setAlpha(0f);
             try { wm.addView(island,lp); }
             catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
             current=this;settingsVisible(inSettings);
             spectrum=new OutputSpectrum(this);
+            edges=new EdgeLights(this);
             running = true; handler.post(tick);
             getSharedPreferences("placement",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
         }
         return START_NOT_STICKY;
     }
     private final SharedPreferences.OnSharedPreferenceChangeListener changes=(prefs,key)->{
-        if(island!=null)island.resize();
+        if(island!=null&&!"spectrum".equals(key)&&!"lastwave".equals(key)&&!"lrclib".equals(key)&&!"edgeLight".equals(key))
+            island.placementChanged();
     };
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
-        if(island!=null)island.post(island::resize);
+        if(island!=null)island.post(island::placementChanged);
     }
     @Override public void onDestroy() {
         getSharedPreferences("placement",MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(changes);
         handler.removeCallbacksAndMessages(null);
         if(current==this)current=null;
+        if(edges!=null)edges.close();
         if(spectrum!=null)spectrum.close();
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }
         if (island != null) island.destroy(); island = null; running = false;

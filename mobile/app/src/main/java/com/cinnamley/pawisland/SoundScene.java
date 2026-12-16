@@ -22,11 +22,15 @@ final class SoundScene {
     float kick,bass,voice,air,side;
     private Shader glow,veil;
     ColorFilter tone;
+    static int primary(int choice,int accent){return choice==0?accent:LIGHTS[choice][0];}
+    static int secondary(int choice,int accent){return choice==0?accent:LIGHTS[choice][1];}
+    int first(){return first;}
+    int second(){return second;}
     void configure(int choice,int accent){
         if(choice==filter&&theme==accent)return;
         filter=choice;theme=accent;
-        first=choice==0?accent:LIGHTS[choice][0];
-        second=choice==0?accent:LIGHTS[choice][1];
+        first=primary(choice,accent);
+        second=secondary(choice,accent);
         tone=choice==0?null:new ColorMatrixColorFilter(TONES[choice]);
         glow=new RadialGradient(0,0,1,first,first&0xffffff,Shader.TileMode.CLAMP);
         veil=new LinearGradient(0,0,0,130,second,second&0xffffff,Shader.TileMode.CLAMP);

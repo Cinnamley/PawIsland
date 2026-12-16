@@ -79,8 +79,8 @@ final class PetView {
         brush.setColorFilter(sound.tone);
         t+=dt*speed;
         joy+=((now<happyUntil?1:0)-joy)*(1-(float)Math.exp(-dt*12));
-        float beat=bounce.step(sound.kick*28+sound.bass*7,310,21,dt);
-        float rock=sway.step(sound.side*sound.kick*5,175,14,dt);
+        float beat=bounce.step(sound.kick*42+sound.bass*11,310,21,dt);
+        float rock=sway.step(sound.side*sound.kick*6.5f,175,14,dt);
         if(t>=glanceAt){
             restX=random.nextFloat()-.5f;restY=(random.nextFloat()-.5f)*.6f;
             glanceAt=t+1.8f+random.nextFloat()*2.2f;
@@ -92,8 +92,8 @@ final class PetView {
         float trailing=hair.step(-tilt*.48f-head.v*.06f,52,6.6f,dt);
         float lag=hood.step(-head.v*.045f+breath*.45f,112,9.4f,dt);
         stroke*=(float)Math.exp(-dt*3.5f);
-        float lift=nod.step(breath*6+beat-joy*11+gy*15,95,11,dt);
-        float flick=sin(t*18)*Math.max(0,sin(t*1.4f)-.86f)*32+joy*6+sound.air*5+sound.kick*9;
+        float lift=nod.step(breath*6+beat-joy*22+gy*15,95,11,dt);
+        float flick=sin(t*18)*Math.max(0,sin(t*1.4f)-.86f)*32+joy*6+sound.air*5+sound.kick*12;
         c.save();c.translate(x,bottom-width*966/1056);c.scale(width/1056,width/1056);
         swivel(c,"back_hair",530,380,tilt*.62f+trailing);
         c.save();c.scale(1,1-breath*.009f+beat*.0005f,530,966);

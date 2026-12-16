@@ -1,0 +1,186 @@
+package com.cinnamley.pawisland;
+
+import android.app.Activity;
+import android.content.SharedPreferences;
+import android.graphics.*;
+import android.os.*;
+import android.view.*;
+import android.widget.FrameLayout;
+import java.io.*;
+import java.util.concurrent.TimeUnit;
+import org.junit.*;
+import org.junit.runner.RunWith;
+import org.robolectric.*;
+import org.robolectric.annotation.*;
+import org.robolectric.shadows.ShadowBuild;
+import static org.junit.Assert.*;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk=34,qualifiers="w390dp-h844dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class CameraTest {
+    @Test public void lensOriginAndStatusBar(){
+        ShadowBuild.setModel("SM-A566B");
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        SharedPreferences prefs=a.getSharedPreferences("placement",0);
+        assertTrue(OverlayWindow.enabled(prefs));
+        assertNotNull(OverlayWindow.camera(a,prefs));
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams();
+        assertTrue(OverlayWindow.fit(lp,true));
+        assertEquals(0,lp.getFitInsetsTypes());
+        assertEquals(WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS,lp.layoutInDisplayCutoutMode);
+        assertTrue((lp.flags&WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)!=0);
+        assertFalse(OverlayWindow.fit(lp,true));
+        assertTrue(OverlayWindow.fit(lp,false));
+        assertEquals(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout(),lp.getFitInsetsTypes());
+        assertEquals(0,lp.flags&WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
+        prefs.edit().putBoolean("cameraDock",false).apply();
+        assertNull(OverlayWindow.camera(a,prefs));
+    }
+    @Test public void overlayAttachmentKeepsLensOnTheSamePixel(){
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        SharedPreferences prefs=a.getSharedPreferences("placement",0);
+        prefs.edit().putBoolean("cameraDock",true).putInt("y",94).putInt("cameraGap",32).apply();
+        IslandView v=new IslandView(a,false,null);
+        WindowManager wm=a.getWindowManager();
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(300,100,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,PixelFormat.TRANSLUCENT);
+        lp.gravity=Gravity.TOP|Gravity.LEFT;
+        OverlayWindow.fit(lp,true);
+        wm.addView(v,lp);
+        try{
+            idle(350);
+            CameraDock d=OverlayWindow.camera(a,prefs);
+            WindowManager.LayoutParams placed=(WindowManager.LayoutParams)v.getLayoutParams();
+            assertEquals(0,placed.y);assertEquals(d.cx,placed.x+placed.width/2,1);
+            int width=placed.width;
+            child(v,"Mở mini").performClick();idle(450);
+            assertTrue(placed.width>width);assertEquals(0,placed.y);
+            assertEquals(d.cx,placed.x+placed.width/2,1);
+            child(v,"Mở đảo").performClick();idle(450);
+            assertNotEquals(0,placed.getFitInsetsTypes());
+            v.alignCamera();idle(250);
+            assertEquals(0,placed.getFitInsetsTypes());assertEquals(width,placed.width);
+        }finally{wm.removeViewImmediate(v);v.destroy();}
+    }
+    @Test public void screenshotAndReportedCutout(){
+        CameraDock fallback=new CameraDock(945,2.5f,88,0,0,0,0,0);
+        assertEquals(472,fallback.cx);
+        assertEquals(47,fallback.cy*fallback.density,2);
+        assertTrue(fallback.upper*fallback.density>=87);
+        assertTrue(fallback.body(false)*fallback.density<145);
+        CameraDock known=new CameraDock(1080,2.75f,102,538,55,45,0,0);
+        assertEquals(55,known.cy*known.density,1);
+        assertEquals(22.5f,known.radius*known.density,.1f);
+        assertTrue(known.upper>=known.bar);
+        for(float scale:new float[]{2,2.25f,2.625f,2.75f,3,3.5f})
+        for(int trim:new int[]{-14,0,14})
+        for(int radius:new int[]{-4,0,5})
+        for(boolean mini:new boolean[]{false,true})
+        for(boolean caption:new boolean[]{false,true}){
+            CameraDock d=new CameraDock(1080,scale,101,540,54,43,trim,radius);
+            int width=d.width(mini,caption);
+            assertTrue(d.x(width)>=0);
+            assertTrue(d.x(width)+width*scale<=1081);
+            assertEquals(d.cx,d.x(width)+width*scale/2,1);
+            assertTrue(d.cy>=d.radius+2);
+            assertTrue(d.upper>=d.cy+d.radius);
+            assertTrue(d.height(mini,caption)>d.upper);
+        }
+    }
+    private static View child(IslandView view,String name){
+        for(int i=0;i<view.getChildCount();i++)
+            if(name.equals(view.getChildAt(i).getContentDescription()))return view.getChildAt(i);
+        throw new AssertionError("Missing "+name);
+    }
+    private static void idle(int ms){
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(ms,TimeUnit.MILLISECONDS);
+    }
+    private static void render(IslandView view,String name)throws Exception{
+        Bitmap b=Bitmap.createBitmap(view.getWidth(),view.getHeight(),Bitmap.Config.ARGB_8888);
+        view.draw(new Canvas(b));
+        for(int i=0;i<view.getChildCount();i++){
+            View v=view.getChildAt(i);
+            assertTrue(name+" element "+i,v.getLeft()>=0&&v.getRight()<=view.getWidth()+1
+                &&v.getTop()>=0&&v.getBottom()<=view.getHeight()+1);
+        }
+        assertTrue(Color.alpha(b.getPixel(view.getWidth()/2,view.getHeight()-22))>0);
+        File dir=new File("build/island-previews");dir.mkdirs();
+        try(FileOutputStream out=new FileOutputStream(new File(dir,name+".png"))){
+            b.compress(Bitmap.CompressFormat.PNG,100,out);
+        }
+    }
+    @Test public void reducedMotionAndCaptionStayCentered()throws Exception{
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        a.getSharedPreferences("placement",0).edit().putBoolean("cameraDock",true).apply();
+        a.getSharedPreferences("island",0).edit().putBoolean("reduced",true).apply();
+        IslandView v=new IslandView(a,true,null);
+        FrameLayout host=new FrameLayout(a);a.setContentView(host);
+        host.addView(v,new FrameLayout.LayoutParams(-1,600));
+        try{
+            idle(180);
+            for(String field:new String[]{"position","playing","lyrics"}){
+                var f=IslandView.class.getDeclaredField(field);f.setAccessible(true);
+                if(field.equals("position"))f.set(v,1300L);
+                else if(field.equals("playing"))f.set(v,true);
+                else ((TrackLyrics)f.get(v)).lines=Lrc.parse("[00:01]Gió ngang qua");
+            }
+            child(v,"Thu gọn").performClick();idle(60);
+            child(v,"Mở mini").performClick();idle(60);
+            assertEquals(v.getWidth()/2,child(v,"Tạm dừng").getLeft()+child(v,"Tạm dừng").getWidth()/2,2);
+            assertEquals(v.getWidth()/2,child(v,"Xem lời bài hát").getLeft()+child(v,"Xem lời bài hát").getWidth()/2,2);
+            render(v,"mini-caption");child(v,"Thu về camera").performClick();idle(60);
+            render(v,"camera-caption");child(v,"Xem lời bài hát").performClick();idle(60);
+            assertFalse(v.atCamera());
+        }finally{v.destroy();}
+    }
+    @Test public void edgesFadeOnStaleAudio(){
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        EdgeLights.Strip strip=new EdgeLights.Strip(a,false);
+        strip.layout(0,0,54,1024);strip.colors(0xff62f6c8,0xff8192ff);
+        Bitmap frame=Bitmap.createBitmap(54,1024,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(frame);
+        long now=SystemClock.elapsedRealtime();
+        try{
+            OutputSpectrum.latest=new Rhythm.Frame(now,now,1,1,1,1,new int[24]);
+            strip.draw(c);
+            assertTrue(Color.alpha(frame.getPixel(1,512))>0);
+            frame.eraseColor(Color.TRANSPARENT);
+            OutputSpectrum.latest=new Rhythm.Frame(now-350,now-350,1,1,1,1,new int[24]);
+            strip.draw(c);
+            assertEquals(0,Color.alpha(frame.getPixel(1,512)));
+        }finally{OutputSpectrum.latest=null;}
+    }
+    @Test public void miniTouchDragFullAndTimeout()throws Exception{
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        PetView.load(a.getAssets());
+        a.getSharedPreferences("placement",0).edit().putBoolean("cameraDock",true).apply();
+        IslandView v=new IslandView(a,true,null);
+        FrameLayout host=new FrameLayout(a);
+        a.setContentView(host);host.addView(v,new FrameLayout.LayoutParams(-1,600));
+        try{
+            idle(200);
+            child(v,"Thu gọn").performClick();idle(300);
+            assertTrue(v.atCamera());render(v,"camera");
+            int small=v.getHeight();
+            child(v,"Mở mini").performClick();idle(500);
+            assertTrue(v.getHeight()>small);render(v,"mini");
+            child(v,"Mở đảo").performClick();idle(500);
+            assertFalse(v.atCamera());child(v,"Thu gọn").performClick();idle(250);
+            child(v,"Mở mini").performClick();idle(500);
+            long now=SystemClock.uptimeMillis();
+            for(int i=0;i<=2;i++){
+                MotionEvent e=MotionEvent.obtain(now,now+60*i,i==0?MotionEvent.ACTION_DOWN:
+                    i==1?MotionEvent.ACTION_MOVE:MotionEvent.ACTION_UP,v.getWidth()/2f,v.getHeight()-50-i*42,0);
+                v.dispatchTouchEvent(e);e.recycle();
+            }
+            idle(350);child(v,"Mở mini").performClick();idle(6500);
+            assertEquals(small,v.getHeight());child(v,"Mở mini");
+            a.getSharedPreferences("placement",0).edit().putBoolean("autoFold",false).apply();
+            child(v,"Mở mini").performClick();idle(6500);child(v,"Mở đảo");
+            a.getSharedPreferences("placement",0).edit().putBoolean("cameraDock",false).apply();
+            v.placementChanged();idle(50);assertFalse(v.atCamera());child(v,"Mở đảo");
+        }finally{v.destroy();}
+    }
+}

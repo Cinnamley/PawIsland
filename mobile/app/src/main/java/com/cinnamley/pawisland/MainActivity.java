@@ -18,7 +18,7 @@ public final class MainActivity extends Activity {
     private TextView overlayStatus, mediaStatus, startButton, focusStatus, importStatus;
     private IslandView preview;
     private TextView audioStatus,timingStatus;
-    private Switch spectrum;
+    private Switch spectrum,reduced;
     private static final int AUDIO=22;
     private Focus focus;
     private Media media;
@@ -65,23 +65,42 @@ public final class MainActivity extends Activity {
         LinearLayout position=card(page);
         section(position,"Vị trí và kích thước");
         SharedPreferences placement=getSharedPreferences("placement",MODE_PRIVATE);
-        Switch camera=new Switch(this);
-        camera.setText("Camera Galaxy A56 5G");
-        camera.setTextColor(Ui.INK);
-        camera.setMinHeight(Ui.dp(this,48));
-        camera.setChecked(placement.getBoolean("a56",IslandView.isA56()));
-        position.addView(camera);
-        SeekBar gap=slider(position,"Khoảng cách camera","cameraGap",0,40,0);
-        camera.setOnCheckedChangeListener((button,enabled)->{
-            placement.edit().putBoolean("a56",enabled).apply();
-            gap.setProgress(0);
+        Switch camera=option(position,"Bám camera Galaxy A56 5G",OverlayWindow.enabled(placement));
+        LinearLayout lens=Ui.column(this),free=Ui.column(this);
+        position.addView(lens);
+        lens.addView(Ui.text(this,"Chạm vòng sáng hoặc vạch ngay dưới camera để mở mini. Vuốt lên để thu, vuốt xuống để mở bảng lớn.",13,Ui.MUTED,false));
+        Switch fold=option(lens,"Tự thu mini sau 6 giây",placement.getBoolean("autoFold",true));
+        fold.setOnCheckedChangeListener((v,on)->placement.edit().putBoolean("autoFold",on).apply());
+        SeekBar trim=slider(lens,"Căn dọc vòng sáng","lensTrim",-14,14,0);
+        SeekBar radius=slider(lens,"Chỉnh bán kính camera","lensSize",-4,5,0);
+        position.addView(free);
+        SeekBar gap=slider(free,"Khoảng cách camera","cameraGap",0,40,0);
+        SeekBar x=slider(free,"Ngang · trái → phải","x",0,100,50);
+        SeekBar y=slider(free,"Dọc · trên → dưới","y",0,100,0);
+        SeekBar size=slider(position,"Kích thước bảng","size",65,150,100);
+        Runnable cameraControls=()->{
+            lens.setVisibility(camera.isChecked()?View.VISIBLE:View.GONE);
+            free.setVisibility(camera.isChecked()?View.GONE:View.VISIBLE);
+        };
+        cameraControls.run();
+        camera.setOnCheckedChangeListener((v,on)->{
+            placement.edit().putBoolean("cameraDock",on).putBoolean("a56",on).apply();
+            cameraControls.run();preview.placementChanged();
         });
-        SeekBar size=slider(position,"Kích thước","size",65,150,100);
-        SeekBar x=slider(position,"Ngang · trái → phải","x",0,100,50);
-        SeekBar y=slider(position,"Dọc · trên → dưới","y",0,100,0);
-        position.addView(Ui.button(this,"Khôi phục vị trí và kích thước",()->{
-            camera.setChecked(IslandView.isA56());gap.setProgress(0);size.setProgress(35);x.setProgress(50);y.setProgress(0);
+        position.addView(Ui.button(this,"Đặt lại vị trí và kích thước",()->{
+            camera.setChecked(IslandView.isA56());gap.setProgress(0);size.setProgress(35);
+            x.setProgress(50);y.setProgress(0);trim.setProgress(14);radius.setProgress(4);
         }));
+        Ui.gap(page,14);
+        LinearLayout light=card(page);
+        section(light,"Ánh sáng và chuyển động");
+        SharedPreferences island=getSharedPreferences("island",MODE_PRIVATE);
+        Switch edge=option(light,"Glow hai cạnh màn hình",placement.getBoolean("edgeLight",false));
+        edge.setOnCheckedChangeListener((v,on)->placement.edit().putBoolean("edgeLight",on).apply());
+        light.addView(Ui.text(this,"Bật Sóng nhạc và Theo nhạc để sáng theo bass. Giảm chuyển động sẽ dừng hiệu ứng động ở hai cạnh.",13,Ui.MUTED,false));
+        slider(light,"Độ sáng viền","glow",0,150,100);
+        reduced=option(light,"Giảm chuyển động",island.getBoolean("reduced",false));
+        reduced.setOnCheckedChangeListener((v,on)->island.edit().putBoolean("reduced",on).apply());
         Ui.gap(page,14);
         LinearLayout music=card(page);
         section(music,"Nhạc đang phát");
@@ -135,7 +154,7 @@ public final class MainActivity extends Activity {
         music.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); music.addView(importStatus);
         Ui.gap(page,14);
-        page.addView(Ui.text(this,"0.4.0 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.5.0 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
         if(state==null&&getIntent().getBooleanExtra("pickLrc",false))scroll.post(this::pickLyrics);
     }
@@ -147,10 +166,16 @@ public final class MainActivity extends Activity {
         page.addView(box,new LinearLayout.LayoutParams(-1,-2));
         return box;
     }
+    private Switch option(LinearLayout page,String label,boolean checked){
+        Switch control=new Switch(this);
+        control.setText(label);control.setTextColor(Ui.INK);control.setMinHeight(Ui.dp(this,48));
+        control.setChecked(checked);page.addView(control);
+        return control;
+    }
     private SeekBar slider(LinearLayout page,String name,String key,int min,int max,int fallback){
-        SharedPreferences prefs=getSharedPreferences("placement",MODE_PRIVATE);
+        SharedPreferences prefs=getSharedPreferences(key.equals("glow")?"island":"placement",MODE_PRIVATE);
         int value=prefs.getInt(key,fallback);
-        String unit=key.equals("cameraGap")?" dp":"%";
+        String unit=key.equals("cameraGap")||key.startsWith("lens")?" dp":"%";
         Ui.gap(page,12);
         TextView label=Ui.text(this,name+"   "+value+unit,15,Ui.ACCENT,true);
         page.addView(label);
@@ -161,8 +186,14 @@ public final class MainActivity extends Activity {
                 label.setText(name+"   "+(min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
             }
-            public void onStartTrackingTouch(SeekBar b){preview.setVisibility(View.INVISIBLE);IslandService.settingsVisible(false);}
-            public void onStopTrackingTouch(SeekBar b){IslandService.settingsVisible(true);preview.setVisibility(View.VISIBLE);}
+            public void onStartTrackingTouch(SeekBar b){
+                if(IslandService.running){
+                    preview.setVisibility(View.INVISIBLE);
+                    if(key.startsWith("lens"))IslandService.alignCamera();
+                    IslandService.settingsVisible(false);
+                }
+            }
+            public void onStopTrackingTouch(SeekBar b){IslandService.settingsVisible(true);preview.setVisibility(View.VISIBLE);preview.placementChanged();}
         });
         page.addView(bar,new LinearLayout.LayoutParams(-1,Ui.dp(this,48)));
         return bar;
@@ -182,6 +213,7 @@ public final class MainActivity extends Activity {
     }
     private void refresh() {
         if(!hasAudio())spectrum.setChecked(false);
+        reduced.setChecked(getSharedPreferences("island",MODE_PRIVATE).getBoolean("reduced",false));
         String state=OutputSpectrum.status;
         audioStatus.setText(!spectrum.isChecked()?"Sóng nhạc đang tắt":!IslandService.running?"Hãy bật đảo nổi":state.isEmpty()?"Đang chờ phát nhạc":state);
         overlayStatus.setText(Settings.canDrawOverlays(this) ? "Quyền hiển thị: Đã cấp" : "Quyền hiển thị: Chưa cấp");

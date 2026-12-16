@@ -25,6 +25,17 @@ final class IslandView extends FrameLayout {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Path outline=new Path();
     private final SoundScene scene=new SoundScene();
+    private final Halo halo=new Halo();
+    private final SharedPreferences placement;
+    private CameraDock dock;
+    private boolean mini,hasCaption,folding,pulling,closing;
+    private float unfold,origin,swipeY,swipeX;
+    private long transition=-1;
+    private int glow;
+    private final Runnable foldLater=()->mini(false);
+    private final Runnable finishFold=()->{
+        folding=false;mini=false;transition=-1;unfold=0;rebuild();
+    };
     private final RectF coverBounds=new RectF();
     private static final int WHITE=0xfff7f7ff,MUTED=0xffbfc5d9,CARD=0x19ffffff;
     private static final int MUSIC=0,LYRICS=1,FOCUS=2,SPACE=3,AI=4,STYLE=5,HUB=6;
@@ -48,6 +59,7 @@ final class IslandView extends FrameLayout {
         super(c);
         this.preview=preview;this.close=close;open=preview;
         settings=c.getSharedPreferences("island",0);
+        placement=c.getSharedPreferences("placement",0);
         media=new Media(c);focus=new Focus(c);lyrics=new TrackLyrics(this);
         setWillNotDraw(false);setClipChildren(true);
         worker.execute(()->{
@@ -64,12 +76,100 @@ final class IslandView extends FrameLayout {
         filter=settings.getInt("filter",1);
         strength=settings.getInt("strength",100);
         reduced=settings.getBoolean("reduced",false);
+        glow=settings.getInt("glow",100);
         scene.configure(filter,accent);
         speed=settings.getInt("speed",100);pill=settings.getBoolean("pill",true);
     }
+    boolean atCamera(){return dock!=null&&!open;}
     private void dimensions(){
+        dock=OverlayWindow.camera(getContext(),placement);
+        hasCaption=!open&&showPill();
+        if(atCamera()){
+            panelWidth=dock.width(mini,hasCaption);
+            panelHeight=dock.height(mini,hasCaption);
+            return;
+        }
         panelWidth=open?(page==LYRICS||page==AI||page==SPACE||page==STYLE?484:460):294;
-        panelHeight=open?(page==STYLE?350:page==LYRICS?332:page==AI||page==SPACE?324:266):showPill()?88:46;
+        panelHeight=open?(page==STYLE?350:page==LYRICS?332:page==AI||page==SPACE?324:266):hasCaption?88:46;
+    }
+    private void scheduleFold(){
+        removeCallbacks(foldLater);
+        if(mini&&!folding&&placement.getBoolean("autoFold",true)
+            &&!getContext().getSystemService(android.view.accessibility.AccessibilityManager.class).isTouchExplorationEnabled())
+            postDelayed(foldLater,6000);
+    }
+    private void clearMini(){
+        removeCallbacks(foldLater);removeCallbacks(finishFold);
+        mini=false;folding=false;pulling=false;transition=-1;unfold=0;
+    }
+    void alignCamera(){
+        if(dead)return;
+        if(dock!=null){
+            closing=false;
+            show(MUSIC,false);
+        }
+    }
+    void placementChanged(){
+        if(dead)return;
+        clearMini();rebuild();
+    }
+    private void mini(boolean expand){
+        if(!atCamera()||expand==(mini&&!folding))return;
+        removeCallbacks(foldLater);removeCallbacks(finishFold);
+        origin=unfold;
+        transition=motion()?SystemClock.uptimeMillis():-1;
+        if(expand){
+            mini=true;folding=false;
+            if(transition<0)unfold=1;
+            rebuild();scheduleFold();
+        }else if(transition>=0){
+            folding=true;postDelayed(finishFold,210);
+        }else finishFold.run();
+        invalidate();
+    }
+    private float opening(long now){
+        if(transition<0)return unfold;
+        float t=(now-transition)/(folding?204f:360f);
+        if(t>=1){transition=-1;return unfold=folding?0:1;}
+        t=Math.max(0,t);
+        return unfold=folding?origin*(1-t*t):origin+(1-origin)*CameraDock.reveal(t);
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(closing)return true;
+        if(atCamera()){
+            int action=e.getActionMasked();
+            if(action==MotionEvent.ACTION_DOWN){
+                swipeX=e.getRawX();swipeY=e.getRawY();pulling=false;removeCallbacks(foldLater);
+            }
+            float dy=e.getRawY()-swipeY;
+            if(action==MotionEvent.ACTION_MOVE&&mini&&!folding&&motion()&&
+                (pulling||dy<-px(5)&&-dy>Math.abs(e.getRawX()-swipeX))){
+                pulling=true;transition=-1;
+                unfold=Math.max(.08f,Math.min(1,1+dy/Math.max(1,px(42))));
+                invalidate();return true;
+            }
+            if(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP)scheduleFold();
+            if(pulling&&(action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_UP)){
+                pulling=false;
+                MotionEvent cancel=MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);super.dispatchTouchEvent(cancel);cancel.recycle();
+                if(action==MotionEvent.ACTION_UP&&dy<-px(14))mini(false);
+                else{origin=unfold;transition=SystemClock.uptimeMillis();invalidate();}
+                return true;
+            }
+            if(action==MotionEvent.ACTION_UP){
+                if(Math.abs(dy)>px(14)&&Math.abs(dy)>Math.abs(e.getRawX()-swipeX)){
+                    MotionEvent cancel=MotionEvent.obtain(e);
+                    cancel.setAction(MotionEvent.ACTION_CANCEL);
+                    super.dispatchTouchEvent(cancel);cancel.recycle();
+                    if(dy<0)mini(false);
+                    else if(mini)change(MUSIC,true);
+                    else mini(true);
+                    return true;
+                }
+            }
+        }
+        return super.dispatchTouchEvent(e);
     }
     private boolean showPill(){
         long pos=current();
@@ -78,13 +178,26 @@ final class IslandView extends FrameLayout {
         return i>=0&&Lrc.visible(lyrics.lines.get(i),pos+lyrics.shift);
     }
     private void change(int target,boolean expand){
-        open=expand;page=target;offset=0;choosing=false;rebuild();
+        if(closing)return;
+        if(open&&!expand&&dock!=null&&motion()){
+            animate().cancel();closing=true;setPivotX(getWidth()/2f);setPivotY(0);
+            animate().scaleX(.28f).scaleY(.12f).setDuration(190)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(()->{
+                    closing=false;
+                    if(!dead)show(target,false);
+                }).start();
+        }else show(target,expand);
+    }
+    private void show(int target,boolean expand){
+        boolean fromDock=atCamera();
+        clearMini();open=expand;page=target;offset=0;choosing=false;rebuild();
         animate().cancel();
-        setScaleY(1);
+        setScaleX(1);setScaleY(1);
         if(open&&motion()){
-            setPivotY(0);setScaleY(.93f);
-            animate().scaleY(1).setDuration(225)
-                .setInterpolator(new android.view.animation.OvershootInterpolator(.85f)).start();
+            setPivotY(0);setScaleY(fromDock?.48f:.93f);setScaleX(fromDock?.61f:.97f);
+            animate().scaleY(1).scaleX(1).setDuration(fromDock?362:236)
+                .setInterpolator(new android.view.animation.OvershootInterpolator(.76f)).start();
         }
     }
     private void rebuild(){
@@ -94,6 +207,7 @@ final class IslandView extends FrameLayout {
     @Override protected void onAttachedToWindow(){super.onAttachedToWindow();post(textTick);post(this::rebuild);}
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){
         super.onSizeChanged(w,h,ow,oh);
+        setPivotX(w/2f);
         if(preview)post(this::rebuild);
         else post(this::layoutPanel);
     }
@@ -116,7 +230,7 @@ final class IslandView extends FrameLayout {
     }
     void onPause(){paused=true;ambient.stop();watch(null);}
     void onResume(){paused=false;invalidate();}
-    void destroy(){dead=true;watch(null);ambient.stop();worker.shutdownNow();lyrics.destroy();}
+    void destroy(){dead=true;animate().cancel();clearMini();watch(null);ambient.stop();worker.shutdownNow();lyrics.destroy();}
     void refresh(){
         if(dead)return;
         long sleep=settings.getLong("sleep",0);
@@ -151,13 +265,13 @@ final class IslandView extends FrameLayout {
                     title=name;artist=by;controller=mc;art=bitmap;key=id;playing=running;
                     duration=len;anchor=stamp;position=pos;rate=state==null?1:state.getPlaybackSpeed();
                     timer=remaining;clock=time;
-                    int oldTheme=theme,oldSpeed=speed,oldFilter=filter,oldStrength=strength;
+                    int oldTheme=theme,oldSpeed=speed,oldFilter=filter,oldStrength=strength,oldGlow=glow;
                     boolean oldPill=pill,oldDance=dance,oldStars=stars,oldReduced=reduced;
                     prefs();
                     int oldShift=lyrics.shift;
                     lyrics.update(key,title,artist,duration);
                     if(shiftView!=null&&oldShift!=lyrics.shift)text(shiftView,shiftLabel());
-                    if(changed||oldFilter!=filter||oldReduced!=reduced||oldStrength!=strength||theme!=oldTheme||oldPill!=pill||oldSpeed!=speed||oldDance!=dance||oldStars!=stars)rebuild();
+                    if(changed||oldGlow!=glow||oldFilter!=filter||oldReduced!=reduced||oldStrength!=strength||theme!=oldTheme||oldPill!=pill||oldSpeed!=speed||oldDance!=dance||oldStars!=stars)rebuild();
                     syncText();
                 });
             }catch(RuntimeException e){android.util.Log.w("PawIsland","Media session changed",e);}
@@ -186,7 +300,7 @@ final class IslandView extends FrameLayout {
         }
     }
     static boolean isA56(){
-        return android.os.Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-A566");
+        return OverlayWindow.model();
     }
     void resize(){
         if(getLayoutParams()==null)return;
@@ -194,16 +308,28 @@ final class IslandView extends FrameLayout {
         if(preview){
             if(getWidth()==0)return;
             ViewGroup.LayoutParams params=getLayoutParams();
-            int height=(int)Math.ceil(panelHeight*Math.min(density,getWidth()/520f));
+            int height=(int)Math.ceil(panelHeight*Math.min(density,getWidth()/(atCamera()?panelWidth:520f)));
             if(params.height!=height){params.height=height;setLayoutParams(params);}
             return;
         }
         if(!isAttachedToWindow())return;
         WindowManager wm=getContext().getSystemService(WindowManager.class);
+        WindowManager.LayoutParams lp=(WindowManager.LayoutParams)getLayoutParams();
+        boolean refit=OverlayWindow.fit(lp,atCamera());
+        if(atCamera()){
+            int width=(int)Math.ceil(panelWidth*density),height=(int)Math.ceil(panelHeight*density);
+            int x=dock.x((int)panelWidth);
+            if(refit||lp.x!=x||lp.y!=0||lp.width!=width||lp.height!=height){
+                lp.x=x;lp.y=0;lp.width=width;lp.height=height;
+                wm.updateViewLayout(this,lp);
+            }
+            setAlpha(1f);
+            return;
+        }
         Point space=new Point();
         SharedPreferences settings=getContext().getSharedPreferences("placement",Context.MODE_PRIVATE);
         boolean a56=settings.getBoolean("a56",isA56());
-        int extra=Ui.dp(getContext(),settings.getInt("cameraGap",0));
+        int extra=OverlayWindow.enabled(settings)?0:Ui.dp(getContext(),settings.getInt("cameraGap",0));
         int[] cut=new int[4], bars=new int[4];
         if(android.os.Build.VERSION.SDK_INT>=30){
             WindowMetrics metrics=wm.getCurrentWindowMetrics();
@@ -230,11 +356,10 @@ final class IslandView extends FrameLayout {
         }
         if(space.x<1||space.y<1)return;
         CameraSpace margin=new CameraSpace(space.x,space.y,wm.getDefaultDisplay().getRotation(),
-            bars,cut,extra,a56?Ui.dp(getContext(),40):0);
+            bars,cut,extra,a56&&!OverlayWindow.enabled(settings)?Ui.dp(getContext(),40):0);
         Placement box=new Placement(space.x-margin.left-margin.right,space.y-margin.top-margin.bottom,density,panelWidth,panelHeight,
-            settings.getInt("size",100),settings.getInt("x",50),settings.getInt("y",0));
-        WindowManager.LayoutParams lp=(WindowManager.LayoutParams)getLayoutParams();
-        if(lp.width!=box.width||lp.height!=box.height||lp.x!=box.x+margin.left||lp.y!=box.y+margin.top){
+            settings.getInt("size",100),dock!=null?50:settings.getInt("x",50),dock!=null?0:settings.getInt("y",0));
+        if(refit||lp.width!=box.width||lp.height!=box.height||lp.x!=box.x+margin.left||lp.y!=box.y+margin.top){
             lp.width=box.width;lp.height=box.height;lp.x=box.x+margin.left;lp.y=box.y+margin.top;
             wm.updateViewLayout(this,lp);
         }
@@ -280,16 +405,19 @@ final class IslandView extends FrameLayout {
     private void layoutPanel(){
         if(dead||getWidth()<1||getHeight()<1)return;
         scale=Math.min(getWidth()/panelWidth,getHeight()/panelHeight);
-        if(preview)scale=Math.min(scale,getWidth()/520f);
+        if(atCamera())scale=Math.min(scale,dock.density);
+        else if(preview)scale=Math.min(scale,getWidth()/520f);
         left=(getWidth()-px(panelWidth))/2;
         removeAllViews();dragging=false;
         Arrays.fill(rows,null);focusView=playButton=trackTime=captionView=shiftView=null;
         int w=(int)panelWidth,h=(int)panelHeight;
-        if(!open){
+        if(atCamera()){
+            cameraPanel(w);
+        }else if(!open){
             petButton(6,0,62,46);
             clockView=label(clock,72,0,76,46,15,WHITE,true);
             button("","Mở đảo",68,0,w-68,46,15,0,()->change(MUSIC,true));
-            if(panelHeight>46){
+            if(hasCaption){
                 captionView=lineButton("Xem lời bài hát",0,52,w,36,15,0xf0141724,true,()->change(LYRICS,true));
                 captionView.setPadding(px(10),0,px(10),0);
             }
@@ -316,6 +444,25 @@ final class IslandView extends FrameLayout {
         }
         syncText();invalidate();
     }
+    private void cameraPanel(int w){
+        int cx=w/2,top=dock.upper;
+        if(mini){
+            button("","Thu về camera",cx-36,0,72,top,12,0,()->mini(false));
+            petButton(cx-86,top,38,38);
+            button("","Bài trước",cx-48,top,32,38,12,0,()->{
+                if(Media.supports(controller,PlaybackState.ACTION_SKIP_TO_PREVIOUS))controller.getTransportControls().skipToPrevious();
+            });
+            button("",playing?"Tạm dừng":"Phát",cx-16,top,32,38,12,0,()->Media.toggle(controller));
+            button("","Bài sau",cx+16,top,32,38,12,0,()->{
+                if(Media.supports(controller,PlaybackState.ACTION_SKIP_TO_NEXT))controller.getTransportControls().skipToNext();
+            });
+            button("","Mở đảo",cx+48,top,38,38,12,0,()->change(MUSIC,true));
+        }else button("","Mở mini",cx-28,0,56,top+18,12,0,()->mini(true));
+        if(hasCaption){
+            captionView=lineButton("Xem lời bài hát",0,dock.body(mini)+2,w,32,14,0xf5121521,true,()->change(LYRICS,true));
+            captionView.setPadding(px(10),0,px(10),0);
+        }
+    }
     private void petButton(int x,int y,int w,int h){
         TextView area=button("","Vuốt ve thú cưng",x,y,w,h,14,0,this::pat);
         area.setOnTouchListener((v,event)->{
@@ -325,7 +472,13 @@ final class IslandView extends FrameLayout {
             return false;
         });
     }
-    private void pat(){pet.pat(SystemClock.uptimeMillis());invalidate();}
+    private void pat(){
+        long now=SystemClock.uptimeMillis();
+        pet.pat(now);
+        if(motion())halo.touch(atCamera()?panelWidth/2-66:open?petSize()*.5f:37,
+            atCamera()?dock.upper+25:open?panelHeight-petSize()*.5f:30,now);
+        invalidate();
+    }
     private int petSize(){return page==LYRICS?54:page==MUSIC?(title.isEmpty()?192:78):128;}
     private void musicPanel(){
         int x=title.isEmpty()?194:177,w=446-x;
@@ -560,7 +713,7 @@ final class IslandView extends FrameLayout {
         String next=cue!=null&&Lrc.visible(cue,pos)?cue.text:"";
         boolean newLine=!caption.equals(next);
         caption=next;
-        if(!open&&(pill&&playing&&!caption.isEmpty())!=(panelHeight>46)){
+        if(!open&&(pill&&playing&&!caption.isEmpty())!=hasCaption){
             rebuild();return;
         }
         text(captionView,caption.isEmpty()&&open?"Lời bài hát  ›":caption);
@@ -591,7 +744,7 @@ final class IslandView extends FrameLayout {
             postDelayed(this,playing&&!lyrics.lines.isEmpty()&&(!open||page==LYRICS||page==MUSIC)?33:180);
         }
     };
-    @Override protected void onDetachedFromWindow(){removeCallbacks(textTick);super.onDetachedFromWindow();}
+    @Override protected void onDetachedFromWindow(){clearMini();removeCallbacks(textTick);super.onDetachedFromWindow();}
     private void icon(Canvas c,int index,float x){
         c.save();c.translate(x,24);
         paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.65f);paint.setStrokeCap(Paint.Cap.ROUND);
@@ -629,6 +782,29 @@ final class IslandView extends FrameLayout {
         }
         c.restore();
     }
+    private void drawCamera(Canvas c,float dt,long now,boolean animate){
+        float cx=panelWidth*.5f,amount=opening(now);
+        c.save();c.translate(left,0);c.scale(scale,scale);
+        halo.lens(c,dock,cx,amount,scene,mini);
+        if(mini&&amount>.01f){
+            float top=dock.upper+1;
+            c.save();
+            c.translate(cx,top);
+            c.scale(.23f+.77f*amount,amount);
+            paint.setColor(0xff0c0e18);
+            c.drawRoundRect(-85,0,85,36,18,18,paint);
+            halo.border(c,-85,0,170,36,18,true);
+            paint.setColor((accent&0xffffff)|0x33000000);
+            c.drawCircle(0,18,13.2f+scene.kick,paint);
+            c.save();c.translate(0,18);c.scale(.66f,.66f);c.translate(0,-230);
+            transport(c,-48,true,true);transport(c,0,false,false);transport(c,48,false,true);
+            c.restore();halo.chevron(c,64,18,false);
+            pet.draw(c,-79,34,35,animate?dt:0,now,scene,speed/100f);
+            c.restore();
+        }
+        if(motion())halo.sparks(c,now);
+        c.restore();
+    }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         if(dead||paused||getWidth()==0)return;
@@ -639,6 +815,16 @@ final class IslandView extends FrameLayout {
         boolean animate=motion();
         if(data!=null&&!data.fresh(elapsed))data=null;
         scene.update(data,elapsed,dt,dance?strength/100f:0,animate);
+        halo.step(scene,dt,glow,animate);
+        if(atCamera()){
+            drawCamera(c,dt,now,animate);
+            highlight();
+            if(isShown()&&(animate||transition>=0)){
+                if(!mini&&data==null&&!hasCaption)postInvalidateDelayed(33);
+                else postInvalidateOnAnimation();
+            }
+            return;
+        }
         float h=open?panelHeight:46,w=panelWidth,r=open?26:16;
         c.save();c.translate(left,0);c.scale(scale,scale);
         outline.rewind();outline.addRoundRect(0,0,w,h,r,r,Path.Direction.CW);c.clipPath(outline);
@@ -687,6 +873,8 @@ final class IslandView extends FrameLayout {
             c.drawLine(261,21,266,26,paint);c.drawLine(266,26,271,21,paint);
         }
         pet.draw(c,open?(page==MUSIC&&!title.isEmpty()?14:0):12,h,open?petSize():52,animate?dt:0,now,scene,speed/100f);
+        if(animate)halo.sparks(c,now);
+        halo.border(c,0,0,w,h,r,!open);
         c.restore();
         highlight();
         if(animate&&isShown())postInvalidateOnAnimation();
