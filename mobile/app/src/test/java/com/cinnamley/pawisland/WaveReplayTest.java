@@ -55,10 +55,10 @@ public class WaveReplayTest {
     private static void prepare(IslandView v,boolean open)throws Exception{
         field(v,"open",open);field(v,"actions",0xffffL);
         field(v,"title","Paper Moon");field(v,"artist","PawIsland");
-        field(v,"playing",true);field(v,"position",0L);field(v,"duration",42000L);
+        field(v,"playing",true);field(v,"rate",1f);field(v,"position",0L);field(v,"duration",42000L);
         var field=IslandView.class.getDeclaredField("lyrics");field.setAccessible(true);
         TrackLyrics lyrics=(TrackLyrics)field.get(v);
-        lyrics.lines=Lrc.parse("[00:00]Gấp một vầng trăng bằng giấy\n[00:03.75]Thả lên trời đêm nay\n[00:07.50]Mây trôi ngang ô cửa");
+        lyrics.lines=Lrc.parse("[00:00.00]<00:00.00>Gấp <00:00.42>một <00:00.96>vầng <00:01.41>trăng <00:02.16>bằng <00:02.72>giấy\n[00:03.75]Thả lên trời đêm nay\n[00:07.50]Mây trôi ngang ô cửa");
         v.lyricsChanged();
     }
     private static void idle(int ms){
@@ -137,6 +137,11 @@ public class WaveReplayTest {
                 assertEquals(style,compact.wave.style);
                 brightest=Math.max(brightest,compact.light);
                 dimmest=Math.min(dimmest,compact.light);
+                if(i==5*FPS){
+                    var caption=IslandView.class.getDeclaredField("caption");caption.setAccessible(true);
+                    assertEquals("Thả lên trời đêm nay",caption.get(full));
+                    assertEquals(caption.get(full),caption.get(mini));
+                }
                 if(i==12){
                     assertTrue(compact.wave.motion.level>.01f);
                     try(FileOutputStream out=new FileOutputStream(new File(images,"replay.png"))){
