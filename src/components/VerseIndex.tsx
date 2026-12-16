@@ -1,5 +1,5 @@
 import { useState, useMemo, useLayoutEffect, useRef, memo } from "react";
-import { Search, X, Bookmark } from "lucide-react";
+import { Search, X, Bookmark, Crosshair } from "lucide-react";
 import { simplify } from "../utils/verses";
 import { formatDuration } from "../utils/petMood";
 import type { LyricLine } from "../utils/lyrics";
@@ -12,7 +12,9 @@ export const VerseIndex = memo(function VerseIndex({
   shift,
   marks,
   mark,
+  align,
 }: {
+  align: (start:number) => void;
   marks: number[];
   mark: (n: number) => void;
   lines: LyricLine[];
@@ -98,6 +100,8 @@ export const VerseIndex = memo(function VerseIndex({
               <time>{formatDuration(time(line))}</time>
               <span>{line.text}</span>
             </button>
+            <button type="button" className="mark" title="Căn câu này vào thời điểm đang phát"
+              aria-label={"Căn lời " + line.text} onClick={() => align(line.start)}><Crosshair/></button>
             <button
               className="mark"
               title={

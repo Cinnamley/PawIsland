@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
+mod players;
 mod desktop;
 mod files;
 mod recent;
@@ -35,6 +36,10 @@ use windows::{
 
 #[derive(Clone, Default, serde::Serialize)]
 struct Snapshot {
+    session: u32,
+    source: String,
+    players: Vec<String>,
+    cover: u32,
     cpu: f32,
     ram: f32,
     title: String,
@@ -80,12 +85,16 @@ type Shared = Arc<Mutex<Snapshot>>;
 type SharedLayout = Arc<Mutex<Layout>>;
 
 #[tauri::command]
-fn snapshot(state: State<Shared>) -> Snapshot {
-    state.lock().unwrap().clone()
+fn snapshot(state: State<Shared>, known_cover: Option<u32>) -> Snapshot {
+    let mut snap = state.lock().unwrap().clone();
+    // A cover may be hundreds of KiB. Send it once, including after a reload.
+    if Some(snap.cover) == known_cover {
+        snap.artwork = None;
+    }
+    snap
 }
 
-fn read_thumbnail(session: &MediaSession) -> Option<String> {
-    let props = session.TryGetMediaPropertiesAsync().ok()?.get().ok()?;
+fn read_thumbnail(props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> Option<String> {
     let thumb = props.Thumbnail().ok()?;
     let stream = thumb.OpenReadAsync().ok()?.get().ok()?;
     let size = stream.Size().ok()?;
@@ -123,28 +132,14 @@ impl Apartment {
 }
 
 #[tauri::command]
-async fn pause_current() -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || -> windows::core::Result<bool> {
-        let _apartment = Apartment::initialize();
-        let session = Sessions::RequestAsync()?.get()?.GetCurrentSession()?;
-        if session.GetPlaybackInfo()?.PlaybackStatus()? != Status::Playing {
-            return Ok(true);
-        }
-        session.TryPauseAsync()?.get()
-    })
-    .await
-    .map_err(|e| e.to_string())?
-    .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-async fn seek(seconds: f64, title: String, artist: String) -> Result<bool, String> {
+async fn seek(state: State<'_, players::Shared>, id: u32, seconds: f64, title: String, artist: String) -> Result<bool, String> {
+    let pool = state.inner().clone();
     if !seconds.is_finite() || seconds < 0. {
         return Ok(false);
     }
     tauri::async_runtime::spawn_blocking(move || -> windows::core::Result<bool> {
         let _apartment = Apartment::initialize();
-        let session = Sessions::RequestAsync()?.get()?.GetCurrentSession()?;
+        let Some(session) = players::resolve(&pool, id) else { return Ok(false) };
         let props = session.TryGetMediaPropertiesAsync()?.get()?;
         if props.Title()?.to_string() != title
             || props.Artist()?.to_string() != artist
@@ -171,27 +166,24 @@ async fn seek(seconds: f64, title: String, artist: String) -> Result<bool, Strin
     .map_err(|e| e.to_string())
 }
 
-fn track(
-    manager: &Sessions,
-    last_key: &mut String,
-    last_art: &mut Option<String>,
-) -> windows::core::Result<(
-    String,
-    String,
-    bool,
-    f64,
-    f64,
-    bool,
-    f64,
-    f64,
-    Option<String>,
-)> {
-    let session = manager.GetCurrentSession()?;
+#[derive(Default)]
+struct Cover {
+    key: String,
+    revision: u32,
+    image: Option<String>,
+    retry_at: f64,
+}
+
+fn track(manager: &Sessions, pool: &players::Shared, art: &mut Cover, snap: &mut Snapshot) -> windows::core::Result<()> {
+    let (id, session, source, apps) = players::refresh(manager, pool)?;
+    snap.source = source;
+    snap.session = id;
+    snap.players = apps;
     let props = session.TryGetMediaPropertiesAsync()?.get()?;
     let title = props.Title()?.to_string();
     let artist = props.Artist()?.to_string();
-    let playing = session.GetPlaybackInfo()?.PlaybackStatus()? == Status::Playing;
     let info = session.GetPlaybackInfo()?;
+    let playing = info.PlaybackStatus()? == Status::Playing;
     let rate = info
         .PlaybackRate()
         .and_then(|v| v.Value())
@@ -232,66 +224,53 @@ fn track(
         })
         .unwrap_or_default();
 
-    let key = format!("{title}\0{artist}");
-    if *last_key != key {
-        *last_key = key;
-        *last_art = read_thumbnail(&session);
+    let key = format!("{id}\0{title}\0{artist}");
+    if art.key != key || (art.image.is_none() && sampled >= art.retry_at) {
+        art.image = read_thumbnail(&props);
+        art.retry_at = sampled + 8.;
+        art.revision = art.revision.wrapping_add(1).max(1);
+        art.key = key;
     }
-
-    Ok((
-        title,
-        artist,
-        playing,
-        position,
-        duration,
-        seekable,
-        rate,
-        sampled,
-        last_art.clone(),
-    ))
+    snap.title = title;
+    snap.artist = artist;
+    snap.playing = playing;
+    snap.position = position;
+    snap.duration = duration;
+    snap.seekable = seekable;
+    snap.rate = rate;
+    snap.sampled = sampled;
+    snap.cover = art.revision;
+    snap.artwork = art.image.clone();
+    Ok(())
 }
 
-fn sample(data: Shared) {
+fn sample(data: Shared, pool: players::Shared) {
     let mut sys = sysinfo::System::new();
-    unsafe {
-        let _ = RoInitialize(RO_INIT_MULTITHREADED);
-    }
-    let manager = Sessions::RequestAsync().and_then(|a| a.get()).ok();
-    let mut last_key = String::new();
-    let mut last_art: Option<String> = None;
-
+    let _apartment = Apartment::initialize();
+    let mut manager = None;
+    let mut art = Cover::default();
     loop {
         sys.refresh_cpu_usage();
         sys.refresh_memory();
-        let (title, artist, playing, position, duration, seekable, rate, sampled, artwork) =
-            manager
-                .as_ref()
-                .and_then(|m| track(m, &mut last_key, &mut last_art).ok())
-                .unwrap_or_default();
-
-        *data.lock().unwrap() = Snapshot {
+        let mut snap = Snapshot {
             cpu: sys.global_cpu_usage(),
             ram: 100. * sys.used_memory() as f32 / sys.total_memory().max(1) as f32,
-            title,
-            artist,
-            playing,
-            seekable,
-            rate,
-            sampled,
-            position,
-            duration,
-            artwork,
+            ..Snapshot::default()
         };
-        thread::sleep(Duration::from_millis(650));
+        if manager.is_none() {
+            manager = Sessions::RequestAsync().and_then(|a| a.get()).ok();
+        }
+        if let Some(m) = &manager {
+            let _ = track(m, &pool, &mut art, &mut snap);
+        }
+        *data.lock().unwrap() = snap;
+        thread::sleep(Duration::from_millis(500));
     }
 }
 
 #[tauri::command]
 fn media(action: String) {
     let key = match action.as_str() {
-        "play" => VK_MEDIA_PLAY_PAUSE,
-        "prev" => VK_MEDIA_PREV_TRACK,
-        "next" => VK_MEDIA_NEXT_TRACK,
         "up" => VK_VOLUME_UP,
         "down" => VK_VOLUME_DOWN,
         "mute" => VK_VOLUME_MUTE,
@@ -418,13 +397,16 @@ fn set_autostart(enabled: bool) -> Result<bool, String> {
     desktop::set_autostart(enabled)
 }
 
-fn snap_to_monitor(w: &WebviewWindow, index: usize) -> tauri::Result<()> {
+fn snap_to_monitor(w: &WebviewWindow, index: usize, horizontal: u32, gap: u32) -> tauri::Result<()> {
     let list = w.available_monitors()?;
     let target = list.get(index).or_else(|| list.first());
     if let Some(m) = target {
+        let scale = m.scale_factor();
+        let available = (m.size().width as f64 - 500. * scale).max(0.);
+        let max_gap = (m.size().height as f64 / scale - 350.).max(0.);
         w.set_position(PhysicalPosition::new(
-            m.position().x + (m.size().width as i32 - w.outer_size()?.width as i32) / 2,
-            m.position().y - (TOP_INSET * m.scale_factor()).round() as i32,
+            m.position().x + (available * horizontal.min(100) as f64 / 100.).round() as i32,
+            m.position().y + ((f64::from(gap.min(160)).min(max_gap) - TOP_INSET) * scale).round() as i32,
         ))?;
         let _ = w.emit("tray-action", "dock-top");
     }
@@ -460,8 +442,8 @@ fn monitors(window: WebviewWindow) -> Vec<MonitorInfo> {
 }
 
 #[tauri::command]
-fn set_monitor(window: WebviewWindow, index: usize) {
-    let _ = snap_to_monitor(&window, index);
+fn set_monitor(window: WebviewWindow, index: usize, horizontal: u32, gap: u32) {
+    let _ = snap_to_monitor(&window, index, horizontal, gap);
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -518,6 +500,7 @@ fn main() {
         }
     }
     let data = Shared::default();
+    let pool = players::Shared::default();
     let meter = audio::Meter::default();
     let layout = SharedLayout::default();
     let files = files::SharedFiles::default();
@@ -525,6 +508,7 @@ fn main() {
 
     tauri::Builder::default()
         .manage(data.clone())
+        .manage(pool.clone())
         .manage(files.clone())
         .manage(meter.clone())
         .manage(layout.clone())
@@ -543,7 +527,8 @@ fn main() {
             media,
             quit,
             seek,
-            pause_current,
+            players::prefer_player,
+            players::control_player,
             set_layout,
             set_hide_fullscreen,
             monitors,
@@ -554,7 +539,7 @@ fn main() {
         .setup(move |app| {
             let w = app.get_webview_window("main").unwrap();
             files::install(&w, files.clone())?;
-            let _ = snap_to_monitor(&w, 0);
+            let _ = snap_to_monitor(&w, 0, 50, 0);
             shape(&w, Layout::default());
             // Keep the native title bar off when the window manager reapplies styles.
             let raw = w.hwnd()?;
@@ -566,7 +551,7 @@ fn main() {
             clear_caption(&w);
             let _ = setup_tray(app);
 
-            thread::spawn(move || sample(data));
+            thread::spawn(move || sample(data, pool));
             thread::spawn(move || audio::run(meter));
 
             let layout_ref = layout.clone();

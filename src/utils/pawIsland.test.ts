@@ -87,7 +87,7 @@ test("focusTimer transitions through start, tick, completion, and reset", () => 
 test("normalizePrefs migrates legacy saved settings and clamps out-of-range values", () => {
   const migrated = normalizePrefs({ theme: 99, glass: 10, motion: 999, stars: false });
   assert.equal(migrated.theme, 3);
-  assert.equal(migrated.glass, 50);
+  assert.equal(migrated.glass, 10);
   assert.equal(migrated.motion, 150);
   assert.equal(migrated.stars, false);
   assert.equal(migrated.calm, DEFAULT_PREFS.calm);
@@ -146,4 +146,15 @@ test("focus countdown catches up after suspension and completes once", () => {
   const end=tickFocus(resumed.state,100);
   assert.equal(end.justCompleted,true);
   assert.equal(tickFocus(end.state,1).justCompleted,false);
+});
+
+test("desktop layout and listening preferences enforce the native limits", () => {
+  const prefs = normalizePrefs({ glass: -2, horizontal: 101, gap: 2000, foldSeconds: 1, player: 1, onlineLyrics: false });
+  assert.equal(prefs.glass, 0);
+  assert.equal(prefs.horizontal, 100);
+  assert.equal(prefs.gap, 160);
+  assert.equal(prefs.foldSeconds, 3);
+  assert.equal(prefs.player, "");
+  assert.equal(prefs.onlineLyrics, false);
+  assert.equal(normalizePrefs({player:"Music", foldSeconds:30}).foldSeconds, 20);
 });

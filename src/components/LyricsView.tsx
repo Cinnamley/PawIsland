@@ -1,13 +1,14 @@
 import { Timeline } from "./Timeline";
 import { useEffect, useCallback, useMemo, useRef, useState } from "react";
 import { VerseIndex } from "./VerseIndex";
-import { loopRange, marksFor } from "../utils/verses";
+import { alignVerse, loopRange, marksFor } from "../utils/verses";
 import { Words, usePhrase } from "./Captions";
 import { motion, AnimatePresence } from "motion/react";
 import {
   Play,
   Pause,
   RotateCw,
+  Library,
   Captions,
   FolderOpen,
   Minus,
@@ -30,9 +31,11 @@ import {
   formatCinemaSubtitle,
 } from "../utils/cinemaLayout";
 
-export type LyricsStatus = "idle" | "loading" | "ready" | "not_found" | "error";
+import type { LyricsStatus, LyricLibrary } from "./useSongLyrics";
+import { LyricLibraryView } from "./LyricLibraryView";
 
 interface LyricsViewProps {
+  library: LyricLibrary;
   shift: number;
   onShift: (n: number) => void;
   pill: boolean;
@@ -136,6 +139,7 @@ function selectWindowSlots(
 }
 
 export function LyricsView({
+  library,
   shift,
   onShift,
   pill,
@@ -182,6 +186,13 @@ export function LyricsView({
   );
   const [browse, setBrowse] = useState(false);
   const [trim, setTrim] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
+  const align = (start: number) => {
+    const value = alignVerse(start, playbackTime);
+    if (value === null) { library.flash("Chọn câu cách vị trí phát tối đa 2 phút"); return; }
+    setLoop(null); setBrowse(false); onShift(value);
+    library.flash("Đã căn lời · " + (value > 0 ? "+" : "") + (value / 1000).toFixed(2) + "s");
+  };
   const [loop, setLoop] = useState<LyricLine | null>(null);
   const lastJump = useRef(-Infinity);
   const range = loop && loopRange(loop, shift, song.duration);
@@ -269,12 +280,17 @@ export function LyricsView({
               title="Tìm trong lời bài hát"
               onClick={() => {
                 setTrim(false);
+                setShowLibrary(false);
                 setBrowse((v) => !v);
               }}
             >
               <Search />
             </button>
           )}
+          <button type="button" title="Bản thu và LRC đã lưu" aria-label="Bản thu và LRC đã lưu"
+            aria-pressed={showLibrary} onClick={() => {
+              setBrowse(false);setTrim(false);setLoop(null);setShowLibrary(v => !v);
+            }}><Library/></button>
           <input
             ref={file}
             hidden
@@ -282,7 +298,7 @@ export function LyricsView({
             accept=".lrc"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) onLoadLrc(f);
+              if (f) { setShowLibrary(false); onLoadLrc(f); }
               e.target.value = "";
             }}
           />
@@ -311,7 +327,9 @@ export function LyricsView({
       </div>
 
       <div className="lyrics-stage" data-testid="lyrics-stage">
-        {browse && lyrics && isSynced ? (
+        {showLibrary ? (
+          <LyricLibraryView library={library} close={() => setShowLibrary(false)}/>
+        ) : browse && lyrics && isSynced ? (
           <VerseIndex
             lines={lyrics.lines}
             shift={shift}
@@ -320,11 +338,21 @@ export function LyricsView({
             close={closeIndex}
             marks={marks}
             mark={mark}
+            align={align}
           />
         ) : !song.title ? (
           <div className="lyrics-empty">Phát nhạc để đồng bộ lời từ LRCLIB</div>
         ) : status === "loading" ? (
           <div className="lyrics-empty">Đang tìm lời trên LRCLIB...</div>
+        ) : status === "offline" ? (
+          <div className="lyrics-empty">Nạp LRC hoặc bật LRCLIB trong Tuỳ chỉnh → Nhạc.</div>
+        ) : status === "choose" ? (
+          <div className="lyrics-empty">
+            <span>Có nhiều bản hoặc thời lượng chưa khớp</span>
+            <button type="button" className="lyrics-retry" onClick={() => setShowLibrary(true)}>
+              <Library/>Chọn bản thu
+            </button>
+          </div>
         ) : status === "error" || status === "not_found" ? (
           <div className="lyrics-empty">
             <span>
@@ -335,6 +363,9 @@ export function LyricsView({
             <button type="button" className="lyrics-retry" onClick={onRetry}>
               <RotateCw />
               Thử lại
+            </button>
+            <button type="button" className="lyrics-retry" onClick={() => setShowLibrary(true)}>
+              <Search/>Sửa tên bài
             </button>
           </div>
         ) : lyrics?.mode === "instrumental" ? (
@@ -476,7 +507,7 @@ export function LyricsView({
                   type="button"
                   aria-label="Hiện lời muộn hơn 0,1 giây"
                   title="Hiện lời muộn hơn 0,1 giây"
-                  disabled={!isSynced || shift <= -5000}
+                  disabled={!isSynced || shift <= -120000}
                   onClick={() => onShift(shift - 100)}
                 >
                   <Minus />
@@ -495,7 +526,7 @@ export function LyricsView({
                   type="button"
                   aria-label="Hiện lời sớm hơn 0,1 giây"
                   title="Hiện lời sớm hơn 0,1 giây"
-                  disabled={!isSynced || shift >= 5000}
+                  disabled={!isSynced || shift >= 120000}
                   onClick={() => onShift(shift + 100)}
                 >
                   <Plus />

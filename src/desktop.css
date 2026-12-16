@@ -1,0 +1,72 @@
+/* One translucent surface. Keep controls and the pet opaque even on clear glass. */
+main.preview section .panel {
+  background: var(--bg);
+  box-shadow: 0 14px 44px rgb(5 8 15 / calc(.32 * var(--sky-alpha)));
+}
+main section .night .habitat, main section .sleeve-light,
+main section .pet-halo, main section .art-aura {
+  opacity: var(--sky-alpha);
+}
+main section .sleeve-light { animation: none; }
+main section .panel::before { opacity: var(--line-alpha); }
+main section[data-clear="true"] .panel { text-shadow: 0 1px 3px #050611, 0 0 8px #060715a6; }
+main section[data-clear="true"] button { text-shadow: inherit; }
+main section[data-clear="true"] svg:not(.habitat) { filter: drop-shadow(0 1px 2px #050611a6); }
+main section[data-clear="true"] :is(.pet-halo,.art-aura) { display: none; }
+.open[data-view="studio"] article { left: 164px; width: 299px; top: 54px; height: 254px; }
+.open[data-view="studio"] .night { width: 169px; }
+.open[data-view="studio"] .habitat { width: 100%; height: 100%; object-fit: cover; }
+.open[data-view="studio"] .settings-tabs {
+  width: 100%; align-self: stretch; justify-content: space-between;
+  padding: 0; margin-bottom: 12px; gap: 0; border-radius: 0;
+  background: none; box-shadow: inset 0 -1px #ffffff1c;
+}
+.settings-view .settings-tabs button { height: 32px; font-size: 12px; padding: 0 8px; }
+.settings-view .seg-indicator {
+  inset: auto 24% 0; height: 2px; background: var(--accent);
+  box-shadow: none; border-radius: 1px;
+}
+.settings-view .segment { background: none; box-shadow: none; }
+.settings-view .segment button { height: 26px; }
+.settings-view .settings-group { gap: 9px; overflow: auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+.settings-view .slider-row, .settings-view .row-between { height: 30px; }
+.settings-view .slider-row .num { width: 48px; color: var(--accent); }
+.settings-view .slider-row > span:first-child { width: 73px; }
+.settings-view .slider-row input[type="range"] { flex: 1; margin: 0 6px; }
+.settings-view .swatches { gap: 13px; }
+.settings-view .swatches button { border-radius: 50%; width: 24px; min-width: 24px; height: 24px; }
+.settings-view select { color: #e8ebf7; max-width: 184px; font-size: 12px; background: #10142670; border: none; padding: 5px; border-radius: 6px; }
+.settings-view select option { background: #161b28; color: white; }
+.settings-view small { color: #c0c9d9; font-size: 11.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.settings-view input[type="checkbox"] { accent-color: var(--accent); }
+.settings-view .system-group { padding: 0; gap: 5px; }
+.settings-view .system-group .check-row { height: 22px; }
+.settings-view .system-group .slider-row { height: 24px; }
+.settings-view .options { margin: 0; }
+.settings-view .check-row { min-height: 22px; font-size: 12px; }
+.settings-view .system-group .options button { padding: 0 6px; }
+
+/* The source picker reuses the lyric stage so it never leaves the native hit area. */
+.lyric-library { position: absolute; inset: 2px 1px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; text-align: left; }
+.lyric-library :is(.lib-nav, form, .lib-file, .lib-song) { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+.lyric-library button { font-size: 12px; font-weight: 500; color: #dedfe9; padding: 4px 7px; min-height: 27px; border-radius: 6px; }
+.lyric-library .lib-nav button:last-child { margin-left: auto; }
+.lyric-library .lib-nav button[aria-pressed=true] { color: var(--accent); box-shadow: 0 2px var(--accent); border-radius: 0; }
+.lyric-library form { padding: 4px 0; }
+.lyric-library input {
+  flex: 1; min-width: 0; height: 29px; font: inherit; color: white; background: #ffffff0b;
+  border: 0; border-bottom: 1px solid #ffffff30; outline: 0; padding: 0 7px; border-radius: 5px 5px 0 0;
+  user-select: text;
+}
+.lyric-library input:focus { border-color: var(--accent); }
+.lyric-library input::placeholder { color: #c1c9df; }
+.lyric-library svg { width: 14px; height: 14px; flex: none; }
+.lyric-library .lib-list { flex: 1; overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #ffffff40 transparent; }
+.lyric-library :is(.lib-file,.lib-song) { width: 100%; min-height: 34px; padding: 2px 7px; border-bottom: 1px solid #ffffff12; }
+.lyric-library :is(.lib-file,.lib-song) span { text-align: left; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lyric-library :is([aria-current=true],[aria-pressed=true],button[type=submit]) { color: var(--accent); }
+.lyric-library p { margin: 16px 5px; line-height: 1.6; color: #d0d7ec; }
+.lyric-library time { width: 38px; text-align: right; font-variant-numeric: tabular-nums; }
+.lyric-library .lib-delete { color: #ffc5ba; gap: 6px; }
+section .lyric-pill { background: var(--bg); border-color: rgb(255 255 255 / calc(.12 * var(--line-alpha))); box-shadow: none; }
+section[data-clear=true] .lyric-pill { text-shadow: 0 1px 3px #060813; }

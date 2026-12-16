@@ -47,11 +47,11 @@ export interface ActiveLyricState {
 }
 
 const LRCLIB_BASE = "https://lrclib.net/api";
-const ENHANCED_TAG_RE = /<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>/g;
-const LINE_TAG_RE = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+const ENHANCED_TAG_RE = /<(\d{1,3}):([0-5]\d)(?:[.:,](\d{1,3}))?>/g;
+const LINE_TAG_RE = /\[(\d{1,3}):([0-5]\d)(?:[.:,](\d{1,3}))?\]/g;
 const CJK_RE = /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uac00-\ud7af]/;
 
-const lyricsCache = new Map<string, ParsedLyrics | null>();
+
 
 function parseTimestamp(
   minStr: string,
@@ -390,6 +390,7 @@ export function parseLrc(
     words?: Array<{ text: string; start: number }>;
   }> = [];
 
+  let expanded = 0;
   for (const row of lrc.split(/\r?\n/)) {
     const trimmedRow = row.trim();
     if (!trimmedRow) continue;
@@ -405,6 +406,10 @@ export function parseLrc(
     if (!timestamps.length) continue;
 
     const body = trimmedRow.slice(lastTagEnd).trim();
+    // Bound repeated timestamps before expanding enhanced word arrays.
+    expanded += timestamps.length * body.length;
+    if (expanded > 4_000_000 || rawLines.length + timestamps.length > 20_000)
+      return { lines: [], hasWordSync: false };
 
     // Check Enhanced LRC word-level tags: <mm:ss.xx>word
     ENHANCED_TAG_RE.lastIndex = 0;
@@ -563,7 +568,7 @@ export function parseLrclibRecord(
 
 function normalizeMatchText(s: string): string {
   return s
-    .toLowerCase()
+    .toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replaceAll("đ", "d")
     .replace(/[\[\]()（）【】「」『』\-–—_.,!?！？:;'"]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -575,105 +580,61 @@ function hasEnhancedWordTags(synced?: string | null): boolean {
   return ENHANCED_TAG_RE.test(synced);
 }
 
-/**
- * Score LRCLIB candidates — strictly prioritizes word-by-word sync first,
- * then synced lines, then accurate duration & metadata match.
- */
-export function pickBestLrclibCandidate(
-  candidates: LrclibRecord[],
-  query: { title: string; artist?: string; duration?: number },
-): LrclibRecord | null {
-  if (!candidates.length) return null;
-
-  const normTitle = normalizeMatchText(query.title);
-  const normArtist = normalizeMatchText(query.artist || "");
-  const wantsInstrumental =
-    normTitle.includes("instrumental") || normTitle.includes("off vocal");
-
-  let best: LrclibRecord | null = null;
-  let bestScore = -Infinity;
-
-  for (const item of candidates) {
-    let score = 0;
-    const itemTitle = normalizeMatchText(item.trackName || item.name || "");
-    const itemArtist = normalizeMatchText(item.artistName || "");
-
-    const isWordSynced =
-      Boolean(item.hasWordSync) ||
-      Boolean(item.lyricsfile && item.lyricsfile.includes("\n  words:")) ||
-      hasEnhancedWordTags(item.syncedLyrics);
-    const hasSynced = Boolean(
-      item.syncedLyrics?.trim() || item.lyricsfile?.includes("start_ms:"),
-    );
-    const hasPlain = Boolean(item.plainLyrics?.trim());
-
-    if (isWordSynced) score += 200;
-    else if (hasSynced) score += 100;
-    else if (hasPlain) score += 25;
-    else if (item.instrumental) score += wantsInstrumental ? 20 : -80;
-
-    // Penalize accidental instrumental variants when searching for vocal track
-    if (
-      !wantsInstrumental &&
-      (item.instrumental ||
-        itemTitle.includes("instrumental") ||
-        itemTitle.includes("off vocal"))
-    ) {
-      score -= 45;
-    }
-
-    // Duration proximity is the strongest signal for sync alignment
-    if (
-      query.duration &&
-      query.duration > 10 &&
-      item.duration &&
-      item.duration > 10
-    ) {
-      const diff = Math.abs(item.duration - query.duration);
-      if (diff <= 1.5) score += 45;
-      else if (diff <= 3.5) score += 32;
-      else if (diff <= 7) score += 14;
-      else if (diff <= 15) score -= 10;
-      else score -= 45;
-    }
-
-    // Title overlap
-    if (normTitle && itemTitle) {
-      if (itemTitle === normTitle) score += 28;
-      else if (itemTitle.includes(normTitle) || normTitle.includes(itemTitle))
-        score += 18;
-      else {
-        const tokens = normTitle.split(" ").filter((t) => t.length >= 2);
-        const hits = tokens.filter((t) => itemTitle.includes(t)).length;
-        if (tokens.length > 0) score += Math.round((hits / tokens.length) * 16);
-      }
-    }
-
-    // Artist match
-    if (normArtist && itemArtist) {
-      if (itemArtist === normArtist) score += 22;
-      else if (
-        itemArtist.includes(normArtist) ||
-        normArtist.includes(itemArtist)
-      )
-        score += 14;
-    }
-
-    // Slightly favor finer-grained synced lines (more line breaks = cleaner phrase pacing)
-    if (!isWordSynced && item.syncedLyrics) {
-      const lineCount = item.syncedLyrics
-        .split(/\r?\n/)
-        .filter((l) => l.trim()).length;
-      score += Math.min(12, Math.floor(lineCount / 6));
-    }
-
-    if (score > bestScore) {
-      bestScore = score;
-      best = item;
-    }
+export type SongQuery = { title: string; artist?: string; duration?: number };
+export function cleanSong(title: string, artist = "") {
+  let name = title.replace(/\s*[\[(](?:(?:official\s+)?(?:music\s+)?(?:audio|video|mv|visualizer)|lyrics?|lyric video|vietsub|4k|hd)\b[^\])]*[\])]/giu, "")
+    .replace(/\s*(?:\||•)\s*(?:official\s+)?(?:music\s+)?(?:audio|video|mv|lyrics?|vietsub)\s*$/iu, "").trim() || title.trim();
+  let by = artist.replace(/\s*[-–—]\s*Topic\s*$/i, "").trim();
+  if (/^(?:release|various artists|unknown artist|youtube music|topic|<unknown>|nhạc trên máy|âm thanh hệ thống|không mở được tệp)$/iu.test(by)) by = "";
+  const parts = name.split(/\s+[-–—]\s+/);
+  if (parts.length === 2 && !/\b(remix|live|version|slowed|remaster|sped up)\b/i.test(parts[1])) {
+    const reversed = !!by && normalizeMatchText(parts[1]) === normalizeMatchText(by);
+    name = parts[reversed ? 0 : 1];
+    by = parts[reversed ? 1 : 0];
   }
+  return { title: name.trim(), artist: by };
+}
 
-  return bestScore > 0 ? best : null;
+export function recordingMode(row: LrclibRecord) {
+  if (row.hasWordSync || /\bwords:/.test(row.lyricsfile || "") || hasEnhancedWordTags(row.syncedLyrics)) return "Từng từ";
+  if (row.syncedLyrics?.trim() || row.lyricsfile?.includes("start_ms:")) return "Theo dòng";
+  return row.instrumental ? "Không lời" : "Chữ";
+}
+
+export function rankRecordings(rows: LrclibRecord[], query: SongQuery) {
+  const key = cleanSong(query.title, query.artist);
+  const artist = normalizeMatchText(key.artist);
+  const title = normalizeMatchText(key.title);
+  const versions = buildSearchQueries(key.title).map(normalizeMatchText)
+    .filter(s => !/^(?:live|remix|version|acoustic|sped up|slowed|instrumental)$/.test(s));
+  return rows.flatMap(row => {
+    const name = normalizeMatchText(row.trackName || row.name || "");
+    const by = normalizeMatchText(row.artistName || "");
+    if (!title || !name || !(row.lyricsfile?.trim() || row.syncedLyrics?.trim() || row.plainLyrics?.trim() || row.instrumental)) return [];
+    const exact = name === title || versions.includes(name);
+    if (!exact && !name.includes(title) && !title.includes(name)) return [];
+    const artistMatch = !!by && !!artist && (by === artist ||
+      (Math.min(by.length, artist.length) >= 3 && (by.includes(artist) || artist.includes(by))));
+    const delta = query.duration && row.duration ? Math.abs(query.duration - row.duration) : Infinity;
+    const mode = recordingMode(row);
+    const synced = mode === "Từng từ" || mode === "Theo dòng";
+    const confident = exact && (!artist || artistMatch) && (!synced || delta <= 5);
+    const score = (confident ? 500 : 0) + (exact ? 110 : 0) + (artistMatch ? 60 : 0) +
+      (synced ? 65 : 0) + (mode === "Từng từ" ? 18 : 0) - Math.min(40, delta) -
+      (row.instrumental && !/instrumental|off vocal/.test(title) ? 50 : 0);
+    return [{row, score, confident, synced, by}];
+  }).sort((a, b) => b.score - a.score);
+}
+
+// Uncertain versions remain available for manual selection. Word timestamps
+// improve ranking only after the recording itself matches the query.
+export function pickBestLrclibCandidate(rows: LrclibRecord[], query: SongQuery): LrclibRecord | null {
+  const matches = rankRecordings(rows, query).filter(x => x.confident);
+  const best = matches[0];
+  if (!best) return null;
+  if (!cleanSong(query.title, query.artist).artist &&
+      matches.some(x => x.synced === best.synced && x.by !== best.by)) return null;
+  return best.row;
 }
 
 /**
@@ -722,90 +683,61 @@ export function buildSearchQueries(title: string, artist?: string): string[] {
   return queries.slice(0, 4);
 }
 
-export async function fetchLrclibLyrics(params: {
-  title: string;
-  artist?: string;
-  duration?: number;
-  signal?: AbortSignal;
-}): Promise<ParsedLyrics | null> {
-  const title = params.title.trim();
-  const artist = (params.artist || "").trim();
-  const duration =
-    params.duration && Number.isFinite(params.duration) && params.duration > 0
-      ? Math.round(params.duration)
-      : undefined;
-
-  if (!title) return null;
-
-  const cacheKey = `${normalizeMatchText(title)}::${normalizeMatchText(artist)}::${duration ?? 0}`;
-  if (lyricsCache.has(cacheKey)) {
-    return lyricsCache.get(cacheKey) ?? null;
-  }
-
-  const headers = {
-    Accept: "application/json",
-  };
-
-  const candidates: LrclibRecord[] = [];
-  const seenIds = new Set<number>();
-
-  const addRecord = (rec: LrclibRecord | null | undefined) => {
-    if (!rec || typeof rec !== "object" || typeof rec.id !== "number") return;
-    if (seenIds.has(rec.id)) return;
-    seenIds.add(rec.id);
-    candidates.push(rec);
-  };
-
-  // Search across normalized & bilingual variants via /api/search (returns 200 OK with all variants
-  // so we can compare and strictly prioritize true word-by-word sync entries).
-  const validArtist =
-    artist &&
-    artist !== "Nhạc trên máy" &&
-    artist !== "Âm thanh hệ thống" &&
-    artist !== "Không mở được tệp";
-
-  const queries = buildSearchQueries(title, validArtist ? artist : undefined);
-  for (const q of queries) {
-    if (params.signal?.aborted) break;
+const searchCache = new Map<string, LrclibRecord[]>();
+export async function fetchRecordings(query: SongQuery, signal: AbortSignal, force = false): Promise<LrclibRecord[]> {
+  const song = cleanSong(query.title, query.artist);
+  const key = JSON.stringify([song.title, song.artist, query.duration]);
+  const cached = searchCache.get(key);
+  if (cached && !force) return cached;
+  if (force) searchCache.delete(key);
+  if (!song.title) return [];
+  const precise = new URLSearchParams({ track_name: song.title });
+  if (song.artist) precise.set("artist_name", song.artist);
+  const queries = buildSearchQueries(song.title, song.artist);
+  const requests = [precise, ...queries.map(q => new URLSearchParams({ q }))];
+  const rows = new Map<number,LrclibRecord>();
+  let reached = false;
+  for (const params of requests) {
+    signal.throwIfAborted();
+    const attempt = new AbortController();
+    const cancel = () => attempt.abort();
+    signal.addEventListener("abort", cancel, {once:true});
+    const timeout = setTimeout(cancel, 6000);
     try {
-      const res = await fetch(
-        `${LRCLIB_BASE}/search?q=${encodeURIComponent(q)}`,
-        {
-          headers,
-          signal: params.signal,
-        },
-      );
-      if (!res.ok) continue;
-      const list = (await res.json()) as LrclibRecord[];
-      if (Array.isArray(list)) {
-        for (const item of list) addRecord(item);
-      }
-      // If we already found a true word-synced match with close duration, stop searching early
-      const earlyBest = pickBestLrclibCandidate(candidates, {
-        title,
-        artist: validArtist ? artist : undefined,
-        duration,
+      const response = await fetch(LRCLIB_BASE + "/search?" + params.toString(), {
+        signal: attempt.signal, headers: { Accept: "application/json" },
       });
-      if (
-        earlyBest &&
-        (earlyBest.hasWordSync || hasEnhancedWordTags(earlyBest.syncedLyrics))
-      ) {
-        break;
+      if (!response.ok) {
+        if (response.status === 429 || response.status >= 500) break;
+        continue;
       }
-    } catch (err) {
-      if ((err as Error).name === "AbortError") throw err;
+      const data: unknown = await response.json();
+      if (!Array.isArray(data)) continue;
+      reached = true;
+      for (const row of data) {
+        if (!row || !Number.isSafeInteger(row.id) || !["trackName","artistName","name","syncedLyrics","plainLyrics","lyricsfile"]
+            .every(k => row[k] == null || typeof row[k] === "string")) continue;
+        rows.set(row.id, row);
+      }
+      const best = pickBestLrclibCandidate([...rows.values()], query);
+      if (best && recordingMode(best) !== "Chữ") break;
+    } catch {
+      signal.throwIfAborted();
+      // A failed connection applies to this host, not just this spelling.
+      break;
+    } finally {
+      clearTimeout(timeout);
+      signal.removeEventListener("abort", cancel);
     }
   }
-
-  const best = pickBestLrclibCandidate(candidates, {
-    title,
-    artist: validArtist ? artist : undefined,
-    duration,
-  });
-
-  const parsed = best ? parseLrclibRecord(best, duration) : null;
-  if (parsed && !params.signal?.aborted) lyricsCache.set(cacheKey, parsed);
-  return parsed;
+  signal.throwIfAborted();
+  if (!reached) throw new Error("LRCLIB unavailable");
+  const result = rankRecordings([...rows.values()], query).slice(0, 20).map(r => r.row);
+  if (result.length) {
+    if (searchCache.size >= 8) searchCache.delete(searchCache.keys().next().value!);
+    searchCache.set(key, result);
+  }
+  return result;
 }
 
 /**
@@ -827,7 +759,7 @@ export function getActiveLyricState(
   }
 
   const lines = lyrics.lines;
-  const t = Math.max(0, currentTime);
+  const t = Number.isFinite(currentTime) ? currentTime : 0;
 
   // Before first lyric line (intro)
   const firstNonEmpty = lines.findIndex((l) => l.text.length > 0);

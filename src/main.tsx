@@ -26,7 +26,7 @@ import { listen } from "@tauri-apps/api/event";
 import { Pet, type GlobalGaze } from "./Pet";
 import { Spectrum } from "./components/Spectrum";
 import { MediaView, type MediaSnapshot } from "./components/MediaView";
-import { LyricsView, type LyricsStatus } from "./components/LyricsView";
+import { LyricsView } from "./components/LyricsView";
 import { FocusView } from "./components/FocusView";
 import { SettingsView, type MonitorOption } from "./components/SettingsView";
 import { AiActivityView } from "./components/AiActivityView";
@@ -84,21 +84,22 @@ import {
   writeFocusTasks,
 } from "./utils/focusTasks";
 import { isAudioFile, readAudioFileMeta } from "./utils/audioMeta";
-import { fetchLrclibLyrics, type ParsedLyrics } from "./utils/lyrics";
+import { useSongLyrics } from "./components/useSongLyrics";
 import { WEB_PREVIEW_SAMPLE, loadSampleTrackMeta } from "./utils/sampleTrack";
 import "./style.css";
 import { Sky, Hub, useStats } from "./components/Hub";
 import "./night.css";
 import { useShelf, ShelfButton, ShelfView, DropHint } from "./components/Shelf";
 import { LyricPill } from "./components/Captions";
-import { currentCaption, timedLyrics, paperMoon } from "./utils/captions";
+import { currentCaption } from "./utils/captions";
 
 import { Record, Tide, useSleeveColor } from "./components/Record";
-import { timing } from "./utils/verses";
+
 import "./listening.css";
 import "./cinema.css";
 import "./ai-activity.css";
 import "./sanctuary.css";
+import "./desktop.css";
 
 const native = isTauri();
 
@@ -195,9 +196,6 @@ function App() {
   );
 
   // LRCLIB synced lyrics state
-  const [lyrics, setLyrics] = useState<ParsedLyrics | null>(null);
-  const [lyricsStatus, setLyricsStatus] = useState<LyricsStatus>("idle");
-  const [lyricsRetry, setLyricsRetry] = useState(0);
   const [playbackTime, setPlaybackTime] = useState(0);
 
   const wheelTime = useRef(0);
@@ -225,7 +223,14 @@ function App() {
     if (open && view === "files") setView("media");
     else revealShelf();
   };
+  const sleepSession = useRef(0);
   function setSleep(m: number) {
+    const target = song.playing ? (native ? song.session || 0 : -1) : 0;
+    if (m && !target && !(soundscape.playing && hasAudibleLayer(soundscape))) {
+      flash("Hãy phát nhạc hoặc bật âm nền");
+      return;
+    }
+    sleepSession.current = m ? target : 0;
     setEnd(m ? Date.now() + m * 60000 : 0);
     setRemaining(m * 60);
     setStatus("");
@@ -244,8 +249,12 @@ function App() {
         setStatus(msg);
         flash(msg);
       }
-      if (native)
-        void invoke<boolean>("pause_current")
+      const idAtStart = sleepSession.current;
+      sleepSession.current = 0;
+      setSoundscape(prev => prev.playing ? { ...prev, playing: false } : prev);
+      if (!idAtStart) done(true);
+      else if (native)
+        void invoke<boolean>("control_player", { id: idAtStart, action: "pause" })
           .then(done)
           .catch(() => done(false));
       else {
@@ -272,9 +281,11 @@ function App() {
   }, [open, peek, prefs.peek, song.title]);
   useEffect(() => {
     if (!open || hovered || shelf.busy || shelf.incoming || !prefs.fold) return;
-    const id = setTimeout(() => expand(false), 4000);
+    const id = setTimeout(() => {
+      if (!mainRef.current?.querySelector("input:focus, select:focus, textarea:focus")) expand(false);
+    }, prefs.foldSeconds * 1000);
     return () => clearTimeout(id);
-  }, [open, hovered, prefs.fold, view, shelf.busy, shelf.incoming]);
+  }, [open, hovered, prefs.fold, prefs.foldSeconds, view, shelf.busy, shelf.incoming]);
   const mainRef = useRef<HTMLElement>(null);
   const happyTimer = useRef(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -533,17 +544,27 @@ function App() {
 
   // Poll clock, idle time, and native Windows system snapshot
   useEffect(() => {
+    let busy = false;
+    let disposed = false;
+    let knownCover = 0;
+    let artwork: string | undefined;
     function refresh() {
       setTime(formatClock());
       setIdleMs(Date.now() - lastActivityRef.current);
-      if (native) {
-        invoke<MediaSnapshot>("snapshot")
+      if (native && !busy) {
+        busy = true;
+        invoke<MediaSnapshot>("snapshot", { knownCover })
           .then((snap) => {
+            if (disposed) return;
+            if (snap.cover !== knownCover) {
+              artwork = snap.artwork || undefined;
+              knownCover = snap.cover || 0;
+            }
             const now = performance.now();
             const pending = pendingSeek.current;
             if (
               now < pending.until &&
-              pending.key === snap.title + "\0" + snap.artist
+              pending.key === JSON.stringify([snap.session, snap.title, snap.artist])
             )
               return;
             const age = snap.sampled
@@ -554,92 +575,22 @@ function App() {
               snap.position + (snap.playing ? age * (snap.rate || 1) : 0),
             );
             nativeAnchorRef.current = { pos, at: now };
-            setSong({ ...snap, position: pos });
+            setSong({ ...snap, artwork, position: pos });
             setPlaybackTime(pos);
           })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => { busy = false; });
       }
     }
     refresh();
     const id = window.setInterval(refresh, native ? 500 : 1300);
 
-    return () => clearInterval(id);
+    return () => { disposed = true; clearInterval(id); };
   }, []);
 
   const [pillWidth, measurePill] = useState(0);
-  const [custom, setCustom] = useState<{
-    track: string;
-    lyrics: ParsedLyrics;
-  } | null>(null);
-  const [lyricShift, setShift] = useState(0);
-  const trackId = JSON.stringify([song.title, song.artist]);
-  function shift(value: number) {
-    setShift(value);
-    timing(trackId, value);
-  }
-  useEffect(() => {
-    setShift(timing(trackId));
-    setCustom((old) => (old?.track === trackId ? old : null));
-  }, [trackId]);
-  // Fetch synced lyrics from LRCLIB whenever the active track changes
-  const trackTitle = song.title.trim();
-  const trackArtist = song.artist.trim();
-  const roundedDuration =
-    Number.isFinite(song.duration) && song.duration > 10
-      ? Math.round(song.duration)
-      : 0;
-
-  useEffect(() => {
-    if (custom?.track === trackId) {
-      setLyrics(custom.lyrics);
-      setLyricsStatus("ready");
-      return;
-    }
-    if (!native && usingSample) {
-      setLyrics(timedLyrics(paperMoon, 42));
-      setLyricsStatus("ready");
-      return;
-    }
-    if (!trackTitle) {
-      setLyrics(null);
-      setLyricsStatus("idle");
-      return;
-    }
-
-    const controller = new AbortController();
-    setLyrics(null);
-    setLyricsStatus("loading");
-
-    fetchLrclibLyrics({
-      title: trackTitle,
-      artist: trackArtist,
-      duration: roundedDuration || undefined,
-      signal: controller.signal,
-    })
-      .then((result) => {
-        if (controller.signal.aborted) return;
-        setLyrics(result);
-        setLyricsStatus(result ? "ready" : "not_found");
-      })
-      .catch((err: unknown) => {
-        if ((err as Error)?.name === "AbortError" || controller.signal.aborted)
-          return;
-        setLyrics(null);
-        setLyricsStatus("error");
-      });
-
-    return () => {
-      controller.abort();
-    };
-  }, [
-    trackTitle,
-    trackArtist,
-    roundedDuration,
-    lyricsRetry,
-    usingSample,
-    custom,
-    trackId,
-  ]);
+  const library = useSongLyrics(song.title, song.artist, song.duration, !native && usingSample, prefs.onlineLyrics, flash);
+  const { key: trackId, shift: lyricShift, lyrics, status: lyricsStatus } = library;
 
   const showTimed =
     !open && prefs.pill && lyricsStatus === "ready" && !!lyrics?.lines.length;
@@ -781,7 +732,7 @@ function App() {
           ? 312
           : 256;
   const islandWidth = open
-    ? cinema || view === "ai" || view === "sanctuary"
+    ? cinema || view === "ai" || view === "sanctuary" || view === "studio"
       ? 484
       : 460
     : Math.min(
@@ -792,18 +743,18 @@ function App() {
       );
   const lyricTime = playbackTime + lyricShift / 1000;
   const caption =
-    showTimed && song.playing ? currentCaption(lyrics, lyricTime) : null;
+    showTimed && song.playing && (!song.duration || playbackTime < song.duration) ? currentCaption(lyrics, lyricTime) : null;
   const hitWidth = caption ? pillWidth : 0;
   const islandHeight = open
     ? cinema
       ? 332
-      : view === "ai" || view === "sanctuary"
+      : view === "ai" || view === "sanctuary" || view === "studio"
         ? 324
         : view === "files"
           ? 308
           : 266
     : 46;
-  const docked = true;
+  const docked = prefs.gap === 0;
   const islandRadius = open ? 26 : 16;
 
   useEffect(() => {
@@ -835,6 +786,20 @@ function App() {
     }
   }, [islandWidth, islandHeight, islandRadius, hitWidth, docked]);
 
+  useEffect(() => {
+    if (native) void invoke("prefer_player", { source: prefs.player }).catch(() => flash("Không chọn được trình phát"));
+  }, [prefs.player, flash]);
+
+  useEffect(() => {
+    if (!native) return;
+    const frame = requestAnimationFrame(() => {
+      void invoke("set_monitor", {
+        index: prefs.monitor, horizontal: prefs.horizontal, gap: prefs.gap,
+      }).catch(() => flash("Không đặt được vị trí"));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [prefs.monitor, prefs.horizontal, prefs.gap, flash]);
+
   // Sync Windows desktop features
   useEffect(() => {
     if (!native) return;
@@ -849,9 +814,7 @@ function App() {
     invoke<MonitorOption[]>("monitors")
       .then((list) => {
         setMonitors(list);
-        if (prefs.monitor > 0 && prefs.monitor < list.length) {
-          void invoke("set_monitor", { index: prefs.monitor }).catch(() => {});
-        }
+
       })
       .catch(() => {});
 
@@ -1091,7 +1054,13 @@ function App() {
             : "Bật / tắt tiếng",
       );
     if (native) {
-      void invoke("media", { action });
+      if (["up", "down", "mute"].includes(action)) {
+        void invoke("media", { action });
+      } else if (song.session) {
+        void invoke<boolean>("control_player", { id: song.session, action })
+          .then(ok => { if (!ok) flash("Trình phát không hỗ trợ"); })
+          .catch(() => flash("Không điều khiển được phiên này"));
+      } else flash("Chưa có trình phát");
       return;
     }
     if (action === "mute") {
@@ -1149,7 +1118,7 @@ function App() {
       const now = performance.now();
       const request = {
         until: now + 1500,
-        key: song.title + "\0" + song.artist,
+        key: JSON.stringify([song.session, song.title, song.artist]),
       };
       pendingSeek.current = request;
       nativeAnchorRef.current = { pos: clamped, at: now };
@@ -1157,6 +1126,7 @@ function App() {
       setSong((s) => ({ ...s, position: clamped }));
       void invoke<boolean>("seek", {
         seconds: clamped,
+        id: song.session,
         title: song.title,
         artist: song.artist,
       })
@@ -1189,9 +1159,6 @@ function App() {
 
   function handleSelectMonitor(monitorIdx: number) {
     savePrefs({ ...prefs, monitor: monitorIdx });
-    if (native) {
-      void invoke("set_monitor", { index: monitorIdx }).catch(() => {});
-    }
   }
 
   function handleToggleAutostart(enabled: boolean) {
@@ -1226,6 +1193,8 @@ function App() {
     "--hill-mid": theme.hillMid,
     "--hill-near": theme.hillNear,
     "--opacity": prefs.glass + "%",
+    "--sky-alpha": Math.min(1, prefs.glass / 68),
+    "--line-alpha": Math.min(1, prefs.glass / 80),
     "--speed": speed,
   } as React.CSSProperties;
 
@@ -1310,7 +1279,7 @@ function App() {
             if (
               e.target instanceof Element &&
               e.target.closest(
-                "select,input,.verse-index,.lyrics-plain-scroll,.settings-group,.shelf-view,.ai-settings-scroll,.ai-settings-compact,.ai-log-list,.ai-json-pre,.sanctuary-task-list",
+                "select,input,.lyric-library,.verse-index,.lyrics-plain-scroll,.settings-group,.shelf-view,.ai-settings-scroll,.ai-settings-compact,.ai-log-list,.ai-json-pre,.sanctuary-task-list",
               )
             )
               return;
@@ -1333,6 +1302,7 @@ function App() {
           data-docked={native && docked}
           data-testid="island"
           data-view={view}
+          data-clear={prefs.glass < 46}
           data-listening={listening}
           data-playing={song.playing}
           data-calm={prefs.calm ? "true" : "false"}
@@ -1407,8 +1377,8 @@ function App() {
             <motion.button
               initial={false}
               animate={{
-                width: listening ? 78 : cinema ? 54 : open ? 192 : 52,
-                height: listening ? 72 : cinema ? 50 : open ? 180 : 46,
+                width: listening ? 78 : cinema ? 54 : open ? view === "studio" ? 150 : 192 : 52,
+                height: listening ? 72 : cinema ? 50 : open ? view === "studio" ? 146 : 180 : 46,
                 left: listening ? 14 : cinema ? 14 : open ? 0 : 12,
               }}
               transition={{
@@ -1841,6 +1811,8 @@ function App() {
                           native={native}
                           prefs={prefs}
                           monitors={monitors}
+                          players={song.players ?? []}
+                          activePlayer={song.source || ""}
                           autostart={autostart}
                           aiSnapshot={aiSnapshot}
                           mcai={mcai}
@@ -1873,32 +1845,19 @@ function App() {
                           song={song}
                           playbackTime={playbackTime}
                           shift={lyricShift}
-                          onShift={shift}
+                          onShift={library.adjust}
+                          library={library}
                           pill={prefs.pill}
                           togglePill={() =>
                             savePrefs({ ...prefs, pill: !prefs.pill })
                           }
-                          onLoadLrc={async (file) => {
-                            try {
-                              if (file.size > 1500000) throw Error();
-                              const parsed = timedLyrics(
-                                await file.text(),
-                                song.duration,
-                              );
-                              if (!parsed) throw Error();
-                              setCustom({ track: trackId, lyrics: parsed });
-                              shift(0);
-                              flash("Đã nạp lời");
-                            } catch {
-                              flash("LRC không hợp lệ");
-                            }
-                          }}
+                          onLoadLrc={library.load}
                           lyrics={lyrics}
                           status={lyricsStatus}
                           calm={prefs.calm}
                           onTogglePlay={() => handleMedia("play")}
                           onSeekTime={handleSeekTime}
-                          onRetry={() => setLyricsRetry((n) => n + 1)}
+                          onRetry={library.retry}
                         />
                       ) : (
                         <MediaView

@@ -3,6 +3,11 @@ export interface Prefs {
   pill: boolean;
   peek: boolean;
   fold: boolean;
+  foldSeconds: number;
+  horizontal: number;
+  gap: number;
+  player: string;
+  onlineLyrics: boolean;
   theme: number;
   glass: number;
   motion: number;
@@ -69,8 +74,13 @@ export const DEFAULT_PREFS: Prefs = {
   pill: true,
   peek: true,
   fold: false,
+  foldSeconds: 4,
+  horizontal: 50,
+  gap: 0,
+  player: "",
+  onlineLyrics: true,
   theme: 3,
-  glass: 98,
+  glass: 72,
   motion: 100,
   stars: true,
   calm: true,
@@ -102,8 +112,13 @@ export function normalizePrefs(raw: unknown): Prefs {
     pill: obj.pill !== false,
     peek: obj.peek !== false,
     fold: obj.fold === true,
+    foldSeconds: clampNumber(obj.foldSeconds, DEFAULT_PREFS.foldSeconds, 3, 20),
+    horizontal: clampNumber(obj.horizontal, DEFAULT_PREFS.horizontal, 0, 100),
+    gap: clampNumber(obj.gap, DEFAULT_PREFS.gap, 0, 160),
+    player: typeof obj.player === "string" ? obj.player.slice(0, 512) : "",
+    onlineLyrics: obj.onlineLyrics !== false,
     theme: clampNumber(obj.theme, DEFAULT_PREFS.theme, 0, THEMES.length - 1),
-    glass: clampNumber(obj.glass, DEFAULT_PREFS.glass, 50, 100),
+    glass: clampNumber(obj.glass, DEFAULT_PREFS.glass, 0, 100),
     motion: clampNumber(obj.motion, DEFAULT_PREFS.motion, 60, 150),
     stars: typeof obj.stars === "boolean" ? obj.stars : DEFAULT_PREFS.stars,
     calm: typeof obj.calm === "boolean" ? obj.calm : DEFAULT_PREFS.calm,

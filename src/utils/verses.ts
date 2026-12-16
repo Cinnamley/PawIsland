@@ -33,7 +33,7 @@ export function timing(
       db.setItem("paw.timing", JSON.stringify([...saved].slice(-64)));
     }
     const shift = saved.get(key);
-    return typeof shift === "number" && Math.abs(shift) <= 5000 ? shift : 0;
+    return typeof shift === "number" && Math.abs(shift) <= 120000 ? shift : 0;
   } catch {
     return 0;
   }
@@ -60,4 +60,10 @@ export function marksFor(
   } catch {
     return [];
   }
+}
+
+// A positive offset advances lyrics relative to the OS playhead.
+export function alignVerse(start: number, position: number): number | null {
+  const delta = Math.round((start - position) * 1000);
+  return Number.isFinite(delta) && Math.abs(delta) <= 120000 ? delta : null;
 }

@@ -54,6 +54,10 @@ function TrackName({ name }: { name: string }) {
 }
 
 export interface MediaSnapshot {
+  session?: number;
+  source?: string;
+  players?: string[];
+  cover?: number;
   title: string;
   artist: string;
   cpu: number;
