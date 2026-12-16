@@ -30,6 +30,7 @@ public class CameraTest {
         Bitmap b=Bitmap.createBitmap(280,5*d.height(false,false),Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(b);c.scale(5,5);
         h.lens(c,d,28,0,s,false,0xff13182d);
+        h.maskLens(c,d,28);
         File images=new File("build/island-previews");images.mkdirs();
         try(FileOutputStream out=new FileOutputStream(new File(images,"camera-wave.png"))){
             b.compress(Bitmap.CompressFormat.PNG,100,out);

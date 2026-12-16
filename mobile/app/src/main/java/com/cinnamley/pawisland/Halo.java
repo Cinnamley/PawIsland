@@ -96,10 +96,6 @@ final class Halo {
             pen.setStyle(Paint.Style.STROKE);pen.setColor(0x88596172);pen.setStrokeWidth(.8f);
             c.drawCircle(cx,cy,r,pen);
         }
-        // Wide bloom strokes extend inwards as well. Mask the physical lens
-        // last, including a small buffer for the antialiased edge of the mask.
-        pen.setStyle(Paint.Style.FILL);pen.setColor(Color.BLACK);
-        c.drawCircle(cx,cy,dock.radius+.75f,pen);
         if(!mini||amount<.55f){
             pen.setStyle(Paint.Style.FILL);pen.setColor(backing);
             float y=dock.upper;
@@ -107,6 +103,12 @@ final class Halo {
             border(c,cx-21,y-3,42,19,10,true);
             chevron(c,cx,y+7,false);
         }
+    }
+    // Call after the handle, mini panel and touch effects. Their outer strokes
+    // reach back into the bottom of the cutout, particularly on a loud kick.
+    void maskLens(Canvas c,CameraDock dock,float cx){
+        pen.setShader(null);pen.setStyle(Paint.Style.FILL);pen.setColor(Color.BLACK);
+        c.drawCircle(cx,dock.cy,dock.radius+.75f,pen);
     }
     void chevron(Canvas c,float x,float y,boolean up){
         pen.setColor(0xffe5efff);pen.setStyle(Paint.Style.STROKE);pen.setStrokeWidth(1.6f);

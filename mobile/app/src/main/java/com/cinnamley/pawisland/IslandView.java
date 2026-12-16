@@ -1073,6 +1073,7 @@ final class IslandView extends FrameLayout {
             c.restore();
         }
         if(motion())halo.sparks(c,now);
+        halo.maskLens(c,dock,cx);
         c.restore();
     }
     @Override protected void onDraw(Canvas c){
