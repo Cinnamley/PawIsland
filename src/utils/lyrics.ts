@@ -722,6 +722,36 @@ export function buildSearchQueries(title: string, artist?: string): string[] {
   return queries.slice(0, 4);
 }
 
+let requestId = 0;
+function androidSearch(query: string, signal?: AbortSignal): Promise<LrclibRecord[]> {
+  const host = window as any;
+  const id = ++requestId;
+  return new Promise((resolve, reject) => {
+    const cleanup = () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
+      if (host.pawResult === receive) delete host.pawResult;
+    };
+    const abort = () => {
+      cleanup();
+      reject(new DOMException("Cancelled", "AbortError"));
+    };
+    const receive = (token: number, data: string | null) => {
+      if (id !== token) return;
+      cleanup();
+      try {
+        const rows = data && JSON.parse(data);
+        if (!Array.isArray(rows)) throw new Error("LRCLIB unavailable");
+        resolve(rows);
+      } catch (err) { reject(err); }
+    };
+    const timer = window.setTimeout(() => receive(id, null), 13000);
+    signal?.addEventListener("abort", abort, { once: true });
+    host.pawResult = receive;
+    host.PawAndroid.searchLyrics(id, query);
+  });
+}
+
 export async function fetchLrclibLyrics(params: {
   title: string;
   artist?: string;
@@ -768,15 +798,17 @@ export async function fetchLrclibLyrics(params: {
   for (const q of queries) {
     if (params.signal?.aborted) break;
     try {
-      const res = await fetch(
-        `${LRCLIB_BASE}/search?q=${encodeURIComponent(q)}`,
-        {
-          headers,
-          signal: params.signal,
-        },
-      );
-      if (!res.ok) continue;
-      const list = (await res.json()) as LrclibRecord[];
+      let list: LrclibRecord[];
+      if (typeof window !== "undefined" && (window as any).PawAndroid) {
+        list = await androidSearch(q, params.signal);
+      } else {
+        const res = await fetch(
+          `${LRCLIB_BASE}/search?q=${encodeURIComponent(q)}`,
+          { headers, signal: params.signal },
+        );
+        if (!res.ok) continue;
+        list = await res.json();
+      }
       if (Array.isArray(list)) {
         for (const item of list) addRecord(item);
       }
@@ -794,6 +826,10 @@ export async function fetchLrclibLyrics(params: {
       }
     } catch (err) {
       if ((err as Error).name === "AbortError") throw err;
+      if (typeof window !== "undefined" && (window as any).PawAndroid) {
+        if (!candidates.length) throw err;
+        break;
+      }
     }
   }
 

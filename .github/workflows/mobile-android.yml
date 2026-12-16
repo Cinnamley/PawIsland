@@ -47,6 +47,12 @@ jobs:
           java -cp /tmp/paw-test com.cinnamley.pawisland.LrcTest
           javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Placement.java app/src/main/java/com/cinnamley/pawisland/CameraSpace.java app/src/main/java/com/cinnamley/pawisland/Bands.java tests/PlacementTest.java
           java -cp /tmp/paw-test com.cinnamley.pawisland.PlacementTest
+      - name: Check live LRCLIB search
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrclib.java tests/LrclibSmoke.java
+          java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
       - uses: actions/upload-artifact@v4

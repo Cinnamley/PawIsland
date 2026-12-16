@@ -247,7 +247,7 @@ export function mount(canvas, options) {
     for (const c of [ctx, eyeCtx]) {
       c.setTransform(target / W, 0, 0, canvas.height / H, 0, 0);
       c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = mobile ? "low" : "high";
+      c.imageSmoothingQuality = mobile ? "medium" : "high";
     }
   }
 
@@ -434,7 +434,7 @@ export function mount(canvas, options) {
       happy || pointerMoving || state.pointerDown || particles.length > 0;
     const frameInterval = document.hidden
       ? 250
-      : mobile ? 15
+      : mobile ? 10
       : isInteracting
         ? 16
         : open
@@ -451,7 +451,7 @@ export function mount(canvas, options) {
 
     resize();
     state.squintToggle = happy;
-    const dt = Math.min(0.065, ((now - lastT) * speed) / 1000);
+    const dt = Math.min(mobile ? 0.04 : 0.065, ((now - lastT) * speed) / 1000);
     lastT = now;
     elapsed += dt;
 

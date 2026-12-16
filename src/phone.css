@@ -26,3 +26,15 @@
 .phone .ai-cards {gap:6px}
 .phone .ai-live,.phone .ai-card-controls {gap:4px}
 .phone .open article {overscroll-behavior:contain}
+
+/* Animate the contents after Android has sized the window once. */
+@media (prefers-reduced-motion: no-preference) {
+  .phone .open .panel {
+    transform-origin: top center;
+    animation: phone-expand 180ms ease-out;
+  }
+  @keyframes phone-expand {
+    from { transform: scale(.96); opacity: .82 }
+    to { transform: scale(1); opacity: 1 }
+  }
+}

@@ -610,6 +610,13 @@ function App() {
     setShift(timing(trackId));
     setCustom((old) => (old?.track === trackId ? old : null));
   }, [trackId]);
+  const [phoneLyrics, setPhoneLyrics] = useState(0);
+  useEffect(() => {
+    if (!phone) return;
+    const changed = () => setPhoneLyrics(n => n + 1);
+    window.addEventListener("pawlyrics", changed);
+    return () => window.removeEventListener("pawlyrics", changed);
+  }, []);
   // Fetch synced lyrics from LRCLIB whenever the active track changes
   const trackTitle = song.title.trim();
   const trackArtist = song.artist.trim();
@@ -636,14 +643,14 @@ function App() {
     }
 
     if (phone) {
-      const read = () => {
-        const parsed = timedLyrics((window as any).pawLrc || "", roundedDuration || undefined);
+      const host = window as any;
+      if (host.pawSong?.title !== song.title || host.pawSong?.artist !== song.artist) return;
+      const parsed = timedLyrics(host.pawLrc || "", roundedDuration || undefined);
+      if (parsed || !host.pawOnline) {
         setLyrics(parsed);
-        setLyricsStatus(parsed ? "ready" : "not_found");
-      };
-      read();
-      window.addEventListener("pawlyrics", read);
-      return () => window.removeEventListener("pawlyrics", read);
+        setLyricsStatus(parsed ? "ready" : "idle");
+        return;
+      }
     }
     const controller = new AbortController();
     setLyrics(null);
@@ -675,6 +682,7 @@ function App() {
     trackArtist,
     roundedDuration,
     lyricsRetry,
+    phoneLyrics,
     usingSample,
     custom,
     trackId,
@@ -696,7 +704,8 @@ function App() {
     let rafId = 0;
     let lastFrame = 0;
     const step = (now: number) => {
-      if (view !== "lyrics" && now - lastFrame < (showTimed ? 30 : 45)) {
+      const interval = phone ? (showTimed ? 64 : 32) : view === "lyrics" ? 0 : showTimed ? 30 : 45;
+      if (now - lastFrame < interval) {
         rafId = requestAnimationFrame(step);
         return;
       }
@@ -845,15 +854,18 @@ function App() {
   const docked = !phone;
   const islandRadius = open ? 26 : 16;
 
-  useEffect(() => {
+  React.useLayoutEffect(() => {
+    if (phone) {
+      phone.layout(islandWidth, islandHeight, hitWidth);
+      return;
+    }
     if (native) {
       const node = mainRef.current?.querySelector("section");
       if (!node) return;
       const sync = () => {
-        if (phone) (window as any).fitIsland();
         const rect = node.getBoundingClientRect();
-        const width = phone ? node.offsetWidth : rect.width;
-        const height = phone ? node.offsetHeight : rect.height;
+        const width = rect.width;
+        const height = rect.height;
         // Snap the painted edges without resizing the observed layout.
         const dpr = window.devicePixelRatio;
         const offset = (v: number) => Math.round(v * dpr) / dpr - v;
@@ -1364,7 +1376,8 @@ function App() {
             handleMedia(e.deltaY < 0 ? "up" : "down");
           }}
           initial={false}
-          animate={{ width: islandWidth, height: islandHeight }}
+          style={phone ? { width: islandWidth, height: islandHeight, transformOrigin: "top center" } : undefined}
+          animate={phone ? undefined : { width: islandWidth, height: islandHeight }}
           transition={{
             type: "spring",
             stiffness: 390 * speed * speed,
@@ -1465,7 +1478,7 @@ function App() {
             >
               <Pet
                 bass={bass}
-                dance={prefs.dance && song.playing}
+                dance={prefs.dance && (!!phone || song.playing)}
                 speed={speed}
                 open={open}
                 happy={happy}

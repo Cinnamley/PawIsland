@@ -93,6 +93,14 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Hủy",null)
                 .setPositiveButton("Mở cài đặt",(d,w) -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))).show()));
         Ui.gap(music,8);
+        Switch online=new Switch(this);
+        online.setText("Tự tìm lời trên LRCLIB");
+        online.setTextColor(Ui.INK);
+        online.setMinHeight(Ui.dp(this,48));
+        online.setChecked(placement.getBoolean("lrclib",false));
+        online.setOnCheckedChangeListener((button,on)->placement.edit().putBoolean("lrclib",on).apply());
+        music.addView(online);
+        music.addView(Ui.text(this,"Gửi tên bài và nghệ sĩ đến LRCLIB khi chưa có tệp LRC trên máy.",13,Ui.MUTED,false));
         spectrum=new Switch(this);
         spectrum.setText("Sóng nhạc theo âm thanh hệ thống");
         spectrum.setTextColor(Ui.INK);
@@ -114,7 +122,7 @@ public final class MainActivity extends Activity {
         music.addView(Ui.button(this,"Nạp lời .lrc cho bài hiện tại",this::pickLyrics));
         importStatus = Ui.text(this,"Lời được lưu trên máy cho bài hiện tại.",13,Ui.MUTED,false); music.addView(importStatus);
         Ui.gap(page,14);
-        page.addView(Ui.text(this,"0.2.4 alpha · Android 8.0+",12,Ui.MUTED,false));
+        page.addView(Ui.text(this,"0.2.5 alpha · Android 8.0+",12,Ui.MUTED,false));
         setContentView(scroll);
     }
     private LinearLayout card(LinearLayout page){

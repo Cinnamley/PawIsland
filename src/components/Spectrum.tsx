@@ -111,8 +111,8 @@ export function Spectrum({
       if (phone) {
         if (now - lastSample >= 30) {
           lastSample = now;
-          const sample = phone.spectrum?.();
-          phoneValues = sample ? JSON.parse(sample).map((level: number) => level / 100) : null;
+          const sample = now - (window as any).pawAt < 350 && (window as any).pawBands;
+          phoneValues = sample ? sample.map((level: number) => level / 100) : null;
         }
         values = phoneValues;
       } else if (native) {

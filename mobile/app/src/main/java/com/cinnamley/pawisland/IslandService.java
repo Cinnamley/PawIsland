@@ -13,6 +13,13 @@ public final class IslandService extends Service {
     private IslandWeb island;
     private OutputSpectrum spectrum;
     static boolean running;
+    private final Runnable wave=new Runnable(){
+        @Override public void run(){
+            if(island==null)return;
+            island.sendSpectrum();
+            handler.postDelayed(this,OutputSpectrum.latest==null?250:33);
+        }
+    };
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
@@ -55,7 +62,7 @@ public final class IslandService extends Service {
             try { wm.addView(island,lp); }
             catch (RuntimeException failure) { island = null; stopSelf(); return START_NOT_STICKY; }
             spectrum=new OutputSpectrum(this);
-            running = true; handler.post(tick);
+            running = true; handler.post(tick); handler.post(wave);
             getSharedPreferences("placement",MODE_PRIVATE).registerOnSharedPreferenceChangeListener(changes);
         }
         return START_NOT_STICKY;

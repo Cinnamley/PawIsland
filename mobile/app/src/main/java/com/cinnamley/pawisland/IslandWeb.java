@@ -16,7 +16,22 @@ final class IslandWeb extends WebView {
     private final boolean preview;
     private String lastKey="", lastRaw="", art="";
     private Bitmap lastBitmap;
-    private boolean ready;
+    private volatile boolean ready;
+    private boolean lastOnline;
+    private final java.util.concurrent.ExecutorService mediaWorker=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final java.util.concurrent.atomic.AtomicBoolean updating=new java.util.concurrent.atomic.AtomicBoolean();
+    private final java.util.concurrent.ExecutorService searches=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private volatile int currentRequest;
+    private boolean online(){
+        return getContext().getSharedPreferences("placement",Context.MODE_PRIVATE).getBoolean("lrclib",false);
+    }
+    @Override public void destroy(){
+        ready=false;
+        currentRequest++;
+        searches.shutdownNow();
+        mediaWorker.shutdownNow();
+        super.destroy();
+    }
     private float panelWidth=520, panelHeight=56;
     private final SharedPreferences lyrics;
 
@@ -49,14 +64,21 @@ final class IslandWeb extends WebView {
     }
 
     void refresh(){
-        if(!ready)return;
+        if(!ready || !updating.compareAndSet(false,true))return;
+        mediaWorker.execute(()->{
+            try{readMedia();}
+            finally{updating.set(false);}
+        });
+    }
+    private void readMedia(){
         MediaController c=media.active();
         String key=Media.key(c);
         MediaMetadata m=c==null?null:c.getMetadata();
         PlaybackState state=c==null?null:c.getPlaybackState();
         Bitmap cover=m==null?null:m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
         if(cover==null && m!=null)cover=m.getBitmap(MediaMetadata.METADATA_KEY_ART);
-        if(!key.equals(lastKey)||(cover==null)!=(lastBitmap==null)){
+        boolean artChanged=!key.equals(lastKey)||(cover==null)!=(lastBitmap==null);
+        if(artChanged){
             lastBitmap=cover; art="";
             if(cover!=null && !cover.isRecycled()){
                 ByteArrayOutputStream bytes=new ByteArrayOutputStream();
@@ -69,15 +91,28 @@ final class IslandWeb extends WebView {
             JSONObject song=new JSONObject().put("title",Media.title(c)).put("artist",Media.artist(c))
                 .put("duration",m==null?0:m.getLong(MediaMetadata.METADATA_KEY_DURATION)/1000.0)
                 .put("position",Media.position(c)/1000.0).put("playing",Media.playing(c))
-                .put("rate",state==null?1:state.getPlaybackSpeed()).put("artwork",art)
+                .put("rate",state==null?1:state.getPlaybackSpeed()).put("sampled",System.currentTimeMillis()/1000.0)
                 .put("seekable",Media.supports(c,PlaybackState.ACTION_SEEK_TO)).put("cpu",0).put("ram",0);
-            String update="window.pawSong="+song+";";
-            if(!key.equals(lastKey)||!raw.equals(lastRaw)){
+            if(artChanged)song.put("artwork",art);
+            String update="window.pawSong=Object.assign({artwork:window.pawSong?.artwork||''},"+song+");";
+            boolean enabled=online();
+            if(!key.equals(lastKey)||!raw.equals(lastRaw)||lastOnline!=enabled){
+                lastOnline=enabled;
+                update+="window.pawOnline="+enabled+";";
                 lastRaw=raw; lastKey=key;
                 update+="window.pawLrc="+JSONObject.quote(raw)+";window.dispatchEvent(new Event('pawlyrics'));";
             }
-            evaluateJavascript(update,null);
+            final String script=update;
+            post(()->{if(ready)evaluateJavascript(script,null);});
         }catch(org.json.JSONException ignored){}
+    }
+    private long lastFrame;
+    void sendSpectrum(){
+        long frame=OutputSpectrum.sampled;
+        String levels=OutputSpectrum.latest;
+        if(!ready || frame==lastFrame || levels==null)return;
+        lastFrame=frame;
+        evaluateJavascript("window.pawBands="+levels+";window.pawAt=performance.now()",null);
     }
     static boolean isA56(){
         return android.os.Build.MODEL.toUpperCase(java.util.Locale.ROOT).startsWith("SM-A566");
@@ -141,8 +176,19 @@ final class IslandWeb extends WebView {
     }
     private volatile float webScale=1f;
     final class Bridge {
-        @JavascriptInterface public String spectrum(){
-            return android.os.SystemClock.elapsedRealtime()-OutputSpectrum.sampled<300?OutputSpectrum.latest:null;
+        @JavascriptInterface public void searchLyrics(int id,String query){
+            currentRequest=id;
+            if(searches.isShutdown())return;
+            searches.execute(()->{
+                if(currentRequest!=id)return;
+                String data=null;
+                try{if(online())data=Lrclib.search(query);}catch(IOException ignored){}
+                String result=data==null?"null":JSONObject.quote(data);
+                post(()->{
+                    if(ready && currentRequest==id && online())
+                        evaluateJavascript("window.pawResult?.("+id+","+result+")",null);
+                });
+            });
         }
         @JavascriptInterface public boolean preview(){return preview;}
         @JavascriptInterface public float scale(){

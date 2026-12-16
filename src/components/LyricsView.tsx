@@ -323,6 +323,8 @@ export function LyricsView({
           />
         ) : !song.title ? (
           <div className="lyrics-empty">Phát nhạc để đồng bộ lời từ LRCLIB</div>
+        ) : status === "idle" && (window as any).PawAndroid ? (
+          <div className="lyrics-empty">Bật “Tự tìm lời trên LRCLIB” trong Nhạc đang phát hoặc nạp tệp LRC.</div>
         ) : status === "loading" ? (
           <div className="lyrics-empty">Đang tìm lời trên LRCLIB...</div>
         ) : status === "error" || status === "not_found" ? (
