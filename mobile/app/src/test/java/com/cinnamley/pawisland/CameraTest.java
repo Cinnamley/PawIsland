@@ -31,7 +31,9 @@ public class CameraTest {
         Canvas c=new Canvas(b);c.scale(5,5);
         h.lens(c,d,28,0,s,false,0xff13182d);
         int y=Math.round(d.cy*5);
-        assertEquals(Color.BLACK,b.getPixel(140,y));
+        int inner=(int)(d.radius*5)-2;
+        for(int i=-inner;i<=inner;i++)for(int j=-inner;j<=inner;j++)
+            if(i*i+j*j<=inner*inner)assertEquals(Color.BLACK,b.getPixel(140+i,y+j));
         for(int x:new int[]{45,235}){
             int brightest=0;
             for(int i=x-13;i<=x+13;i++)for(int j=y-22;j<=y+22;j++)

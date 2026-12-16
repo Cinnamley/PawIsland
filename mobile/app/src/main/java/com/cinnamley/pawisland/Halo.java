@@ -83,7 +83,6 @@ final class Halo {
                 c.restore();
             }
         }
-        pen.setColor(Color.BLACK);c.drawCircle(cx,cy,r-.3f,pen);
         if(level>0){
             colors(cx,cy);
             outline.rewind();outline.addCircle(cx,cy,r,Path.Direction.CW);
@@ -97,6 +96,10 @@ final class Halo {
             pen.setStyle(Paint.Style.STROKE);pen.setColor(0x88596172);pen.setStrokeWidth(.8f);
             c.drawCircle(cx,cy,r,pen);
         }
+        // Wide bloom strokes extend inwards as well. Mask the physical lens
+        // last, retaining the 1.65 dp illuminated rim outside its footprint.
+        pen.setStyle(Paint.Style.FILL);pen.setColor(Color.BLACK);
+        c.drawCircle(cx,cy,dock.radius,pen);
         if(!mini||amount<.55f){
             pen.setStyle(Paint.Style.FILL);pen.setColor(backing);
             float y=dock.upper;
