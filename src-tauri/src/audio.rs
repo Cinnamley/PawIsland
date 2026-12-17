@@ -37,10 +37,16 @@ pub fn spectrum(state: tauri::State<Meter>) -> Option<[f32; BANDS]> {
     )
 }
 pub fn run(meter: Meter) {
+    let mut retry = 2;
     loop {
+        let started = Instant::now();
         let _ = listen(&meter);
+        if started.elapsed() >= Duration::from_secs(30) {
+            retry = 2;
+        }
         *meter.lock().unwrap() = Reading::default();
-        thread::sleep(Duration::from_millis(900));
+        thread::sleep(Duration::from_secs(retry));
+        retry = (retry * 2).min(60);
     }
 }
 fn listen(meter: &Meter) -> Result<(), Box<dyn std::error::Error>> {
@@ -49,6 +55,7 @@ fn listen(meter: &Meter) -> Result<(), Box<dyn std::error::Error>> {
     let output = host.default_output_device().ok_or("no output")?;
     let config = output.default_output_config()?;
     let channels = config.channels() as usize;
+    if channels == 0 { return Err("invalid output channels".into()); }
     let mut analyzer = Analyzer::new(config.sample_rate().0);
     let shared = meter.clone();
     let failed = Arc::new(AtomicBool::new(false));

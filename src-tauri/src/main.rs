@@ -9,6 +9,7 @@ mod spectrum;
 mod thumb;
 
 use std::{
+    sync::Once,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex,
@@ -281,6 +282,7 @@ fn quit(app: tauri::AppHandle) {
 
 #[tauri::command]
 fn set_layout(
+    startup: State<Startup>,
     window: WebviewWindow,
     state: State<SharedLayout>,
     width: f64,
@@ -289,6 +291,7 @@ fn set_layout(
     pill_width: f64,
     docked: bool,
 ) {
+    if !startup.overlay { return; }
     let layout = Layout {
         docked,
         width: width.clamp(120., 500.),
@@ -433,7 +436,8 @@ fn monitors(window: WebviewWindow) -> Vec<MonitorInfo> {
 }
 
 #[tauri::command]
-fn set_monitor(window: WebviewWindow, index: usize, horizontal: u32, gap: u32) -> Result<(), String> {
+fn set_monitor(startup: State<Startup>, window: WebviewWindow, index: usize, horizontal: u32, gap: u32) -> Result<(), String> {
+    if !startup.overlay { return Ok(()); }
     snap_to_monitor(&window, index, horizontal, gap).map_err(|err| err.to_string())
 }
 
@@ -481,15 +485,30 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     Ok(())
 }
 
+// Never inherit overlay mode from saved preferences or an earlier run.
+struct Startup {
+    overlay: bool,
+    media: Once,
+}
+
+impl Startup {
+    fn connect(&self, data: Shared, pool: players::Shared) {
+        self.media.call_once(|| {
+            thread::spawn(move || sample(data, pool));
+        });
+    }
+}
+
+#[tauri::command]
+fn connect_media(startup: State<Startup>, data: State<Shared>, pool: State<players::Shared>) {
+    startup.connect(data.inner().clone(), pool.inner().clone());
+}
+
 fn main() {
     // Keep the lock open for the lifetime of this desktop session.
-    let _instance = std::fs::File::options().write(true).create(true).truncate(false)
-        .open(std::env::temp_dir().join("app.cin.pawisland.lock")).ok();
-    if let Some(file) = &_instance {
-        if matches!(file.try_lock(), Err(std::fs::TryLockError::WouldBlock)) {
-            return;
-        }
-    }
+    let Ok(_instance) = std::fs::File::options().write(true).create(true).truncate(false)
+        .open(std::env::temp_dir().join("app.cin.pawisland.lock")) else { return };
+    if _instance.try_lock().is_err() { return; }
     let data = Shared::default();
     let pool = players::Shared::default();
     let meter = audio::Meter::default();
@@ -497,7 +516,9 @@ fn main() {
     let files = files::SharedFiles::default();
     let hide_fullscreen = Arc::new(AtomicBool::new(true));
 
+    let overlay = std::env::args_os().skip(1).any(|arg| arg == "--overlay");
     tauri::Builder::default()
+        .manage(Startup { overlay, media: Once::new() })
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(data.clone())
         .manage(pool.clone())
@@ -506,6 +527,7 @@ fn main() {
         .manage(layout.clone())
         .manage(hide_fullscreen.clone())
         .invoke_handler(tauri::generate_handler![
+            connect_media,
             audio::spectrum,
             files::shelf_list,
             files::shelf_drag,
@@ -529,7 +551,19 @@ fn main() {
             set_autostart
         ])
         .setup(move |app| {
-            let w = app.get_webview_window("main").unwrap();
+            let builder = tauri::WebviewWindowBuilder::new(
+                app, "main", tauri::WebviewUrl::App("index.html".into()),
+            ).title("PawIsland").inner_size(500., 414.).resizable(false);
+            if !overlay {
+                // Keep normal decorations, taskbar entry and close button. No
+                // topmost transition, tray, window shaping, WASAPI or polling.
+                builder.center().build()?;
+                return Ok(());
+            }
+            let w = builder.visible(false).transparent(true).decorations(false)
+                .always_on_top(true).skip_taskbar(true).shadow(false).focused(false)
+                .initialization_script("window.__PAW_OVERLAY__ = true;")
+                .build()?;
             files::install(&w, files.clone())?;
             let _ = snap_to_monitor(&w, 0, 50, 0);
             shape(&w, Layout::default());
@@ -543,7 +577,7 @@ fn main() {
             clear_caption(&w);
             let _ = setup_tray(app);
 
-            thread::spawn(move || sample(data, pool));
+            app.state::<Startup>().connect(data, pool);
             thread::spawn(move || audio::run(meter));
 
             let layout_ref = layout.clone();
@@ -556,10 +590,10 @@ fn main() {
                 let mut last_gaze: (f64, f64, bool) = (0., 0., false);
 
                 loop {
-                    thread::sleep(Duration::from_millis(32));
+                    thread::sleep(Duration::from_millis(80));
                     tick = tick.wrapping_add(1);
 
-                    // Check fullscreen app/game roughly every ~380ms
+                    // Check fullscreen app/game roughly once per second
                     if tick % 12 == 0 {
                         let should_hide =
                             hide_fs_ref.load(Ordering::Relaxed) && desktop::is_fullscreen_active();
@@ -603,7 +637,7 @@ fn main() {
                             let _ = w.emit("island-hover", !outside);
                         }
 
-                        // Soft global gaze tracking (~16Hz when cursor moves near top zone)
+                        // Soft global gaze tracking (only when cursor moves near top zone)
                         if tick % 2 == 0 {
                             let active = y >= -12. && y <= 460. && x.abs() <= 720.;
                             let gx = if active {

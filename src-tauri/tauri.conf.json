@@ -9,23 +9,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [
-      {
-        "label": "main",
-        "dragDropEnabled": true,
-        "title": "PawIsland",
-        "width": 500,
-        "height": 414,
-        "visible": false,
-        "transparent": true,
-        "decorations": false,
-        "alwaysOnTop": true,
-        "resizable": false,
-        "skipTaskbar": true,
-        "shadow": false,
-        "focus": false
-      }
-    ]
+    "windows": []
   },
   "plugins": { "updater": { "pubkey": "", "endpoints": [], "windows": { "installMode": "passive" } } },
   "bundle": { "active": false, "icon": ["icons/icon.ico", "icons/icon.png"] }

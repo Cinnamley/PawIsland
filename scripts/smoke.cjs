@@ -7,7 +7,7 @@ const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 
 let previewLayout;
-async function run(browser, desktop) {
+async function run(browser, desktop, windowed = false) {
   const page = await browser.newPage({viewport: desktop ? {width:500,height:414} : {width:920,height:600}});
   const errors = [], requests = [];
   page.setDefaultTimeout(6000);
@@ -19,7 +19,8 @@ async function run(browser, desktop) {
       trackName:"ALL THE TIME", artistName, duration:162, id:10+i, syncedLyrics:"[00:00.00]Test " + artistName + "\n[00:10.50]Line 2"
     })) });
   });
-  if (desktop) await page.addInitScript(() => {
+  if (desktop) await page.addInitScript(overlay => {
+    if (overlay) window.__PAW_OVERLAY__ = true;
     window.isTauri = true;
     window.calls = [];
     window.session = 41;
@@ -31,6 +32,7 @@ async function run(browser, desktop) {
       metadata:{currentWindow:{label:"main"},currentWebview:{label:"main",windowLabel:"main"}},
       transformCallback: () => ++id, unregisterCallback: () => {},
       invoke: async (cmd, args) => {
+        window.calls.push([cmd,args]);
         if (cmd === "spectrum") return Array(24).fill(0.35);
         if (cmd === "monitors") return [{index:0,name:"Display",primary:true}];
         if (cmd === "snapshot") return {title:"ALL THE TIME", artist:"Release - Topic",
@@ -39,11 +41,10 @@ async function run(browser, desktop) {
         if (cmd === "shelf_list") return {paths:[],revision:0};
         if (cmd === "get_autostart") return false;
         if (cmd === "plugin:event|listen") return ++id;
-        window.calls.push([cmd,args]);
         return true;
       },
     };
-  });
+  }, !windowed);
   const pause = (ms=550) => page.waitForTimeout(ms);
   const label = name => page.getByLabel(name,{exact:true});
   const click = async name => { await label(name).click(); await pause(); };
@@ -63,6 +64,26 @@ async function run(browser, desktop) {
   try {
     await page.goto(pathToFileURL(resolve(desktop ? "dist/index.html" : "demo-build/index.html")).href);
     await pause(900);
+    if (windowed) {
+      assert.deepEqual(await page.evaluate(() => window.calls), []);
+      assert.deepEqual(requests, []);
+      await page.screenshot({path:"screens/window-start.png"});
+      await page.getByRole("button", {name:"Kết nối trình phát Windows"}).click();
+      await pause(1100);
+      await shot("window-connected");
+      await click("Mở tuỳ chỉnh");
+      await tab("Hệ thống");
+      assert.equal(await label("Vị trí ngang").count(), 0);
+      const cmds = await page.evaluate(() => window.calls.map(([cmd]) => cmd));
+      assert.equal(cmds.filter(cmd => cmd === "connect_media").length, 1);
+      assert.ok(cmds.includes("snapshot"));
+      for (const cmd of ["spectrum","set_layout","set_monitor","monitors","set_hide_fullscreen"]) {
+        assert.ok(!cmds.includes(cmd), "Unexpected windowed invocation " + cmd);
+      }
+      assert.deepEqual(errors, []);
+      console.log("PASS Windowed startup and explicit media connection");
+      return;
+    }
     const island = page.getByTestId("island");
     assert.equal(await island.getAttribute("data-view"), "lyrics");
     const layout = await island.evaluate(el => {
@@ -184,8 +205,8 @@ async function run(browser, desktop) {
   mkdirSync("screens",{recursive:true});
   const browser = await chromium.launch({channel:"msedge"});
   try {
-    for (const desktop of [false,true]) {
-      try { await run(browser,desktop); }
+    for (const mode of ["preview", "windowed", "overlay"]) {
+      try { await run(browser,mode !== "preview",mode === "windowed"); }
       catch (e) { console.error(e); process.exitCode = 1; }
     }
   } finally { await browser.close(); }
