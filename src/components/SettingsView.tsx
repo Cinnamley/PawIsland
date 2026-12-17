@@ -17,6 +17,7 @@ export interface MonitorOption {
 }
 
 interface SettingsViewProps {
+  shaped: boolean;
   overlay: boolean;
   native: boolean;
   prefs: Prefs;
@@ -39,6 +40,7 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({
+  shaped,
   overlay,
   native,
   prefs,
@@ -241,7 +243,7 @@ export function SettingsView({
         </div>
       ) : (
         <div className="settings-group system-group">
-          {overlay && <>
+          {shaped && <>
           <label className="row-between">
             <span className="row-label">Màn hình</span>
             <select
@@ -291,7 +293,7 @@ export function SettingsView({
 
           <UpdateControls />
           <div className="options system-footer">
-            {overlay && <button type="button" onClick={() => onSave({...prefs, horizontal:50, gap:0})}>Về giữa</button>}
+            {shaped && <button type="button" onClick={() => onSave({...prefs, horizontal:50, gap:0})}>Về giữa</button>}
             <button
               type="button"
               className="quit-btn"

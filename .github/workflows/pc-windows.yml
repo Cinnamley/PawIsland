@@ -1,13 +1,13 @@
-name: PawIsland Windows Trial
+name: PawIsland Island Motion Trial
 on:
   push:
-    branches: [test/windows-startup-3]
+    branches: [test/island-motion]
     paths: ['demo/**', 'src/**', 'src-tauri/**', 'scripts/**', 'package*.json', 'index.html', '*.config.ts', 'tsconfig.json', '.github/workflows/pc-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: windows-startup-trial
+  group: island-motion-trial
   cancel-in-progress: false
 jobs:
   windows-x64:
@@ -87,14 +87,14 @@ jobs:
             if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(10000)) {
               throw "PawIsland did not close normally"
             }
-            Write-Host "PawIsland windowed startup and shutdown passed"
+            Write-Host "PawIsland island startup and shutdown passed"
           } finally {
             if (-not $app.HasExited) { $app.Kill() }
             $app.Dispose()
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: PawIsland-Windowed-Test-x64
+          name: PawIsland-Island-Test-x64
           path: |
             windows/PawIsland.exe
             windows/*.dll

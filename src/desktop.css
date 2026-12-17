@@ -107,3 +107,14 @@ main.windowed { padding-top: 40px; }
 .window-start p { margin: 0; color: #c9cfe6; }
 .window-start button { background: #bed5fe; color: #15203a; font-weight: 600; padding: 0 18px; height: 40px; border-radius: 20px; }
 .window-start button:hover { background: #d7e6ff; }
+
+.island-start { padding-top: 64px; }
+.launch-pill {
+  width: 320px; height: 46px; display: flex; align-items: center; padding: 0 12px;
+  background: #121321; color: #f6f6fd; border-radius: 0 0 16px 16px;
+}
+.launch-pill button:first-child { flex: 1; justify-content: flex-start; gap: 10px; font-weight: 650; padding: 0 8px; }
+.launch-pill button span { margin-left: auto; color: #bdcffd; font-weight: 500; }
+.launch-pill svg, .closed button[aria-pressed=true] svg { color: var(--accent, #becfff); }
+.launch-pill button:hover { background: #ffffff12; }
+.launch-pill button:focus-visible { outline: 1px solid #becfff; }

@@ -7,7 +7,7 @@ const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 
 let previewLayout;
-async function run(browser, desktop, windowed = false) {
+async function run(browser, desktop, windowed = false, islandMode = false) {
   const page = await browser.newPage({viewport: desktop ? {width:500,height:414} : {width:920,height:600}});
   const errors = [], requests = [];
   page.setDefaultTimeout(6000);
@@ -19,8 +19,9 @@ async function run(browser, desktop, windowed = false) {
       trackName:"ALL THE TIME", artistName, duration:162, id:10+i, syncedLyrics:"[00:00.00]Test " + artistName + "\n[00:10.50]Line 2"
     })) });
   });
-  if (desktop) await page.addInitScript(overlay => {
-    if (overlay) window.__PAW_OVERLAY__ = true;
+  if (desktop) await page.addInitScript(mode => {
+    if (mode === "overlay") window.__PAW_OVERLAY__ = true;
+    if (mode === "island") window.__PAW_ISLAND__ = true;
     window.isTauri = true;
     window.calls = [];
     window.session = 41;
@@ -44,7 +45,7 @@ async function run(browser, desktop, windowed = false) {
         return true;
       },
     };
-  }, !windowed);
+  }, islandMode ? "island" : windowed ? "windowed" : "overlay");
   const pause = (ms=550) => page.waitForTimeout(ms);
   const label = name => page.getByLabel(name,{exact:true});
   const click = async name => { await label(name).click(); await pause(); };
@@ -64,6 +65,36 @@ async function run(browser, desktop, windowed = false) {
   try {
     await page.goto(pathToFileURL(resolve(desktop ? "dist/index.html" : "demo-build/index.html")).href);
     await pause(900);
+    if (islandMode) {
+      assert.deepEqual(await page.evaluate(() => window.calls), []);
+      await page.screenshot({path:"screens/launch-pill.png",clip:{x:90,y:64,width:320,height:46}});
+      await click("Kết nối trình phát Windows");
+      await shot("island-mini");
+      await click("Mở rộng");
+      await shot("island-open");
+      const panel = page.getByTestId("island");
+      assert.equal(await panel.getAttribute("data-view"), "lyrics");
+      await page.evaluate(() => { window.calls.length = 0; });
+      await click("Gập xuống");
+      await click("Mở rộng");
+      const layouts = await page.evaluate(() => window.calls.filter(([cmd]) => cmd === "set_layout"));
+      assert.ok(layouts.length > 0 && layouts.length <= 4, JSON.stringify(layouts));
+      for (let i = 0; i < 6; i++) {
+        await page.locator("header .toggle").evaluate(el => el.click());
+        await pause(70);
+      }
+      await pause(650);
+      assert.equal(await panel.getAttribute("data-view"), "lyrics");
+      assert.equal(await page.locator(".view-shell").count(), 1);
+      const box = await panel.boundingBox();
+      assert.equal(Math.round(box.height), 332);
+      const calls = await page.evaluate(() => window.calls);
+      assert.equal(calls.filter(([cmd]) => cmd === "set_layout").at(-1)[1].height, 332);
+      assert.ok(!calls.some(([cmd]) => ["spectrum","pin_island","set_hide_fullscreen"].includes(cmd)));
+      assert.deepEqual(errors, []);
+      console.log("PASS Frameless startup and rapid reversal, layout calls per cycle:", layouts.length);
+      return;
+    }
     if (windowed) {
       assert.deepEqual(await page.evaluate(() => window.calls), []);
       assert.deepEqual(requests, []);
@@ -205,8 +236,8 @@ async function run(browser, desktop, windowed = false) {
   mkdirSync("screens",{recursive:true});
   const browser = await chromium.launch({channel:"msedge"});
   try {
-    for (const mode of ["preview", "windowed", "overlay"]) {
-      try { await run(browser,mode !== "preview",mode === "windowed"); }
+    for (const mode of ["preview", "island", "windowed", "overlay"]) {
+      try { await run(browser,mode !== "preview",mode === "windowed",mode === "island"); }
       catch (e) { console.error(e); process.exitCode = 1; }
     }
   } finally { await browser.close(); }

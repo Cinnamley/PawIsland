@@ -291,7 +291,7 @@ fn set_layout(
     pill_width: f64,
     docked: bool,
 ) {
-    if !startup.overlay { return; }
+    if !startup.shaped { return; }
     let layout = Layout {
         docked,
         width: width.clamp(120., 500.),
@@ -437,8 +437,13 @@ fn monitors(window: WebviewWindow) -> Vec<MonitorInfo> {
 
 #[tauri::command]
 fn set_monitor(startup: State<Startup>, window: WebviewWindow, index: usize, horizontal: u32, gap: u32) -> Result<(), String> {
-    if !startup.overlay { return Ok(()); }
+    if !startup.shaped { return Ok(()); }
     snap_to_monitor(&window, index, horizontal, gap).map_err(|err| err.to_string())
+}
+
+#[tauri::command]
+fn pin_island(window: WebviewWindow, enabled: bool) -> Result<(), String> {
+    window.set_always_on_top(enabled).map_err(|err| err.to_string())
 }
 
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
@@ -487,7 +492,7 @@ fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
 
 // Never inherit overlay mode from saved preferences or an earlier run.
 struct Startup {
-    overlay: bool,
+    shaped: bool,
     media: Once,
 }
 
@@ -517,8 +522,9 @@ fn main() {
     let hide_fullscreen = Arc::new(AtomicBool::new(true));
 
     let overlay = std::env::args_os().skip(1).any(|arg| arg == "--overlay");
+    let framed = !overlay && std::env::args_os().skip(1).any(|arg| arg == "--windowed");
     tauri::Builder::default()
-        .manage(Startup { overlay, media: Once::new() })
+        .manage(Startup { shaped: !framed, media: Once::new() })
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(data.clone())
         .manage(pool.clone())
@@ -527,6 +533,7 @@ fn main() {
         .manage(layout.clone())
         .manage(hide_fullscreen.clone())
         .invoke_handler(tauri::generate_handler![
+            pin_island,
             connect_media,
             audio::spectrum,
             files::shelf_list,
@@ -554,10 +561,22 @@ fn main() {
             let builder = tauri::WebviewWindowBuilder::new(
                 app, "main", tauri::WebviewUrl::App("index.html".into()),
             ).title("PawIsland").inner_size(500., 414.).resizable(false);
-            if !overlay {
+            if framed {
                 // Keep normal decorations, taskbar entry and close button. No
                 // topmost transition, tray, window shaping, WASAPI or polling.
                 builder.center().build()?;
+                return Ok(());
+            }
+            if !overlay {
+                // Taskbar and Alt+F4 stay available. No window subclass, global
+                // cursor polling, audio capture or custom drop target.
+                let w = builder.visible(false).transparent(true).decorations(false)
+                    .shadow(false).focused(false)
+                    .initialization_script("window.__PAW_ISLAND__ = true;")
+                    .build()?;
+                snap_to_monitor(&w, 0, 50, 0)?;
+                shape(&w, Layout { width: 320., height: 46., ..Layout::default() });
+                w.show()?;
                 return Ok(());
             }
             let w = builder.visible(false).transparent(true).decorations(false)

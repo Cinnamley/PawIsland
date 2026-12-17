@@ -238,9 +238,11 @@ export function mount(canvas, options) {
   let width = 0;
   function resize() {
     const dpr = clamp(window.devicePixelRatio || 1, 1.5, 3);
-    const target = options.current.open
-      ? Math.max(320, Math.min(540, Math.round(200 * dpr)))
-      : Math.max(160, Math.min(220, Math.round(68 * dpr)));
+    // Keep a single bitmap size for compact, lyrics and record views.
+    // Only allocate the large buffers when the pet actually fills the panel.
+    const target = options.current.renderWidth <= 80
+      ? Math.max(160, Math.min(240, Math.round(80 * dpr)))
+      : Math.max(280, Math.min(540, Math.round(options.current.renderWidth * dpr)));
     if (width === target) return;
     width = target;
     canvas.width = eyeBuf.width = target;

@@ -1,9 +1,12 @@
+import { envelope, sameBounds, type Bounds } from "./utils/islandBounds";
 import { useUpdates } from "./components/Updates";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
-import { AnimatePresence, motion, MotionConfig } from "motion/react";
+import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import {
   Settings2,
+  X,
+  Pin,
   LayoutGrid,
   MoonStar,
   Headphones,
@@ -103,7 +106,9 @@ import "./desktop.css";
 
 const native = isTauri();
 const overlay = native && (window as Window & { __PAW_OVERLAY__?: boolean }).__PAW_OVERLAY__ === true;
-const windowed = native && !overlay;
+const island = native && (window as Window & { __PAW_ISLAND__?: boolean }).__PAW_ISLAND__ === true;
+const shaped = overlay || island;
+const windowed = native && !shaped;
 
 const emptySong: MediaSnapshot = {
   title: "",
@@ -148,7 +153,9 @@ type PanelView =
   | "studio";
 
 function App() {
-  const [open, expand] = useState(true);
+  const [open, expand] = useState(!island);
+  const [pinned, setPinned] = useState(false);
+  const pinBusy = useRef(false);
   const [view, setView] = useState<PanelView>("lyrics");
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const aiProviderRef = useRef<AiActivityProvider | null>(null);
@@ -626,7 +633,7 @@ function App() {
     let rafId = 0;
     let lastFrame = 0;
     const step = (now: number) => {
-      if (now - lastFrame < (showTimed || view === "lyrics" ? 15 : 45)) {
+      if (now - lastFrame < (showTimed || view === "lyrics" ? 32 : 48)) {
         rafId = requestAnimationFrame(step);
         return;
       }
@@ -693,11 +700,8 @@ function App() {
     });
   }, [focus.running]);
 
-  // Collapse resets sub-view back to media so opening feels predictable
-  useEffect(() => {
-    if (!open) setView("media");
-  }, [open]);
-
+  // Keep the selected view while folded. Changing it during exit resized
+  // the lyrics stage to the media layout before it had faded away.
   // Compute exact island dimensions and sync with Rust click-through hit-tester
   const showCompactTimer = !open && focus.running;
   const [hoverTrack, setHoverTrack] = useState(false);
@@ -735,6 +739,7 @@ function App() {
   const listening = open && view === "media" && !!song.title;
   const cinema = open && view === "lyrics";
   const smallPet = view === "studio" || view === "ai";
+  const petWidth = !open ? 52 : listening ? 78 : cinema ? 54 : smallPet ? 150 : 192;
   const collapsedBaseWidth = previewTrack
     ? 360
     : miniNotice
@@ -752,7 +757,7 @@ function App() {
           : 256;
   const fileButton = (
     <ShelfButton
-      active={view === "files"}
+      active={open && view === "files"}
       count={native ? shelf.paths.length : files.length}
       label={native ? "Khay file" : "Chọn tệp nhạc"}
       click={native ? toggleShelf : () => inputRef.current?.click()}
@@ -784,41 +789,34 @@ function App() {
   const docked = !windowed && prefs.gap === 0;
   const islandRadius = open ? 26 : 16;
 
-  useEffect(() => {
-    if (overlay) {
-      const node = mainRef.current?.querySelector("section");
-      if (!node) return;
-      const sync = () => {
-        const rect = node.getBoundingClientRect();
-        const { width, height } = rect;
-        // Snap the painted edges without resizing the observed layout.
-        const dpr = window.devicePixelRatio;
-        const offset = (v: number) => Math.round(v * dpr) / dpr - v;
-        node.style.setProperty(
-          "--panel-inset",
-          `0 ${-offset(rect.right)}px ${-offset(rect.bottom)}px ${offset(rect.left)}px`,
-        );
-        void invoke("set_layout", {
-          width,
-          height,
-          radius: islandRadius,
-          pillWidth: hitWidth,
-          docked,
-        }).catch(() => {});
-      };
-      const resize = new ResizeObserver(sync);
-      resize.observe(node);
-      sync();
-      return () => resize.disconnect();
-    }
-  }, [islandWidth, islandHeight, islandRadius, hitWidth, docked]);
+  const reduced = useReducedMotion();
+  const duration = reduced ? 0 : (open ? 0.30 : 0.24) / speed;
+  const motionTiming = { duration, ease: [0.22, 1, 0.36, 1] as const };
+  const reserved = useRef<Bounds | null>(null);
+  React.useLayoutEffect(() => {
+    if (!shaped) return;
+    const target = { width: islandWidth, height: islandHeight, radius: islandRadius,
+      pillWidth: hitWidth, docked };
+    const apply = (bounds: Bounds) => {
+      if (reserved.current && sameBounds(reserved.current, bounds)) return;
+      reserved.current = bounds;
+      void invoke("set_layout", { ...bounds }).catch(() => {
+        if (reserved.current === bounds) reserved.current = null;
+      });
+    };
+    const room = duration && reserved.current ? envelope(reserved.current, target) : target;
+    apply(room);
+    if (sameBounds(room, target)) return;
+    const finish = window.setTimeout(() => apply(target), duration * 1000 + 32);
+    return () => window.clearTimeout(finish);
+  }, [islandWidth, islandHeight, islandRadius, hitWidth, docked, duration]);
 
   useEffect(() => {
     if (native) void invoke("prefer_player", { source: prefs.player }).catch(() => flash("Không chọn được trình phát"));
   }, [prefs.player, flash]);
 
   useEffect(() => {
-    if (!overlay) return;
+    if (!shaped) return;
     const frame = requestAnimationFrame(() => {
       void invoke("set_monitor", {
         index: prefs.monitor, horizontal: prefs.horizontal, gap: prefs.gap,
@@ -838,7 +836,7 @@ function App() {
   useEffect(() => {
     if (!native) return;
 
-    if (overlay) invoke<MonitorOption[]>("monitors")
+    if (shaped) invoke<MonitorOption[]>("monitors")
       .then((list) => {
         setMonitors(list);
 
@@ -1321,11 +1319,7 @@ function App() {
           }}
           initial={false}
           animate={{ width: islandWidth, height: islandHeight }}
-          transition={{
-            type: "spring",
-            stiffness: 390 * speed * speed,
-            damping: 32 * speed,
-          }}
+          transition={motionTiming}
           className={open ? "open" : "closed"}
           data-docked={native && docked}
           data-testid="island"
@@ -1405,15 +1399,11 @@ function App() {
             <motion.button
               initial={false}
               animate={{
-                width: listening ? 78 : cinema ? 54 : open ? smallPet ? 150 : 192 : 52,
+                width: petWidth,
                 height: listening ? 72 : cinema ? 50 : open ? smallPet ? 146 : 180 : 46,
                 left: listening ? 14 : cinema ? 14 : open ? 0 : 12,
               }}
-              transition={{
-                type: "spring",
-                stiffness: 335 * speed * speed,
-                damping: 29 * speed,
-              }}
+              transition={motionTiming}
               type="button"
               className="pet"
               aria-label="Xoa đầu mèo cáo"
@@ -1421,6 +1411,7 @@ function App() {
               onClick={() => triggerHappy(1200)}
             >
               <Pet
+                renderWidth={petWidth}
                 skin={prefs.skin}
                 bass={bass}
                 dance={prefs.dance && song.playing}
@@ -1499,11 +1490,7 @@ function App() {
             <motion.header
               initial={false}
               animate={{ left: open ? 190 : 72 }}
-              transition={{
-                type: "spring",
-                stiffness: 390 * speed * speed,
-                damping: 32 * speed,
-              }}
+              transition={motionTiming}
             >
               {previewTrack && (
                 <button
@@ -1519,7 +1506,7 @@ function App() {
                 className="toggle"
                 aria-label={open ? "Thu gọn PawIsland" : "Mở PawIsland"}
                 title={open ? "Thu gọn" : "Mở PawIsland"}
-                onClick={() => expand(!open)}
+                onClick={() => expand(value => !value)}
               >
                 {previewTrack ? (
                   <motion.span
@@ -1557,7 +1544,7 @@ function App() {
                   </span>
                 )}
                 <Spectrum
-                  disabled={windowed}
+                  disabled={!overlay && native}
                   bass={bass}
                   native={native}
                   player={player}
@@ -1617,7 +1604,21 @@ function App() {
                 </button>
               )}
 
-              {!open && fileButton}
+              {!open && island && (
+                <button type="button" aria-label="Ghim lên trên" aria-pressed={pinned}
+                  title={pinned ? "Bỏ ghim" : "Ghim lên trên"}
+                  onClick={() => {
+                    if (pinBusy.current) return;
+                    pinBusy.current = true;
+                    void invoke("pin_island", { enabled: !pinned })
+                      .then(() => setPinned(!pinned))
+                      .catch(() => flash("Không thể ghim"))
+                      .finally(() => { pinBusy.current = false; });
+                  }}>
+                  <Pin />
+                </button>
+              )}
+              {!open && !island && fileButton}
               {open && (
                 <>
                   <button
@@ -1716,7 +1717,7 @@ function App() {
                 type="button"
                 aria-label={open ? "Gập xuống" : "Mở rộng"}
                 title={open ? "Gập" : "Mở"}
-                onClick={() => expand(!open)}
+                onClick={() => expand(value => !value)}
               >
                 {open ? <ChevronUp /> : <ChevronDown />}
               </button>
@@ -1733,166 +1734,139 @@ function App() {
               />
             )}
 
-            <AnimatePresence initial={false}>
-              {open && (
-                <motion.article
-                  key="content"
-                  exit={{
-                    opacity: 0,
-                    x: 20,
-                    y: 8,
-                    transition: { duration: 0.1 / speed },
-                  }}
-                  initial={{ opacity: 0, x: 14, y: 6 }}
-                  animate={{ opacity: 1, x: 0, y: 0 }}
-                  transition={{ delay: 0.1 / speed, duration: 0.23 / speed }}
+            {open && (
+              <article>
+                <motion.div
+                  key={view}
+                  className="view-shell"
+                  initial={{ opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: reduced ? 0 : 0.18 / speed }}
                 >
-                  <AnimatePresence mode="sync" initial={false}>
-                    <motion.div
-                      key={view}
-                      className="view-shell"
-                      initial={{
-                        opacity: 0,
-                        x: view === "media" ? -20 : 20,
-                        scale: 0.965,
+                  {view === "files" ? (
+                    <ShelfView overlay={overlay} shelf={shelf} notice={notice} />
+                  ) : view === "hub" ? (
+                    <Hub
+                      native={native}
+                      series={series}
+                      prefs={prefs}
+                      save={savePrefs}
+                      remaining={remaining}
+                      setSleep={setSleep}
+                      focus={() => setView("focus")}
+                      focusText={formatFocusCountdown(focus.remainingSec)}
+                      status={sleepStatus}
+                    />
+                  ) : view === "sanctuary" ? (
+                    <SanctuaryView
+                      soundscape={soundscape}
+                      tasks={focusTasks}
+                      onTogglePlay={handleToggleSoundscape}
+                      onSelectPreset={handleSelectSoundscapePreset}
+                      onChangeLayer={handleChangeSoundscapeLayer}
+                      onChangeMaster={handleChangeSoundscapeMaster}
+                      onToggleSyncFocus={handleToggleSoundscapeSync}
+                      onAddTask={handleAddFocusTask}
+                      onToggleTask={handleToggleFocusTask}
+                      onPinTask={handlePinFocusTask}
+                      onDeleteTask={handleDeleteFocusTask}
+                      onClearDoneTasks={handleClearDoneTasks}
+                    />
+                  ) : view === "ai" ? (
+                    <AiActivityView
+                      snapshot={aiSnapshot}
+                      mcai={mcai}
+                      aiEnabled={prefs.aiActivityEnabled}
+                      showProject={prefs.aiShowProject}
+                      autoFollow={prefs.aiAutoFollow}
+                      mockControls={aiProviderRef.current?.mockControls}
+                      onPinSource={handlePinAiSource}
+                      onClearEvents={handleClearAiEvents}
+                      onToggleAiEnabled={handleToggleAiEnabled}
+                      onToggleShowProject={handleToggleAiShowProject}
+                      onToggleAutoFollow={handleToggleAiAutoFollow}
+                      onToggleMcai={handleToggleMcai}
+                      onDisconnectMcai={handleDisconnectMcai}
+                    />
+                  ) : view === "studio" ? (
+                    <SettingsView
+                      overlay={overlay}
+                      shaped={shaped}
+                      native={native}
+                      prefs={prefs}
+                      monitors={monitors}
+                      players={song.players ?? []}
+                      activePlayer={song.source || ""}
+                      autostart={autostart}
+                      aiSnapshot={aiSnapshot}
+                      mcai={mcai}
+                      aiMockControls={aiProviderRef.current?.mockControls}
+                      onToggleAiEnabled={handleToggleAiEnabled}
+                      onToggleAiShowProject={handleToggleAiShowProject}
+                      onToggleAiAutoFollow={handleToggleAiAutoFollow}
+                      onToggleMcai={handleToggleMcai}
+                      onDisconnectMcai={handleDisconnectMcai}
+                      onSave={savePrefs}
+                      onSelectMonitor={handleSelectMonitor}
+                      onToggleAutostart={handleToggleAutostart}
+                      onQuit={() => void invoke("quit")}
+                    />
+                  ) : view === "focus" ? (
+                    <FocusView
+                      focus={focus}
+                      pinnedTask={pinnedFocusTask?.text ?? null}
+                      onSelectPreset={(m) => {
+                        savePrefs({ ...prefs, focusMinutes: m });
+                        setFocus(selectFocusPreset(m));
                       }}
-                      animate={{ opacity: 1, x: 0, scale: 1 }}
-                      exit={{
-                        opacity: 0,
-                        x: view === "media" ? -16 : 16,
-                        scale: 0.97,
-                        pointerEvents: "none",
-                      }}
-                      transition={{
-                        duration: 0.22 / speed,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                    >
-                      {view === "files" ? (
-                        <ShelfView overlay={overlay} shelf={shelf} notice={notice} />
-                      ) : view === "hub" ? (
-                        <Hub
-                          native={native}
-                          series={series}
-                          prefs={prefs}
-                          save={savePrefs}
-                          remaining={remaining}
-                          setSleep={setSleep}
-                          focus={() => setView("focus")}
-                          focusText={formatFocusCountdown(focus.remainingSec)}
-                          status={sleepStatus}
-                        />
-                      ) : view === "sanctuary" ? (
-                        <SanctuaryView
-                          soundscape={soundscape}
-                          tasks={focusTasks}
-                          onTogglePlay={handleToggleSoundscape}
-                          onSelectPreset={handleSelectSoundscapePreset}
-                          onChangeLayer={handleChangeSoundscapeLayer}
-                          onChangeMaster={handleChangeSoundscapeMaster}
-                          onToggleSyncFocus={handleToggleSoundscapeSync}
-                          onAddTask={handleAddFocusTask}
-                          onToggleTask={handleToggleFocusTask}
-                          onPinTask={handlePinFocusTask}
-                          onDeleteTask={handleDeleteFocusTask}
-                          onClearDoneTasks={handleClearDoneTasks}
-                        />
-                      ) : view === "ai" ? (
-                        <AiActivityView
-                          snapshot={aiSnapshot}
-                          mcai={mcai}
-                          aiEnabled={prefs.aiActivityEnabled}
-                          showProject={prefs.aiShowProject}
-                          autoFollow={prefs.aiAutoFollow}
-                          mockControls={aiProviderRef.current?.mockControls}
-                          onPinSource={handlePinAiSource}
-                          onClearEvents={handleClearAiEvents}
-                          onToggleAiEnabled={handleToggleAiEnabled}
-                          onToggleShowProject={handleToggleAiShowProject}
-                          onToggleAutoFollow={handleToggleAiAutoFollow}
-                          onToggleMcai={handleToggleMcai}
-                          onDisconnectMcai={handleDisconnectMcai}
-                        />
-                      ) : view === "studio" ? (
-                        <SettingsView
-                          overlay={overlay}
-                          native={native}
-                          prefs={prefs}
-                          monitors={monitors}
-                          players={song.players ?? []}
-                          activePlayer={song.source || ""}
-                          autostart={autostart}
-                          aiSnapshot={aiSnapshot}
-                          mcai={mcai}
-                          aiMockControls={aiProviderRef.current?.mockControls}
-                          onToggleAiEnabled={handleToggleAiEnabled}
-                          onToggleAiShowProject={handleToggleAiShowProject}
-                          onToggleAiAutoFollow={handleToggleAiAutoFollow}
-                          onToggleMcai={handleToggleMcai}
-                          onDisconnectMcai={handleDisconnectMcai}
-                          onSave={savePrefs}
-                          onSelectMonitor={handleSelectMonitor}
-                          onToggleAutostart={handleToggleAutostart}
-                          onQuit={() => void invoke("quit")}
-                        />
-                      ) : view === "focus" ? (
-                        <FocusView
-                          focus={focus}
-                          pinnedTask={pinnedFocusTask?.text ?? null}
-                          onSelectPreset={(m) => {
-                            savePrefs({ ...prefs, focusMinutes: m });
-                            setFocus(selectFocusPreset(m));
-                          }}
-                          onToggle={() => setFocus((prev) => toggleFocus(prev))}
-                          onReset={() => setFocus((prev) => resetFocus(prev))}
-                        />
-                      ) : view === "lyrics" ? (
-                        <LyricsView
-                          key={trackId}
-                          native={native}
-                          song={song}
-                          playbackTime={playbackTime}
-                          shift={lyricShift}
-                          onShift={library.adjust}
-                          library={library}
-                          pill={prefs.pill}
-                          togglePill={() =>
-                            savePrefs({ ...prefs, pill: !prefs.pill })
-                          }
-                          onLoadLrc={library.load}
-                          lyrics={lyrics}
-                          status={lyricsStatus}
-                          calm={prefs.calm}
-                          onTogglePlay={() => handleMedia("play")}
-                          onSeekTime={handleSeekTime}
-                          onRetry={library.retry}
-                        />
-                      ) : (
-                        <MediaView
-                          lyric={
-                            hasSyncedLyrics
-                              ? currentCaption(lyrics, lyricTime)?.line.text
-                              : undefined
-                          }
-                          native={native}
-                          song={
-                            native ? { ...song, position: playbackTime } : song
-                          }
-                          muted={muted}
-                          fileCount={files.length}
-                          hasSyncedLyrics={hasSyncedLyrics}
-                          onMedia={handleMedia}
-                          onSeek={handleSeek}
-                          onHub={() => setView("hub")}
-                          onOpenFiles={native ? revealShelf : () => inputRef.current?.click()}
-                          onOpenLyrics={() => setView("lyrics")}
-                        />
-                      )}
-                    </motion.div>
-                  </AnimatePresence>
-                </motion.article>
-              )}
-            </AnimatePresence>
+                      onToggle={() => setFocus((prev) => toggleFocus(prev))}
+                      onReset={() => setFocus((prev) => resetFocus(prev))}
+                    />
+                  ) : view === "lyrics" ? (
+                    <LyricsView
+                      key={trackId}
+                      native={native}
+                      song={song}
+                      playbackTime={playbackTime}
+                      shift={lyricShift}
+                      onShift={library.adjust}
+                      library={library}
+                      pill={prefs.pill}
+                      togglePill={() =>
+                        savePrefs({ ...prefs, pill: !prefs.pill })
+                      }
+                      onLoadLrc={library.load}
+                      lyrics={lyrics}
+                      status={lyricsStatus}
+                      calm={prefs.calm}
+                      onTogglePlay={() => handleMedia("play")}
+                      onSeekTime={handleSeekTime}
+                      onRetry={library.retry}
+                    />
+                  ) : (
+                    <MediaView
+                      lyric={
+                        hasSyncedLyrics
+                          ? currentCaption(lyrics, lyricTime)?.line.text
+                          : undefined
+                      }
+                      native={native}
+                      song={
+                        native ? { ...song, position: playbackTime } : song
+                      }
+                      muted={muted}
+                      fileCount={files.length}
+                      hasSyncedLyrics={hasSyncedLyrics}
+                      onMedia={handleMedia}
+                      onSeek={handleSeek}
+                      onHub={() => setView("hub")}
+                      onOpenFiles={native ? revealShelf : () => inputRef.current?.click()}
+                      onOpenLyrics={() => setView("lyrics")}
+                    />
+                  )}
+                </motion.div>
+              </article>
+            )}
           </div>
         </motion.section>
       </main>
@@ -1913,7 +1887,16 @@ function WindowStart() {
     }
   };
   return (
-    <main className="window-start">
+    <main className={island ? "island-start" : "window-start"}>
+      {island ? (
+        <div className="launch-pill">
+          <button type="button" disabled={status === "starting"} onClick={connect}
+            aria-label="Kết nối trình phát Windows" title="Kết nối trình phát Windows">
+            <PawPrint /> PawIsland <span>{status === "error" ? "Thử lại" : status === "starting" ? "Đang mở…" : "Kết nối nhạc"}</span>
+          </button>
+          <button type="button" aria-label="Thoát PawIsland" onClick={() => void invoke("quit")}><X /></button>
+        </div>
+      ) : <>
       <h1>PawIsland</h1>
       <p>Chế độ cửa sổ · Overlay và thu âm hệ thống đã tắt.</p>
       <button type="button" disabled={status === "starting"} onClick={connect}>
@@ -1922,8 +1905,9 @@ function WindowStart() {
       <p role="status">{status === "error"
         ? "Không thể kết nối. Bạn có thể đóng cửa sổ."
         : "Kết nối để xem bài đang phát, ảnh bìa và lời nhạc."}</p>
+      </>}
     </main>
   );
 }
 
-createRoot(document.getElementById("root")!).render(windowed ? <WindowStart /> : <App />);
+createRoot(document.getElementById("root")!).render(native && !overlay ? <WindowStart /> : <App />);

@@ -10,6 +10,7 @@ export interface GlobalGaze {
 }
 
 export interface PetProps {
+  renderWidth: number;
   skin: import("./utils/prefs").Prefs["skin"];
   bass: { current: number };
   dance: boolean;
