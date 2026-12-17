@@ -6,6 +6,7 @@ import {
 } from "../utils/rigPhysics";
 
 interface SpectrumProps {
+  disabled: boolean;
   bass: { current: number };
   native: boolean;
   player: HTMLAudioElement;
@@ -16,6 +17,7 @@ interface SpectrumProps {
 const BANDS = 24;
 
 export function Spectrum({
+  disabled,
   native,
   bass,
   player,
@@ -28,6 +30,7 @@ export function Spectrum({
   const [lost, fail] = useState(false);
 
   useEffect(() => {
+    if (disabled) { bass.current = 0; return; }
     let stopped = false;
     let timerId = 0;
     let rafId = 0;
@@ -186,8 +189,9 @@ export function Spectrum({
       clearTimeout(timerId);
       cancelAnimationFrame(rafId);
     };
-  }, [native, player, getAnalyser]);
+  }, [disabled, native, player, getAnalyser]);
 
+  if (disabled) return <span className="wave-canvas" aria-hidden="true" />;
   return (
     <canvas
       ref={canvasRef}

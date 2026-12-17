@@ -102,6 +102,8 @@ import "./sanctuary.css";
 import "./desktop.css";
 
 const native = isTauri();
+const overlay = native && (window as Window & { __PAW_OVERLAY__?: boolean }).__PAW_OVERLAY__ === true;
+const windowed = native && !overlay;
 
 const emptySong: MediaSnapshot = {
   title: "",
@@ -779,11 +781,11 @@ function App() {
           ? 308
           : 266
     : 46;
-  const docked = prefs.gap === 0;
+  const docked = !windowed && prefs.gap === 0;
   const islandRadius = open ? 26 : 16;
 
   useEffect(() => {
-    if (native) {
+    if (overlay) {
       const node = mainRef.current?.querySelector("section");
       if (!node) return;
       const sync = () => {
@@ -816,7 +818,7 @@ function App() {
   }, [prefs.player, flash]);
 
   useEffect(() => {
-    if (!native) return;
+    if (!overlay) return;
     const frame = requestAnimationFrame(() => {
       void invoke("set_monitor", {
         index: prefs.monitor, horizontal: prefs.horizontal, gap: prefs.gap,
@@ -827,7 +829,7 @@ function App() {
 
   // Sync Windows desktop features
   useEffect(() => {
-    if (!native) return;
+    if (!overlay) return;
     void invoke("set_hide_fullscreen", { enabled: prefs.hideFullscreen }).catch(
       () => {},
     );
@@ -836,7 +838,7 @@ function App() {
   useEffect(() => {
     if (!native) return;
 
-    invoke<MonitorOption[]>("monitors")
+    if (overlay) invoke<MonitorOption[]>("monitors")
       .then((list) => {
         setMonitors(list);
 
@@ -847,6 +849,7 @@ function App() {
       .then(setAutostart)
       .catch(() => {});
 
+    if (!overlay) return;
     const hoverListener = listen<boolean>("island-hover", (e) =>
       hover(e.payload),
     );
@@ -1228,7 +1231,7 @@ function App() {
       <main
         ref={mainRef}
         className={
-          (native ? "native" : "preview") + (dragging ? " dragging" : "")
+          (windowed ? "native windowed" : native ? "native" : "preview") + (dragging ? " dragging" : "")
         }
         style={vars}
         onDragEnter={(e) => {
@@ -1554,6 +1557,7 @@ function App() {
                   </span>
                 )}
                 <Spectrum
+                  disabled={windowed}
                   bass={bass}
                   native={native}
                   player={player}
@@ -1765,7 +1769,7 @@ function App() {
                       }}
                     >
                       {view === "files" ? (
-                        <ShelfView shelf={shelf} notice={notice} />
+                        <ShelfView overlay={overlay} shelf={shelf} notice={notice} />
                       ) : view === "hub" ? (
                         <Hub
                           native={native}
@@ -1811,6 +1815,7 @@ function App() {
                         />
                       ) : view === "studio" ? (
                         <SettingsView
+                          overlay={overlay}
                           native={native}
                           prefs={prefs}
                           monitors={monitors}
@@ -1895,4 +1900,30 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+function WindowStart() {
+  const [status, setStatus] = useState<"idle" | "starting" | "ready" | "error">("idle");
+  if (status === "ready") return <App />;
+  const connect = async () => {
+    setStatus("starting");
+    try {
+      await invoke("connect_media");
+      setStatus("ready");
+    } catch {
+      setStatus("error");
+    }
+  };
+  return (
+    <main className="window-start">
+      <h1>PawIsland</h1>
+      <p>Chế độ cửa sổ · Overlay và thu âm hệ thống đã tắt.</p>
+      <button type="button" disabled={status === "starting"} onClick={connect}>
+        {status === "starting" ? "Đang kết nối…" : "Kết nối trình phát Windows"}
+      </button>
+      <p role="status">{status === "error"
+        ? "Không thể kết nối. Bạn có thể đóng cửa sổ."
+        : "Kết nối để xem bài đang phát, ảnh bìa và lời nhạc."}</p>
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(windowed ? <WindowStart /> : <App />);

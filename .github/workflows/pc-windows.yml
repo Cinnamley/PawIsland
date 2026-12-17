@@ -75,10 +75,17 @@ jobs:
         run: |
           $app = Start-Process -FilePath (Resolve-Path "windows/PawIsland.exe") -WorkingDirectory (Resolve-Path "windows") -PassThru
           try {
-            if ($app.WaitForExit(8000)) { throw "PawIsland exited during startup ($($app.ExitCode))" }
-            $app.Refresh()
-            if (-not $app.Responding) { throw "PawIsland stopped responding" }
-            Write-Host "PawIsland startup check passed"
+            foreach ($attempt in 1..12) {
+              if ($app.WaitForExit(5000)) { throw "PawIsland exited during startup ($($app.ExitCode))" }
+              $app.Refresh()
+              if (-not $app.Responding) { throw "PawIsland stopped responding" }
+              if ($attempt -ge 4 -and $app.MainWindowHandle -eq 0) { throw "No standard window appeared" }
+              Write-Host "Elapsed $($attempt * 5)s, CPU $($app.CPU)s, working set $($app.WorkingSet64) bytes"
+            }
+            if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(10000)) {
+              throw "PawIsland did not close normally"
+            }
+            Write-Host "PawIsland windowed startup and shutdown passed"
           } finally {
             if (-not $app.HasExited) { $app.Kill() }
             $app.Dispose()

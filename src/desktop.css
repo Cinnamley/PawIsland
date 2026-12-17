@@ -99,3 +99,11 @@ section[data-clear=true] .lyric-pill { text-shadow: 0 1px 3px #060813; }
 .ai-view .ai-tone-disconnected { color: #bac0d1; }
 .ai-view .ai-subtabs { background: none; box-shadow: none; }
 .ai-view .ai-subtabs .seg-indicator { inset: auto 20% 0; height: 2px; background: var(--accent); box-shadow: none; }
+
+main.windowed, .window-start { background: #121629; }
+main.windowed { padding-top: 40px; }
+.window-start { flex-direction: column; align-items: center; gap: 14px; }
+.window-start h1 { font-size: 28px; margin: 0; }
+.window-start p { margin: 0; color: #c9cfe6; }
+.window-start button { background: #bed5fe; color: #15203a; font-weight: 600; padding: 0 18px; height: 40px; border-radius: 20px; }
+.window-start button:hover { background: #d7e6ff; }

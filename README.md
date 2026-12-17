@@ -2,6 +2,13 @@
 
 Thoát phiên bản cũ ở khay hệ thống. Giải nén toàn bộ gói Windows vào thư mục riêng rồi mở **PawIsland.exe**. Giữ các tệp DLL đi kèm (nếu có) trong cùng thư mục. Ứng dụng cần Microsoft Edge WebView2 Runtime. Bản chạy trực tiếp này chưa ký số.
 
+## Khởi động trên Windows
+
+- Đã có báo cáo máy phòng net bị treo sau khi mở bản cũ. Chưa xác định nguyên nhân. Không thử lại trên máy quán khi chưa có sự đồng ý và hỗ trợ của quản trị viên.
+- Mặc định PawIsland mở cửa sổ thường có nút đóng. Bấm **Kết nối trình phát Windows** để bắt đầu đọc thông tin bài hát, ảnh bìa và thời gian phát. Kết nối này chỉ áp dụng cho phiên hiện tại.
+- Chế độ cửa sổ không thu âm hệ thống, không theo dõi chuột ngoài cửa sổ và không ghim lên trên ứng dụng khác. Dùng **Media gần đây** để thêm tệp. Đóng bằng nút **×** của Windows.
+- Trên máy cá nhân, tùy chọn dòng lệnh `PawIsland.exe --overlay` bật lại chế độ đảo nổi cũ, gồm phổ âm, kéo thả từ Explorer, khay hệ thống và các thiết lập vị trí được mô tả bên dưới. Chế độ này chưa được xác nhận tương thích với phần mềm quản lý phòng net.
+
 ## Những thay đổi chính
 
 - **Tuỳ chỉnh → Nhạc** cho chọn ứng dụng phát ưu tiên. Mở nhạc trước để ứng dụng xuất hiện trong danh sách. Khi nguồn đó đóng, đảo sẽ theo phiên hiện tại của Windows và quay lại nguồn ưu tiên khi có thể.

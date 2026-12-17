@@ -17,6 +17,7 @@ export interface MonitorOption {
 }
 
 interface SettingsViewProps {
+  overlay: boolean;
   native: boolean;
   prefs: Prefs;
   monitors: MonitorOption[];
@@ -38,6 +39,7 @@ interface SettingsViewProps {
 }
 
 export function SettingsView({
+  overlay,
   native,
   prefs,
   monitors,
@@ -239,7 +241,7 @@ export function SettingsView({
         </div>
       ) : (
         <div className="settings-group system-group">
-          {native && <>
+          {overlay && <>
           <label className="row-between">
             <span className="row-label">Màn hình</span>
             <select
@@ -265,7 +267,7 @@ export function SettingsView({
           <label className="check-row"><input type="checkbox" checked={prefs.fold}
             onChange={e => onSave({...prefs, fold:e.target.checked})}/>Tự gập khi rời chuột</label>
           {prefs.fold && slider("Đợi", "foldSeconds", 3, 20, " giây")}
-          {native && <>
+          {overlay && <>
           <label className="check-row full">
             <input
               type="checkbox"
@@ -276,7 +278,8 @@ export function SettingsView({
             />
             Tự ẩn khi mở toàn màn hình
           </label>
-
+          </>}
+          {native && <>
           <label className="check-row full">
             <input
               type="checkbox"
@@ -288,7 +291,7 @@ export function SettingsView({
 
           <UpdateControls />
           <div className="options system-footer">
-            <button type="button" onClick={() => onSave({...prefs, horizontal:50, gap:0})}>Về giữa</button>
+            {overlay && <button type="button" onClick={() => onSave({...prefs, horizontal:50, gap:0})}>Về giữa</button>}
             <button
               type="button"
               className="quit-btn"

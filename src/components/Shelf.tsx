@@ -306,9 +306,11 @@ const Tile = memo(function Tile({
   );
 });
 export function ShelfView({
+  overlay,
   shelf: s,
   notice,
 }: {
+  overlay: boolean;
   shelf: Shelf;
   notice: string;
 }) {
@@ -366,7 +368,7 @@ export function ShelfView({
       ) : !s.media ? (
         <div className="file-empty">
           <Inbox />
-          <b>Thả tệp từ Explorer vào đảo</b>
+          <b>{overlay ? "Thả tệp từ Explorer vào đảo" : "Mở Media gần đây để thêm tệp vào khay"}</b>
           <span>Kéo từng tệp từ đây sang nơi cần dùng.</span>
         </div>
       ) : (
