@@ -73,14 +73,13 @@ section .lyric-pill { background: var(--bg); border-color: rgb(255 255 255 / cal
 section[data-clear=true] .lyric-pill { text-shadow: 0 1px 3px #060813; }
 
 /* Protect the clock and the buttons on both 460px and 484px layouts. */
-.native .open .hub-head { left: 12px; width: 156px; gap: 4px; }
-.native .hub-head .date { padding: 0 2px; white-space: nowrap; }
-.native .hub-head .tray-key { margin: 0; }
-.native .hub-head .hub-button { padding: 0 4px; }
-.native .open header { right: 11px; gap: 2px; }
+.open .hub-head { width: 170px; gap: 3px; }
+.hub-head .date { padding: 0 2px; white-space: nowrap; }
+.hub-head .tray-key { margin: 0; }
+.hub-head .hub-button { padding: 0 7px; }
 .open .clock-wrap { flex: none; }
 .open .wave-canvas { flex: 0 1 53px; min-width: 0; max-width: 53px; }
-.native .toast { max-width: 156px; }
+.hub-head .toast { max-width: 170px; }
 .hub-view .meter, .hub-view .focus-link,
 .hub-view :is(.shortcuts, .sleeps) button, .ai-view .ai-card {
   border: 0; background: transparent; box-shadow: none;

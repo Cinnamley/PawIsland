@@ -19,16 +19,6 @@
   background: #fed0cc;
   color: #262238;
 }
-.native .hub-head {
-  width: 169px;
-  left: 10px;
-}
-.native .hub-button {
-  padding: 0 7px;
-}
-.native .date {
-  font-size: 10.5px;
-}
 .drop-shelf {
   position: absolute;
   inset: 3px;

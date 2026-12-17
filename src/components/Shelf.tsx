@@ -155,10 +155,12 @@ export function useShelf(
 }
 type Shelf = ReturnType<typeof useShelf>;
 export function ShelfButton({
+  label,
   active,
   count,
   click,
 }: {
+  label: string;
   active: boolean;
   count: number;
   click: () => void;
@@ -167,9 +169,9 @@ export function ShelfButton({
     <button
       type="button"
       className="tray-key"
-      title="Khay file"
+      title={label}
       aria-pressed={active}
-      aria-label="Khay file"
+      aria-label={label}
       onClick={click}
     >
       <Inbox />

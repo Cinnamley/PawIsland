@@ -211,40 +211,37 @@ export function MediaView({
       </div>
 
       <aside>
-        {native ? (
-          song.title ? (
-            <button
-              className="line-preview"
-              onClick={onOpenLyrics}
-              title="Mở lời bài hát"
-            >
-              <AudioLines />
-              <span>
-                <motion.b
-                  key={lyric}
-                  initial={{ y: 7, opacity: 0 }}
-                  animate={{ y: 0, opacity: 1 }}
-                >
-                  {lyric || (hasSyncedLyrics ? "Đoạn nhạc dạo" : "Lời bài hát")}
-                </motion.b>
-              </span>
-              <ChevronRight />
-            </button>
-          ) : (
-            <button className="metric-link" onClick={onHub}>
-              Hiệu năng <span /> CPU {Math.round(song.cpu)}% · RAM{" "}
-              {Math.round(song.ram)}% <ChevronRight />
-            </button>
-          )
+        {hasSyncedLyrics ? (
+          <button
+            className="line-preview"
+            onClick={onOpenLyrics}
+            title="Mở lời bài hát"
+          >
+            <AudioLines />
+            <span>
+              <motion.b
+                key={lyric}
+                initial={{ y: 7, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+              >
+                {lyric || "Đoạn nhạc dạo"}
+              </motion.b>
+            </span>
+            <ChevronRight />
+          </button>
+        ) : native && !song.title ? (
+          <button className="metric-link" onClick={onHub}>
+            Hiệu năng <span /> CPU {Math.round(song.cpu)}% · RAM{" "}
+            {Math.round(song.ram)}% <ChevronRight />
+          </button>
         ) : (
           <>
             <button type="button" onClick={onOpenFiles}>
               <FolderOpen />
-              {fileCount ? `Đổi nhạc (${fileCount})` : "Mở tệp nhạc"}
+              {native ? "Khay file" : fileCount ? `Đổi nhạc (${fileCount})` : "Mở tệp nhạc"}
             </button>
             <button
               type="button"
-              className={hasSyncedLyrics ? "accent-btn" : ""}
               onClick={onOpenLyrics}
             >
               <AlignLeft />

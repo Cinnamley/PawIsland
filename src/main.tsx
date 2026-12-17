@@ -3,7 +3,6 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
 import { AnimatePresence, motion, MotionConfig } from "motion/react";
 import {
-  Power,
   Settings2,
   LayoutGrid,
   MoonStar,
@@ -147,8 +146,8 @@ type PanelView =
   | "studio";
 
 function App() {
-  const [open, expand] = useState(!native);
-  const [view, setView] = useState<PanelView>(native ? "media" : "lyrics");
+  const [open, expand] = useState(true);
+  const [view, setView] = useState<PanelView>("lyrics");
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
   const aiProviderRef = useRef<AiActivityProvider | null>(null);
   if (!aiProviderRef.current) {
@@ -749,6 +748,14 @@ function App() {
         : showCompactTimer || remaining
           ? 312
           : 256;
+  const fileButton = (
+    <ShelfButton
+      active={view === "files"}
+      count={native ? shelf.paths.length : files.length}
+      label={native ? "Khay file" : "Chọn tệp nhạc"}
+      click={native ? toggleShelf : () => inputRef.current?.click()}
+    />
+  );
   const islandWidth = open
     ? cinema || view === "ai" || view === "sanctuary" || view === "studio"
       ? 484
@@ -757,7 +764,7 @@ function App() {
         500,
         collapsedBaseWidth +
           (showCompactAmbient ? 28 : 0) +
-          (native ? 38 : 0),
+          38,
       );
   const lyricTime = playbackTime + lyricShift / 1000;
   const caption =
@@ -1443,13 +1450,7 @@ function App() {
                   {view === "hub" ? <ArrowLeft /> : <LayoutGrid />}{" "}
                   {view === "hub" ? "Nhạc" : "Hub"}
                 </button>
-                {native && (
-                  <ShelfButton
-                    count={shelf.paths.length}
-                    active={view === "files"}
-                    click={toggleShelf}
-                  />
-                )}
+                {fileButton}
                 <button
                   className="date"
                   onClick={() => setView(remaining ? "hub" : "focus")}
@@ -1494,7 +1495,7 @@ function App() {
 
             <motion.header
               initial={false}
-              animate={{ left: open ? (native ? 174 : 190) : 72 }}
+              animate={{ left: open ? 190 : 72 }}
               transition={{
                 type: "spring",
                 stiffness: 390 * speed * speed,
@@ -1612,13 +1613,7 @@ function App() {
                 </button>
               )}
 
-              {native && !open && (
-                <ShelfButton
-                  count={shelf.paths.length}
-                  active={false}
-                  click={toggleShelf}
-                />
-              )}
+              {!open && fileButton}
               {open && (
                 <>
                   <button
@@ -1710,17 +1705,6 @@ function App() {
                   >
                     {view === "studio" ? <ArrowLeft /> : <Settings2 />}
                   </button>
-                  {native && (
-                    <button
-                      type="button"
-                      className="power-btn"
-                      title="Thoát PawIsland"
-                      aria-label="Thoát PawIsland"
-                      onClick={() => void invoke("quit")}
-                    >
-                      <Power />
-                    </button>
-                  )}
                 </>
               )}
 
@@ -1895,7 +1879,7 @@ function App() {
                           onMedia={handleMedia}
                           onSeek={handleSeek}
                           onHub={() => setView("hub")}
-                          onOpenFiles={() => inputRef.current?.click()}
+                          onOpenFiles={native ? revealShelf : () => inputRef.current?.click()}
                           onOpenLyrics={() => setView("lyrics")}
                         />
                       )}

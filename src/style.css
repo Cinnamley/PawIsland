@@ -1191,5 +1191,3 @@ input.scrub {
 input.scrub:disabled {cursor:default}
 input.scrub::-webkit-slider-thumb {appearance:none;width:10px;height:10px;border-radius:50%;background:white}
 input.scrub:disabled::-webkit-slider-thumb {opacity:0}
-.open header .power-btn { color:#ffb1bd }
-.open header .power-btn:hover { background:#ff596630!important }
