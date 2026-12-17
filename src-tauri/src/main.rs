@@ -103,6 +103,7 @@ fn read_thumbnail(props: &windows::Media::Control::GlobalSystemMediaTransportCon
     }
     let reader = DataReader::CreateDataReader(&stream).ok()?;
     let loaded = reader.LoadAsync(size as u32).ok()?.get().ok()?;
+    if u64::from(loaded) != size { return None; }
     let mut bytes = vec![0u8; loaded as usize];
     reader.ReadBytes(&mut bytes).ok()?;
     desktop::bytes_to_data_uri(&bytes)
@@ -166,13 +167,8 @@ async fn seek(state: State<'_, players::Shared>, id: u32, seconds: f64, title: S
     .map_err(|e| e.to_string())
 }
 
-#[derive(Default)]
-struct Cover {
-    key: String,
-    revision: u32,
-    image: Option<Arc<String>>,
-    retry_at: f64,
-}
+mod cover;
+use cover::Cover;
 
 fn track(manager: &Sessions, pool: &players::Shared, art: &mut Cover, snap: &mut Snapshot) -> windows::core::Result<()> {
     let (id, session, source, apps) = players::refresh(manager, pool)?;
@@ -224,13 +220,9 @@ fn track(manager: &Sessions, pool: &players::Shared, art: &mut Cover, snap: &mut
         })
         .unwrap_or_default();
 
-    let key = format!("{id}\0{title}\0{artist}");
-    if art.key != key || (art.image.is_none() && sampled >= art.retry_at) {
-        art.image = read_thumbnail(&props).map(Arc::new);
-        art.retry_at = sampled + 8.;
-        art.revision = art.revision.wrapping_add(1).max(1);
-        art.key = key;
-    }
+    let album = props.AlbumTitle().unwrap_or_default().to_string();
+    let key = format!("{id}\0{title}\0{artist}\0{album}");
+    art.update(key, std::time::Instant::now(), || read_thumbnail(&props));
     snap.title = title;
     snap.artist = artist;
     snap.playing = playing;
