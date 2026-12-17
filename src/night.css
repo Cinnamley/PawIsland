@@ -552,22 +552,6 @@ aside .metric-link {
 .hub-head .date:hover {
   color: var(--accent);
 }
-/* Clip the entire animated compositing layer, including the mascot. */
-.native section:not([data-docked="true"])::before,
-.native section:not([data-docked="true"])::after { content: none; }
-/* Match TOP_INSET in main.rs. The native window starts above the monitor. */
+/* Match TOP_INSET in main.rs. */
 main.native { padding-top:64px; }
 .native section {filter:none}
-.native section { --corner:16px; --top-corner:var(--corner); }
-.native section.open { --corner:26px; }
-.native section[data-docked="true"] { --top-corner:0px; }
-.native section .panel {
-  --corners:var(--top-corner) var(--top-corner) var(--corner) var(--corner);
-  /* Clip once so translucent corner pixels retain their coverage. */
-  inset:var(--panel-inset, 0);
-  border-radius:0;
-  clip-path:inset(0 round var(--corners));
-  background:var(--bg);
-  box-shadow:none;
-  transition:none;
-}

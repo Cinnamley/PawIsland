@@ -1342,6 +1342,7 @@ function App() {
               />
             )}
           </AnimatePresence>
+          <div className="island-surface">
           <div className="panel">
             {!!shelf.incoming && <DropHint count={shelf.incoming} />}
             {(cinema || listening) && (
@@ -1868,6 +1869,7 @@ function App() {
               </article>
             )}
           </div>
+          </div>
         </motion.section>
       </main>
     </MotionConfig>
@@ -1889,7 +1891,7 @@ function WindowStart() {
   return (
     <main className={island ? "island-start" : "window-start"}>
       {island ? (
-        <div className="launch-pill">
+        <div className="launch-pill island-surface">
           <button type="button" disabled={status === "starting"} onClick={connect}
             aria-label="Kết nối trình phát Windows" title="Kết nối trình phát Windows">
             <PawPrint /> PawIsland <span>{status === "error" ? "Thử lại" : status === "starting" ? "Đang mở…" : "Kết nối nhạc"}</span>

@@ -1,13 +1,13 @@
-name: PawIsland Island Corners Trial
+name: PawIsland Island Surface Trial
 on:
   push:
-    branches: [test/island-corners]
+    branches: [test/island-surface]
     paths: ['demo/**', 'src/**', 'src-tauri/**', 'scripts/**', 'package*.json', 'index.html', '*.config.ts', 'tsconfig.json', '.github/workflows/pc-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: island-corners-trial
+  group: island-surface-trial
   cancel-in-progress: false
 jobs:
   windows-x64:
@@ -94,7 +94,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: PawIsland-Corners-x64
+          name: PawIsland-Surface-x64
           path: |
             windows/PawIsland.exe
             windows/*.dll

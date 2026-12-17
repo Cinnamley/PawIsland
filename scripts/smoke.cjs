@@ -61,12 +61,16 @@ async function run(browser, desktop, windowed = false, islandMode = false) {
     assert.ok(clear, "Spectrum overlaps the toolbar in " + name);
     const flared = await page.getByTestId("island").evaluate(el => {
       const expected = !el.closest(".native") || el.dataset.docked === "true";
+      const surface = el.querySelector(".island-surface");
+      const style = getComputedStyle(surface);
+      if ((style.maskImage !== "none") !== expected) throw Error("Incorrect corner mask");
+      if (expected && surface.offsetWidth !== el.offsetWidth + 34) throw Error("Missing corner space");
+      if (!expected && style.clipPath === "none") throw Error("Missing floating corner clip");
       for (const side of ["::before","::after"]) {
-        const style = getComputedStyle(el,side);
-        if ((style.content !== "none") !== expected) throw Error("Incorrect corner visibility");
-        if (expected && (style.width !== "17px" || !style.backgroundImage.includes("radial-gradient")))
-          throw Error("Missing curved corner");
+        if (getComputedStyle(el,side).content !== "none") throw Error("Separate corner layer");
       }
+      if (getComputedStyle(el.querySelector(".panel")).backgroundColor !== "rgba(0, 0, 0, 0)")
+        throw Error("Duplicate panel background");
       return expected;
     });
     if (flared) {

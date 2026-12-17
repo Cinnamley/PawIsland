@@ -1,8 +1,44 @@
 /* One translucent surface. Keep controls and the pet opaque even on clear glass. */
-main.preview section .panel {
+/* Paint once, then clip the composited background, artwork and controls.
+   The opaque parts of the mask overlap inside the shape, never the paint. */
+.island-surface {
+  --r: 16px;
+  --wing: 17px;
+  --fill: linear-gradient(#000 0 0);
+  --arc: calc(var(--r) - 1px);
+  --block: calc(var(--r) + 2px);
+  position: absolute;
+  inset: 0 calc(-1 * var(--wing));
+  isolation: isolate;
   background: var(--bg);
-  box-shadow: 0 14px 44px rgb(5 8 15 / calc(.32 * var(--sky-alpha)));
+  mask:
+    radial-gradient(circle at left bottom, transparent 16px, black 17px) left top / 20px 17px,
+    radial-gradient(circle at right bottom, transparent 16px, black 17px) right top / 20px 17px,
+    var(--fill) center top / calc(100% - 34px) calc(100% - var(--r)),
+    var(--fill) center bottom / calc(100% - 34px - 2 * var(--r)) 100%,
+    radial-gradient(circle at var(--r) 2px, black var(--arc), transparent var(--r))
+      left 17px bottom / var(--block) var(--block),
+    radial-gradient(circle at 2px 2px, black var(--arc), transparent var(--r))
+      right 17px bottom / var(--block) var(--block);
+  mask-repeat: no-repeat;
 }
+.open .island-surface { --r: 26px; }
+.native section[data-docked="false"] .island-surface {
+  --wing: 0px;
+  mask: none;
+  clip-path: inset(0 round var(--r));
+}
+.island-surface > .panel {
+  inset: 0 var(--wing);
+  background: transparent;
+  overflow: visible;
+  border-radius: 0;
+  box-shadow: none;
+  transition: none;
+}
+.island-surface .sleeve-light { inset: 0 calc(-1 * var(--wing)); }
+.island-surface .night { left: calc(-1 * var(--wing)); }
+main.preview section { filter: drop-shadow(0 14px 22px rgb(5 8 15 / calc(.32 * var(--sky-alpha)))); }
 main section .night .habitat, main section .sleeve-light {
   opacity: var(--sky-alpha);
 }
@@ -110,9 +146,9 @@ main.windowed { padding-top: 40px; }
 
 .island-start { padding-top: 64px; }
 .launch-pill {
-  position: relative; --bg: #121321;
-  width: 320px; height: 46px; display: flex; align-items: center; padding: 0 12px;
-  background: var(--bg); color: #f6f6fd; border-radius: 0 0 16px 16px;
+  position: relative; inset: auto; --bg: #121321;
+  width: 354px; height: 46px; display: flex; align-items: center; padding: 0 29px;
+  color: #f6f6fd;
 }
 .launch-pill button:first-child { flex: 1; justify-content: flex-start; gap: 10px; font-weight: 650; padding: 0 8px; }
 .launch-pill button span { margin-left: auto; color: #bdcffd; font-weight: 500; }

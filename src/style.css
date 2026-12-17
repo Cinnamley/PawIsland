@@ -28,24 +28,6 @@ section {
   position: relative;
   flex: none;
 }
-section::before, section::after,
-.launch-pill::before, .launch-pill::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  width: 17px;
-  height: 17px;
-  background: radial-gradient(
-    circle at bottom left,
-    transparent 16px,
-    var(--bg) 17px
-  );
-  left: -16.9px;
-}
-section::after, .launch-pill::after {
-  left: 100%;
-  transform: scaleX(-1);
-}
 .panel {
   position: absolute;
   inset: 0;
