@@ -6,6 +6,7 @@ const { resolve } = require("node:path");
 const { pathToFileURL } = require("node:url");
 const assert = require("node:assert/strict");
 
+let previewLayout;
 async function run(browser, desktop) {
   const page = await browser.newPage({viewport: desktop ? {width:500,height:414} : {width:920,height:600}});
   const errors = [], requests = [];
@@ -62,6 +63,17 @@ async function run(browser, desktop) {
   try {
     await page.goto(pathToFileURL(resolve(desktop ? "dist/index.html" : "demo-build/index.html")).href);
     await pause(900);
+    const island = page.getByTestId("island");
+    assert.equal(await island.getAttribute("data-view"), "lyrics");
+    const layout = await island.evaluate(el => {
+      const panel = el.getBoundingClientRect();
+      return [el, ...el.querySelectorAll(".hub-head, header, header button, article")].map(node => {
+        const r = node.getBoundingClientRect();
+        return [r.x - panel.x, r.y - panel.y, r.width, r.height].map(Math.round);
+      });
+    });
+    if (desktop) assert.deepEqual(layout, previewLayout);
+    else previewLayout = layout;
     if (!desktop) {
       await shot("lyrics");
       await page.locator('input[accept=".lrc"]').setInputFiles({
@@ -111,6 +123,8 @@ async function run(browser, desktop) {
       await click("Đóng tuỳ chỉnh");
       await shot("player");
     } else {
+      await shot("desktop-lyrics");
+      await click("Gập xuống");
       await shot("mini");
       await click("Mở rộng");
       await click("Mở tuỳ chỉnh");

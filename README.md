@@ -46,7 +46,7 @@ Thoát phiên bản cũ ở khay hệ thống. Giải nén toàn bộ gói Windo
 
 ## Dùng nhanh
 
-- Bấm đồng hồ để mở hoặc thu gọn. Nút nguồn phía trên thoát ứng dụng. Cũng có thể nhấp phải biểu tượng PawIsland trong khay hệ thống để thoát.
+- PawIsland mở sẵn màn hình lời bài hát. Bấm đồng hồ để mở hoặc thu gọn. Để thoát, chọn **Tuỳ chỉnh → Hệ thống → Thoát PawIsland** hoặc nhấp phải biểu tượng PawIsland trong khay hệ thống.
 - Bấm Hub góc trái hoặc hàng CPU/RAM. Biểu đồ Windows lấy một mẫu mỗi giây, hiển thị khoảng 30 giây gần nhất. Phần hẹn dừng nhạc có các mốc 15, 30 và 60 phút. Bấm dấu × để hủy. Hết giờ, PawIsland tắt âm nền của đảo và yêu cầu phiên đang phát lúc đặt hẹn tạm dừng. Nếu phiên đó đã đóng, lệnh dừng sẽ không chuyển sang phiên khác. Có thể hẹn khi chỉ nghe âm nền. Cần giữ PawIsland chạy và trình phát phải hỗ trợ lệnh này.
 - Trong Hub, Theo nhạc cho pet gật đầu theo âm trầm khi đang phát. Báo bài hiện tên bài mới trong 3,5 giây lúc thu gọn và khi rê chuột lên đảo. Tự gập mặc định đợi 4 giây sau khi rời chuột. Các lựa chọn được lưu trên máy.
 - Di chuột để pet nhìn theo, vuốt đầu để thả tim, bấm chuột phải lên pet để vẫy tai. Phần tùy chỉnh có 4 bảng màu, tốc độ, độ đục, sao và hai nhịp Tĩnh hoặc Sinh động.

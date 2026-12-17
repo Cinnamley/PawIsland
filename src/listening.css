@@ -43,9 +43,6 @@ section {
   background: #fff2;
   color: white;
 }
-.open header .power-btn:not(:hover) {
-  color: #fff9;
-}
 .open header button:not(.toggle) {
   border-radius: 50%;
   width: 26px;
