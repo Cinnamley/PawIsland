@@ -110,8 +110,9 @@ main.windowed { padding-top: 40px; }
 
 .island-start { padding-top: 64px; }
 .launch-pill {
+  position: relative; --bg: #121321;
   width: 320px; height: 46px; display: flex; align-items: center; padding: 0 12px;
-  background: #121321; color: #f6f6fd; border-radius: 0 0 16px 16px;
+  background: var(--bg); color: #f6f6fd; border-radius: 0 0 16px 16px;
 }
 .launch-pill button:first-child { flex: 1; justify-content: flex-start; gap: 10px; font-weight: 650; padding: 0 8px; }
 .launch-pill button span { margin-left: auto; color: #bdcffd; font-weight: 500; }

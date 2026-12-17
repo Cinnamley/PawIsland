@@ -305,6 +305,10 @@ fn set_layout(
 
 // Keep Windows caption repaints outside the visible region. Match main.native in night.css.
 const TOP_INSET: f64 = 64.;
+// The 17px concave corners extend beyond both sides of the painted panel.
+const SHOULDER: f64 = 17.;
+const HOST_WIDTH: f64 = 500. + 2. * (SHOULDER + 1.);
+const CENTER_X: f64 = HOST_WIDTH / 2.;
 
 unsafe extern "system" fn borderless(
     hwnd: windows::Win32::Foundation::HWND, msg: u32,
@@ -351,9 +355,9 @@ fn shape(w: &WebviewWindow, l: Layout) {
         // Leave one physical pixel for WebView antialiasing at fractional DPI.
         let region = |width: f64, y: f64, height: f64, r: f64| {
             CreateRoundRectRgn(
-                px(250. - width / 2.) - 1,
+                px(CENTER_X - width / 2.) - 1,
                 px(TOP_INSET + y) - 1,
-                px(250. + width / 2.) + 2,
+                px(CENTER_X + width / 2.) + 2,
                 px(TOP_INSET + y + height) + 2,
                 px(r * 2.),
                 px(r * 2.),
@@ -362,8 +366,25 @@ fn shape(w: &WebviewWindow, l: Layout) {
         // Put the upper arcs outside the client area when attached to the top edge.
         let extra = if l.docked { l.radius } else { 0. };
         let main = region(l.width, -extra, l.height + extra, l.radius);
+        if l.docked {
+            // Keep only the outward flares in the Windows hit region. Cut
+            // away the transparent quarter circles with a small AA allowance.
+            let top = px(TOP_INSET);
+            let bottom = px(TOP_INSET + SHOULDER);
+            let r = (px(SHOULDER - 1.) - 1).max(1);
+            for sign in [-1., 1.] {
+                let edge = px(CENTER_X + sign * l.width / 2.);
+                let outer = px(CENTER_X + sign * (l.width / 2. + SHOULDER));
+                let flare = CreateRectRgn(outer.min(edge) - 1, top, outer.max(edge) + 1, bottom + 1);
+                let cut = CreateEllipticRgn(outer - r, bottom - r, outer + r, bottom + r);
+                CombineRgn(Some(flare), Some(flare), Some(cut), RGN_DIFF);
+                CombineRgn(Some(main), Some(main), Some(flare), RGN_OR);
+                let _ = DeleteObject(cut.into());
+                let _ = DeleteObject(flare.into());
+            }
+        }
         // Exclude the entire gutter, including on vertically stacked monitors.
-        let viewport = CreateRectRgn(0, px(TOP_INSET), px(500.), px(TOP_INSET + 350.));
+        let viewport = CreateRectRgn(0, px(TOP_INSET), px(HOST_WIDTH), px(TOP_INSET + 350.));
         CombineRgn(Some(main), Some(main), Some(viewport), RGN_AND);
         let _ = DeleteObject(viewport.into());
         if l.pill_width > 0. {
@@ -397,7 +418,7 @@ fn snap_to_monitor(w: &WebviewWindow, index: usize, horizontal: u32, gap: u32) -
     let target = list.get(index).or_else(|| list.first());
     if let Some(m) = target {
         let scale = m.scale_factor();
-        let available = (m.size().width as f64 - 500. * scale).max(0.);
+        let available = (m.size().width as f64 - HOST_WIDTH * scale).max(0.);
         let max_gap = (m.size().height as f64 / scale - 350.).max(0.);
         w.set_position(PhysicalPosition::new(
             m.position().x + (available * horizontal.min(100) as f64 / 100.).round() as i32,
@@ -560,7 +581,7 @@ fn main() {
         .setup(move |app| {
             let builder = tauri::WebviewWindowBuilder::new(
                 app, "main", tauri::WebviewUrl::App("index.html".into()),
-            ).title("PawIsland").inner_size(500., 414.).resizable(false);
+            ).title("PawIsland").inner_size(if framed { 500. } else { HOST_WIDTH }, 414.).resizable(false);
             if framed {
                 // Keep normal decorations, taskbar entry and close button. No
                 // topmost transition, tray, window shaping, WASAPI or polling.
@@ -637,7 +658,7 @@ fn main() {
                         (w.cursor_position(), w.inner_position(), w.scale_factor())
                     {
                         let l = *layout_ref.lock().unwrap();
-                        let (x, y) = ((c.x - p.x as f64) / s - 250., (c.y - p.y as f64) / s - TOP_INSET);
+                        let (x, y) = ((c.x - p.x as f64) / s - CENTER_X, (c.y - p.y as f64) / s - TOP_INSET);
                         let half = l.width / 2.;
                         let dx = (x.abs() - half + l.radius).max(0.);
                         let dy = if l.docked {

@@ -8,7 +8,7 @@ const assert = require("node:assert/strict");
 
 let previewLayout;
 async function run(browser, desktop, windowed = false, islandMode = false) {
-  const page = await browser.newPage({viewport: desktop ? {width:500,height:414} : {width:920,height:600}});
+  const page = await browser.newPage({viewport: desktop ? {width:windowed ? 500 : 536,height:414} : {width:920,height:600}});
   const errors = [], requests = [];
   page.setDefaultTimeout(6000);
   page.on("pageerror", err => errors.push(err.message));
@@ -59,6 +59,21 @@ async function run(browser, desktop, windowed = false, islandMode = false) {
       return wave.right <= next.left + 0.5;
     });
     assert.ok(clear, "Spectrum overlaps the toolbar in " + name);
+    const flared = await page.getByTestId("island").evaluate(el => {
+      const expected = !el.closest(".native") || el.dataset.docked === "true";
+      for (const side of ["::before","::after"]) {
+        const style = getComputedStyle(el,side);
+        if ((style.content !== "none") !== expected) throw Error("Incorrect corner visibility");
+        if (expected && (style.width !== "17px" || !style.backgroundImage.includes("radial-gradient")))
+          throw Error("Missing curved corner");
+      }
+      return expected;
+    });
+    if (flared) {
+      clip.x -= 17;
+      clip.width += 34;
+      assert.ok(clip.x >= 0 && clip.x + clip.width <= page.viewportSize().width);
+    }
     await page.screenshot({path:"screens/"+name+".png", clip});
   };
   const library = "Bản thu và LRC đã lưu";
@@ -67,7 +82,7 @@ async function run(browser, desktop, windowed = false, islandMode = false) {
     await pause(900);
     if (islandMode) {
       assert.deepEqual(await page.evaluate(() => window.calls), []);
-      await page.screenshot({path:"screens/launch-pill.png",clip:{x:90,y:64,width:320,height:46}});
+      await page.screenshot({path:"screens/launch-pill.png",clip:{x:91,y:64,width:354,height:46}});
       await click("Kết nối trình phát Windows");
       await shot("island-mini");
       await click("Mở rộng");
