@@ -5,6 +5,7 @@ import { alignVerse, loopRange, marksFor } from "../utils/verses";
 import { Words, usePhrase } from "./Captions";
 import { motion, AnimatePresence } from "motion/react";
 import {
+  Sparkles,
   Play,
   Pause,
   RotateCw,
@@ -35,6 +36,7 @@ import type { LyricsStatus, LyricLibrary } from "./useSongLyrics";
 import { LyricLibraryView } from "./LyricLibraryView";
 
 interface LyricsViewProps {
+  openLake: () => void;
   library: LyricLibrary;
   shift: number;
   onShift: (n: number) => void;
@@ -139,6 +141,7 @@ function selectWindowSlots(
 }
 
 export function LyricsView({
+  openLake,
   library,
   shift,
   onShift,
@@ -271,6 +274,9 @@ export function LyricsView({
           )}
         </span>
         <div className="lyrics-tools">
+          <button type="button" aria-label="Mở Hồ Sao" title="Hồ Sao · Tua nhạc bằng chòm sao" onClick={openLake}>
+            <Sparkles style={{ color: "#ffd59f" }}/>
+          </button>
           {isSynced && (
             <button
               type="button"

@@ -1,0 +1,220 @@
+.open[data-view="lake"] article {
+  left: 0;
+  top: 46px;
+  width: 484px;
+  height: 286px;
+  z-index: 1;
+}
+.open[data-view="lake"] .pet {
+  z-index: 2;
+}
+.lake {
+  position: absolute;
+  inset: 0;
+  color: #fff9f0;
+}
+.lake-night {
+  position: absolute;
+  top: -46px;
+  left: -17px;
+  width: 518px;
+  height: 332px;
+  pointer-events: none;
+}
+.lake-map,
+.lake-rain {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.lake-title,
+.lake-controls {
+  display: flex;
+  position: absolute;
+  align-items: center;
+  gap: 8px;
+}
+.lake-title {
+  left: 22px;
+  right: 15px;
+  top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffe1b7;
+}
+.lake-title span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #efedf8;
+  font-size: 12px;
+  font-weight: 400;
+  margin-right: auto;
+}
+.lake-title svg,
+.lake-controls svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.lake button {
+  color: #fff;
+}
+.lake button:hover {
+  background: #ffffff18;
+}
+.lake button:disabled {
+  opacity: 0.35;
+}
+.lake .lake-star {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+.lake .lake-star span {
+  font:
+    20px/1 Georgia,
+    serif;
+  color: white;
+  text-shadow:
+    0 0 6px #fff,
+    0 0 16px #afdaff;
+  transition: transform 0.2s;
+}
+.lake .lake-star:is(:hover, :focus-visible) span {
+  transform: scale(1.45);
+}
+.lake .lake-star[aria-current="true"] span {
+  color: #ffeaca;
+  text-shadow:
+    0 0 5px #fff7cf,
+    0 0 12px #ffcb78,
+    0 0 22px #ffac68;
+  font-size: 27px;
+}
+.lake .lake-star[aria-current="true"]::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid #fff6cda6;
+  border-radius: 50%;
+}
+[data-playing="true"]
+  .lake[data-quiet="false"]
+  .lake-star[aria-current="true"]::before {
+  animation: lakePulse 2.2s ease-out infinite;
+}
+@keyframes lakePulse {
+  from {
+    transform: scale(0.5);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.lake-caption {
+  position: absolute;
+  top: 167px;
+  left: 24px;
+  right: 24px;
+  text-align: center;
+  text-shadow:
+    0 1px 5px #091328,
+    0 1px 14px #091328;
+}
+.lake-caption strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 550;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.lake-caption small {
+  display: block;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #d4d8ee;
+}
+.lake-controls {
+  left: 83px;
+  bottom: 10px;
+  right: 20px;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.lake-controls button:first-child {
+  border-radius: 50%;
+  width: 31px;
+  height: 31px;
+  background: #fff4e4;
+  color: #151835;
+}
+.lake-controls time {
+  margin: 0 auto 0 6px;
+  font-size: 12px;
+}
+.lake-controls .lake-page {
+  min-width: 47px;
+  font-size: 12px;
+}
+.lake-controls .lake-meteor {
+  color: #ffe0a7;
+  margin-left: 9px;
+}
+.lake-rain i {
+  position: absolute;
+  width: 88px;
+  height: 1px;
+  background: linear-gradient(90deg, #fff8c9, transparent);
+  opacity: 0;
+  animation: cometFall 1.05s ease-in both;
+}
+.lake-rain i::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 3px;
+  height: 3px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 7px 2px #ffde97;
+}
+@keyframes cometFall {
+  0% {
+    transform: translate(65px, -35px) rotate(-32deg);
+    opacity: 0;
+  }
+  24%,
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-135px, 90px) rotate(-32deg);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lake-rain i {
+    width: 3px;
+    animation-name: lakeGlow;
+  }
+}
+@keyframes lakeGlow {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}

@@ -91,6 +91,13 @@ async function run(browser, desktop, windowed = false, islandMode = false) {
       await shot("island-mini");
       await click("Mở rộng");
       await shot("island-open");
+      await click("Mở Hồ Sao");
+      assert.equal(await page.getByTestId("lake-star").count(), 7);
+      await page.getByTestId("lake-star").nth(2).click();
+      await pause(250);
+      assert.ok(await page.evaluate(() => window.calls.some(([cmd,a]) =>
+        cmd === "seek" && a.id === 41 && Math.abs(a.seconds - 324/7) < .01)));
+      await click("Đóng Hồ Sao");
       const panel = page.getByTestId("island");
       assert.equal(await panel.getAttribute("data-view"), "lyrics");
       await page.evaluate(() => { window.calls.length = 0; });
@@ -147,6 +154,23 @@ async function run(browser, desktop, windowed = false, islandMode = false) {
     else previewLayout = layout;
     if (!desktop) {
       await shot("lyrics");
+      await click("Mở Hồ Sao");
+      await shot("star-lake");
+      const stars = page.getByTestId("lake-star");
+      assert.equal(await stars.count(), 7);
+      await stars.nth(3).hover();
+      await pause(100);
+      assert.equal(await page.locator(".lake-caption strong").innerText(), "Chạm khẽ vào bàn tay");
+      await stars.nth(3).click();
+      await pause(350);
+      assert.match(await page.locator(".lake time").innerText(), /0:11/);
+      await page.locator(".pet").click();
+      await pause(430);
+      assert.equal(await page.locator(".lake-rain i").count(), 9);
+      await shot("meteor");
+      await click("Chòm sao sau");
+      assert.equal(await stars.count(), 3);
+      await click("Đóng Hồ Sao");
       await page.locator('input[accept=".lrc"]').setInputFiles({
         name:"test.lrc",mimeType:"text/plain",buffer:Buffer.from("[00:00.00]Test intro\n[00:05.00]Verse test 2\n[00:22.56]Last test"),
       });

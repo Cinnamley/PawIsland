@@ -1,13 +1,13 @@
-name: PawIsland Island Surface Trial
+name: PawIsland Star Lake Trial
 on:
   push:
-    branches: [test/island-surface]
+    branches: [test/star-lake]
     paths: ['demo/**', 'src/**', 'src-tauri/**', 'scripts/**', 'package*.json', 'index.html', '*.config.ts', 'tsconfig.json', '.github/workflows/pc-windows.yml']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: island-surface-trial
+  group: star-lake-trial
   cancel-in-progress: false
 jobs:
   windows-x64:
@@ -36,6 +36,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:NODE_PATH = "$env:RUNNER_TEMP/paw-edge/node_modules"
           node scripts/smoke.cjs
+      - name: Save standalone preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-StarLake-Preview
+          path: demo-build/index.html
+          if-no-files-found: error
       - name: Save UI screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -94,7 +100,7 @@ jobs:
           }
       - uses: actions/upload-artifact@v4
         with:
-          name: PawIsland-Surface-x64
+          name: PawIsland-StarLake-x64
           path: |
             windows/PawIsland.exe
             windows/*.dll

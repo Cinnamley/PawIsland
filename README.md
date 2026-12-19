@@ -2,6 +2,10 @@
 
 Thoát phiên bản cũ ở khay hệ thống. Giải nén toàn bộ gói Windows vào thư mục riêng rồi mở **PawIsland.exe**. Giữ các tệp DLL đi kèm (nếu có) trong cùng thư mục. Ứng dụng cần Microsoft Edge WebView2 Runtime. Bản chạy trực tiếp này chưa ký số.
 
+## Hồ Sao
+
+Trong bảng lời bài hát, bấm ✨ **Mở Hồ Sao**. Rê chuột lên sao để đọc trước một câu, bấm để tua nếu trình phát hỗ trợ. Dùng mũi tên để xem nhóm câu khác và bấm số trang để trở lại câu đang phát. Nếu có thời lượng nhưng thiếu lời đồng bộ, bầu trời sẽ hiện bảy mốc thời gian. Bấm pet hoặc ✨ ở góc dưới để gọi mưa sao băng.
+
 ## Khởi động trên Windows
 
 - Đã có báo cáo máy phòng net bị treo sau khi mở bản cũ. Chưa xác định nguyên nhân. Không thử lại trên máy quán khi chưa có sự đồng ý và hỗ trợ của quản trị viên.

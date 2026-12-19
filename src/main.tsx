@@ -1,4 +1,5 @@
 import { envelope, sameBounds, type Bounds } from "./utils/islandBounds";
+import { StarLake } from "./components/StarLake";
 import { useUpdates } from "./components/Updates";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { createRoot } from "react-dom/client";
@@ -146,6 +147,7 @@ type PanelView =
   | "files"
   | "hub"
   | "media"
+  | "lake"
   | "lyrics"
   | "focus"
   | "sanctuary"
@@ -180,6 +182,7 @@ function App() {
   const prevFocusRunningRef = useRef(false);
   const [time, setTime] = useState(formatClock);
   const [happy, setHappy] = useState(false);
+  const [shower, setShower] = useState(0);
   const [celebrateTick, setCelebrateTick] = useState(0);
   const [song, setSong] = useState<MediaSnapshot>(() =>
     native
@@ -616,6 +619,7 @@ function App() {
   const [pillWidth, measurePill] = useState(0);
   const library = useSongLyrics(song.title, song.artist, song.duration, !native && usingSample, prefs.onlineLyrics, flash);
   const { key: trackId, shift: lyricShift, lyrics, status: lyricsStatus } = library;
+  useEffect(() => { setShower(0); }, [trackId, open, view]);
 
   const showTimed =
     !open && prefs.pill && lyricsStatus === "ready" && !!lyrics?.lines.length;
@@ -624,7 +628,7 @@ function App() {
     if (
       !song.playing ||
       (native && !song.duration) ||
-      (!showTimed && !(open && (view === "lyrics" || view === "media")))
+      (!showTimed && !(open && (view === "lyrics" || view === "lake" || view === "media")))
     ) {
       setPlaybackTime(song.position || 0);
       return;
@@ -737,7 +741,8 @@ function App() {
         : aiSnapshot.sources[aiSnapshot.pinnedSource].status
       : null;
   const listening = open && view === "media" && !!song.title;
-  const cinema = open && view === "lyrics";
+  const lake = open && view === "lake";
+  const cinema = open && (view === "lyrics" || lake);
   const smallPet = view === "studio" || view === "ai";
   const petWidth = !open ? 52 : listening ? 78 : cinema ? 54 : smallPet ? 150 : 192;
   const collapsedBaseWidth = previewTrack
@@ -1345,7 +1350,7 @@ function App() {
           <div className="island-surface">
           <div className="panel">
             {!!shelf.incoming && <DropHint count={shelf.incoming} />}
-            {(cinema || listening) && (
+            {!lake && (cinema || listening) && (
               <div className="sleeve-light" aria-hidden="true">
                 {song.artwork ? (
                   <img
@@ -1409,7 +1414,7 @@ function App() {
               className="pet"
               aria-label="Xoa đầu mèo cáo"
               title="Xoa hoặc vuốt đầu · Chuột phải để vẫy tai"
-              onClick={() => triggerHappy(1200)}
+              onClick={() => { triggerHappy(1200); if (lake) setShower(n => n+1); }}
             >
               <Pet
                 renderWidth={petWidth}
@@ -1823,8 +1828,16 @@ function App() {
                       onToggle={() => setFocus((prev) => toggleFocus(prev))}
                       onReset={() => setFocus((prev) => resetFocus(prev))}
                     />
+                  ) : view === "lake" ? (
+                    <StarLake key={trackId} track={trackId} title={song.title} art={song.artwork}
+                      lines={lyrics?.lines} shift={lyricShift} seconds={playbackTime}
+                      duration={song.duration} playing={song.playing} quiet={!!reduced || prefs.calm}
+                      seekable={song.duration > 0 && (!native || !!song.seekable)}
+                      shower={shower} summon={() => {triggerHappy(1200);setShower(n => n+1)}}
+                      seek={handleSeekTime} toggle={() => handleMedia("play")} close={() => setView("lyrics")} />
                   ) : view === "lyrics" ? (
                     <LyricsView
+                      openLake={() => setView("lake")}
                       key={trackId}
                       native={native}
                       song={song}
