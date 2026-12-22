@@ -42,6 +42,7 @@ public class IslandTest {
     private static void field(IslandView view,String name,Object value) throws Exception {
         java.lang.reflect.Field f=IslandView.class.getDeclaredField(name);
         f.setAccessible(true);f.set(view,value);
+        if("position".equals(name))clock(view,(Long)value,false);
     }
     @Test public void nativePanels() throws Exception {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
@@ -256,5 +257,11 @@ public class IslandTest {
         assertEquals("",TrackLyrics.best(lrc,"Gió","An",185001));
         assertEquals("[00:01]A",TrackLyrics.best(lrc,"Gió","An",185000));
         assertEquals("",TrackLyrics.best(lrc,"Gió (Remix)","An",180000));
+    }
+    private static void clock(IslandView view,long position,boolean running)throws Exception{
+        var f=IslandView.class.getDeclaredField("playback");
+        f.setAccessible(true);
+        long now=android.os.SystemClock.elapsedRealtime();
+        ((PlaybackClock)f.get(view)).update(true,position,now,1f,running,now,0);
     }
 }

@@ -163,7 +163,7 @@ public class CameraTest {
             ((DeviceState)battery.get(v)).update(100,100,true,true,false);
             for(String field:new String[]{"position","playing","lyrics"}){
                 var f=IslandView.class.getDeclaredField(field);f.setAccessible(true);
-                if(field.equals("position"))f.set(v,1300L);
+                if(field.equals("position")){f.set(v,1300L);clock(v,1300L,false);}
                 else if(field.equals("playing"))f.set(v,true);
                 else ((TrackLyrics)f.get(v)).lines=Lrc.parse("[00:01]Gió ngang qua");
             }
@@ -244,5 +244,11 @@ public class CameraTest {
             a.getSharedPreferences("placement",0).edit().putBoolean("cameraDock",false).apply();
             v.placementChanged();idle(50);assertFalse(v.atCamera());child(v,"Mở đảo");
         }finally{v.destroy();}
+    }
+    private static void clock(IslandView view,long position,boolean running)throws Exception{
+        var f=IslandView.class.getDeclaredField("playback");
+        f.setAccessible(true);
+        long now=android.os.SystemClock.elapsedRealtime();
+        ((PlaybackClock)f.get(view)).update(true,position,now,1f,running,now,0);
     }
 }
