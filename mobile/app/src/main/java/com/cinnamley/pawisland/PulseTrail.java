@@ -5,18 +5,15 @@ import android.graphics.*;
 /** Two tapered trails travel away from a bass hit inside each edge window. */
 final class PulseTrail {
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private long start=-1000,last=-1;
-    private float baseline,peak;
+    private final BeatHistory beats=new BeatHistory();
     void draw(Canvas c,int w,int h,float energy,long now,int tint){
-        if(last<0||now-last>400)baseline=0;
-        float rise=energy-baseline;
-        baseline+=(energy-baseline)*(1-(float)Math.exp(-Math.max(1,Math.min(140,now-last))/110.));
-        last=now;
-        if(rise>.075f&&energy>.13f&&now-start>=200){
-            start=now;peak=energy;
+        beats.sample(now,energy);
+        for(int k=beats.count-1;k>=0;k--){
+            float t=(now-beats.times[k])/560f;
+            if(t>=0&&t<1)drawHit(c,w,h,beats.levels[k],t,tint);
         }
-        float t=(now-start)/560f;
-        if(t>=1||t<0)return;
+    }
+    private void drawHit(Canvas c,int w,int h,float peak,float t,int tint){
         float fade=peak*(1-t)*(1-t);
         pen.setStrokeCap(Paint.Cap.ROUND);
         for(int direction=-1;direction<=1;direction+=2){

@@ -33,6 +33,8 @@ final class IslandView extends FrameLayout {
                 status==android.os.BatteryManager.BATTERY_STATUS_CHARGING,
                 status==android.os.BatteryManager.BATTERY_STATUS_FULL);
             invalidate();
+            if(event==DeviceState.PLUG&&allowCard()&&motion()&&Vfx.enabled(settings,Vfx.CHARGE))
+                IslandService.chargePulse();
             if(event==DeviceState.NONE||!settings.getBoolean("powerBanner",true)||!allowCard())return;
             String title=event==DeviceState.UNPLUG?"Đã rút sạc":device.label();
             appCard=false;
@@ -81,6 +83,14 @@ final class IslandView extends FrameLayout {
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Path outline=new Path(),triangle=new Path();
     private final SoundScene scene=new SoundScene();
+    private final AlbumColors album=new AlbumColors();
+    private final Vfx vfx=new Vfx();
+    private final VfxPainter rim=new VfxPainter();
+    private long albumColors;
+    private float leftLight,rightLight,pan;
+    private boolean stereoLive;
+    int primary(){return scene.first();}
+    int secondary(){return scene.second();}
     private final Halo halo=new Halo();
     private final SharedPreferences placement;
     private CameraDock dock;
@@ -100,7 +110,8 @@ final class IslandView extends FrameLayout {
     private boolean open,paused,dead,playing,dance,stars,pill;
     private float panelWidth,panelHeight,scale=1,rate,rotation;
     private long actions;
-    private long lastFrame,position=-1,duration,anchor;
+    private long lastFrame,position=-1,duration;
+    private final PlaybackClock playback=new PlaybackClock();
     private String title="",artist="",key="",clock="",timer="",caption="";
     private MediaController controller;
     private Bitmap art;
@@ -110,6 +121,13 @@ final class IslandView extends FrameLayout {
     private int[] palette;
     private int speed,washColor,filter,strength;
     private boolean reduced,waveEnabled;
+    private boolean waterEnabled;
+    private final WaterSurface water=new WaterSurface();
+    private void drawWave(Canvas canvas,float x,float y,float width,float half){
+        if(!waveEnabled||!motion())return;
+        if(waterEnabled)water.island(canvas,x,y,width,half,scene.first(),scene.second());
+        else scene.wave.draw(canvas,x,y,width,half,scene);
+    }
     private int waveSpace(){return waveEnabled&&!reduced?46:0;}
     private int sung=-1;
     private boolean motion(){return !reduced&&android.animation.ValueAnimator.areAnimatorsEnabled();}
@@ -142,9 +160,11 @@ final class IslandView extends FrameLayout {
         reduced=settings.getBoolean("reduced",false);
         glow=settings.getInt("glow",100);
         readBackground();
-        scene.configure(filter,accent);
+        vfx.read(settings);
+        scene.configure(filter,accent,Vfx.enabled(settings,Vfx.ALBUM)?albumColors:0);
         pet.useLayered=settings.getInt("skin",0)==1;
         scene.dance=dance;
+        waterEnabled=settings.getBoolean("water",true);
         scene.wave.style=settings.getInt("waveStyle",0);
         waveEnabled=placement.getBoolean("spectrum",false);
         speed=settings.getInt("speed",100);pill=settings.getBoolean("pill",true);
@@ -411,22 +431,36 @@ final class IslandView extends FrameLayout {
                 boolean running=state!=null&&state.getState()==PlaybackState.STATE_PLAYING;
                 Bitmap cover=meta==null?null:meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
                 if(cover==null&&meta!=null)cover=meta.getBitmap(MediaMetadata.METADATA_KEY_ART);
+                if(cover==null&&meta!=null)cover=meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
                 final Bitmap bitmap=cover;
+                long colors=Vfx.enabled(settings,Vfx.ALBUM)?album.extract(cover):0;
                 String time=android.text.format.DateFormat.format("HH:mm",System.currentTimeMillis()).toString();
                 post(()->{
                     if(dead||paused||getVisibility()!=VISIBLE)return;
+                    boolean reset=!id.equals(key)||controller==null||mc==null||
+                        !mc.getSessionToken().equals(controller.getSessionToken());
+                    float incoming=state==null?1:state.getPlaybackSpeed();
+                    boolean previouslyUnknown=position<0;
+                    if(!playback.update(reset,pos,stamp,incoming,running,SystemClock.elapsedRealtime(),len)){
+                        if(running!=playing)return;
+                    }else{
+                        position=pos;rate=incoming;
+                    }
                     watch(mc);
                     long controls=state==null?0:state.getActions();
-                    boolean changed=!name.equals(title)||!by.equals(artist)||controls!=actions||(position<0)!=(pos<0)||!id.equals(key)||running!=playing||duration!=len;
+                    boolean changed=!name.equals(title)||!by.equals(artist)||controls!=actions||previouslyUnknown!=(position<0)||!id.equals(key)||running!=playing||duration!=len;
                     if(!id.equals(key)){dragging=false;browse=-1;choosing=false;choicePage=0;}
+                    boolean newPalette=albumColors!=colors;
+                    albumColors=colors;
                     actions=controls;title=name;artist=by;controller=mc;art=bitmap;key=id;playing=running;
-                    duration=len;anchor=stamp;position=pos;rate=state==null?1:state.getPlaybackSpeed();
+                    duration=len;
                     if(dateView!=null&&!clock.equals(time))text(dateView,dayLabel());
                     timer=focus.label();clock=time;
                     if(page==FOCUS||!motion())invalidate();
                     int oldTransparency=transparency,oldTheme=theme,oldSpeed=speed,oldFilter=filter,oldStrength=strength;
                     boolean oldWave=waveEnabled,oldPill=pill,oldDance=dance,oldStars=stars,oldReduced=reduced;
                     prefs();
+                    if(newPalette){invalidate();if(!preview)IslandService.syncEffects();}
                     int oldShift=lyrics.shift;
                     lyrics.update(key,title,artist,duration);
                     if(shiftView!=null&&oldShift!=lyrics.shift)text(shiftView,shiftLabel());
@@ -449,7 +483,7 @@ final class IslandView extends FrameLayout {
         rebuild();
     }
     private long current(){
-        return Playhead.at(position,anchor,rate,playing,duration,SystemClock.elapsedRealtime());
+        return playback.read(SystemClock.elapsedRealtime(),duration);
     }
     String timingStatus(){
         if(title.isEmpty())return "Đang chờ phiên phát nhạc hoặc video";
@@ -462,7 +496,7 @@ final class IslandView extends FrameLayout {
         if(Media.supports(controller,PlaybackState.ACTION_SEEK_TO)){
             long target=Math.max(0,duration>0?Math.min(ms,duration):ms);
             controller.getTransportControls().seekTo(target);
-            position=target;anchor=SystemClock.elapsedRealtime();browse=-1;syncText();
+            position=target;playback.seek(target,SystemClock.elapsedRealtime());browse=-1;syncText();
         }
     }
     static boolean isA56(){
@@ -1139,6 +1173,8 @@ final class IslandView extends FrameLayout {
         float cx=panelWidth*.5f,amount=opening(now);
         c.save();c.translate(left,0);c.scale(scale,scale);
         halo.lens(c,dock,cx,amount,scene,mini,backing);
+        float radius=dock.radius+4;
+        aura(c,cx-radius,dock.cy-radius,radius*2,radius*2,radius,now);
         if(mini&&amount>.01f){
             float top=dock.upper+1;
             c.save();
@@ -1148,6 +1184,7 @@ final class IslandView extends FrameLayout {
             int half=miniHalf();
             c.drawRoundRect(-half,0,half,36,18,18,paint);
             if(transparency<100)halo.border(c,-half,0,2*half,36,18,true);
+            aura(c,-half,0,half*2,36,18,now);
             if(idleMini()){
                 scene.clockLight(c,0,18,40,20);
                 c.drawText(clock,0,24,miniClock);
@@ -1182,6 +1219,9 @@ final class IslandView extends FrameLayout {
         halo.maskLens(c,dock,cx);
         c.restore();
     }
+    private void aura(Canvas c,float x,float y,float w,float h,float round,long now){
+        rim.aura(c,x,y,w,h,round,scene.first(),scene.second(),vfx,leftLight,rightLight,pan,stereoLive,now);
+    }
     private IslandGlitch tear;
     @Override public void draw(Canvas c){
         if(!preview&&!dead&&!paused&&android.os.Build.VERSION.SDK_INT>=29
@@ -1212,6 +1252,26 @@ final class IslandView extends FrameLayout {
         boolean animate=motion();
         if(!waveEnabled||data!=null&&!data.fresh(elapsed))data=null;
         scene.update(data,elapsed,dt,strength/100f,animate,glow);
+        GlitchMotion stereo=animate&&!preview?IslandService.glitchFrame():null;
+        stereoLive=stereo!=null;
+        leftLight=stereoLive?stereo.glow(0):scene.light;
+        rightLight=stereoLive?stereo.glow(1):scene.light;
+        float target=stereoLive?stereo.pan:0;
+        pan+=(target-pan)*(1-(float)Math.exp(-dt*vfx.flow.speed*16));
+        if(stereoLive)scene.light=Math.max(leftLight,rightLight);
+        if(animate&&waveEnabled&&waterEnabled){
+            float bass=stereoLive?scene.light:scene.bass;
+            float voice=scene.voice,air=scene.air;
+            if(stereoLive&&android.os.Build.VERSION.SDK_INT>=29){
+                StereoBass.Levels pair=StereoService.latest;
+                if(pair!=null){
+                    float gain=strength*glow/10000f;
+                    voice=Math.max(pair.midL,pair.midR)*pair.fade(elapsed)*gain;
+                    air=Math.max(pair.highL,pair.highR)*pair.fade(elapsed)*gain;
+                }
+            }
+            water.field.advance(elapsed,bass,voice,air,pan,1,bass,1);
+        }
         halo.step(scene,dt,glow,animate);
         if(atCamera()){
             drawCamera(c,dt,now,animate);
@@ -1244,12 +1304,12 @@ final class IslandView extends FrameLayout {
         }
         if(open&&page==MUSIC&&!player){
             scene.clockLight(c,290,93,116,48);
-            if(waveEnabled&&!reduced)scene.wave.draw(c,199,30,120,17,scene);
+            if(waveEnabled&&!reduced)drawWave(c,199,30,120,17);
         }
         if(showBattery&&open&&page==MUSIC)badge.draw(c,device,updateShown?126:player?105:28,30,1.02f,accent,now,animate);
         if(player){
             scene.clockLight(c,66,30,53,25);
-            if(waveSpace()>0)scene.wave.draw(c,28,231,404,19,scene);
+            if(waveSpace()>0)drawWave(c,28,231,404,19);
             scene.vinyl(c);
             paint.setColor(0xff08090e);c.drawCircle(90,141,73,paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(.7f);paint.setColor(0x36ffffff);
@@ -1279,9 +1339,9 @@ final class IslandView extends FrameLayout {
         }else if(!open){
             scene.clockLight(c,110,23,45,21);
             if(showBattery&&device.percent>=0){
-                scene.wave.draw(c,144,23,35,12,scene);
+                drawWave(c,144,23,35,12);
                 badge.draw(c,device,188,23,.90f,accent,now,animate);
-            }else scene.wave.draw(c,149,23,100,16,scene);
+            }else drawWave(c,149,23,100,16);
             paint.setColor(MUTED);paint.setStrokeWidth(1.6f);
             c.drawLine(261,21,266,26,paint);c.drawLine(266,26,271,21,paint);
         }
@@ -1289,7 +1349,8 @@ final class IslandView extends FrameLayout {
             pet.draw(c,open?petLeft():12,h,open?petSize():52,animate?dt:0,now,scene,speed/100f);
         if(animate&&(!open||petSize()>0))halo.sparks(c,now);
         if((!open||player)&&transparency<100)halo.border(c,0,0,w,h,r,!open);
+        aura(c,0,0,w,h,r,now);
         c.restore();
-        if(animate&&isShown()&&(!open||petSize()>0))postInvalidateOnAnimation();
+        if(animate&&isShown()&&(!open||petSize()>0||(vfx.aura.on||waterEnabled)&&waveEnabled))postInvalidateOnAnimation();
     }
 }

@@ -15,8 +15,15 @@ final class ScreenGlitch {
         strip.getDisplay().getRealSize(screen);
         strip.getLocationOnScreen(xy);
         dest.set(-xy[0],-xy[1],screen.x-xy[0],screen.y-xy[1]);
-        int w=strip.getWidth(),h=strip.getHeight();
-        int layers=3+(int)(power*5);
+        slices(c,strip.getWidth(),strip.getHeight(),motion,side,frame);
+    }
+    void preview(Canvas c,int w,int h,GlitchMotion motion,int side,Bitmap frame){
+        dest.set(side==0?0:-w,0,side==0?w*2:w,h);
+        slices(c,w,h,motion,side,frame);
+    }
+    private void slices(Canvas c,int w,int h,GlitchMotion motion,int side,Bitmap frame){
+        float power=motion.strength(side);
+        int layers=8;
         c.save();
         c.clipRect(0,0,w,h);
         for(int i=0;i<layers;i++){
@@ -25,12 +32,16 @@ final class ScreenGlitch {
             int length=Math.round(w*(.64f+.36f*motion.lane(side,20+i)));
             int x=side==0?0:w-length;
             int shift=motion.offsetPx(side,i,w);
-            // Move the complete strip as a unit, with one integer offset for every channel.
-            c.save();
-            c.clipRect(x,y,x+length,y+thick);
-            c.translate(shift,0);
-            c.drawBitmap(frame,null,dest,paint);
-            c.restore();
+            int pieces=motion.pieces(side);
+            for(int j=0;j<pieces;j++){
+                int dx=Math.round(shift*motion.fragment(side,i,j));
+                if(dx==0)continue;
+                c.save();
+                c.clipRect(x+length*j/pieces,y,x+length*(j+1)/pieces,y+thick);
+                c.translate(dx,0);
+                c.drawBitmap(frame,null,dest,paint);
+                c.restore();
+            }
         }
         c.restore();
     }

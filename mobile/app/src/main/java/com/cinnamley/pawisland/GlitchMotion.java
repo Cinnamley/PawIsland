@@ -12,12 +12,24 @@ final class GlitchMotion {
         int distance=Math.max(1,Math.round(width*(.08f+.31f*lane(side,40+row))*power[side]));
         return side==0?-distance:distance;
     }
+    private Vfx.Effect shatter;
+    void configure(Vfx config){shatter=config.shatter;}
+    boolean fragments(){return shatter!=null&&shatter.on&&shatter.gain>0;}
+    int pieces(int side){return fragments()&&power[side]>0?3:1;}
+    float fragment(int side,int row,int piece){
+        if(!fragments())return 1;
+        float variation=.32f+.68f*lane(side,96+row*3+piece);
+        return Math.min(1,variation*shatter.width*shatter.gain*(float)Math.pow(power[side],1/shatter.sense-1));
+    }
     private final long[] onset={-1000,-1000};
-    private final float[] light=new float[2],power=new float[2];
+    private final float[] initial=new float[2],light=new float[2],power=new float[2];
+    float pan;
     private long last=-1;
     static float level(float sample,float gain){
         return Math.max(0,Math.min(1,sample*gain));
     }
+    private int period(){return fragments()?Math.round(175/shatter.speed):145;}
+    void reset(){last=-1;light[0]=light[1]=power[0]=power[1]=0;}
     void update(long now,float left,float right,float gain,int threshold){
         float gate=Math.max(0,Math.min(100,threshold))/100f;
         for(int i=0;i<2;i++){
@@ -25,10 +37,13 @@ final class GlitchMotion {
             if(v<=gate){
                 power[i]=0;
             }else{
-                if(last<0||now-last>250||now<last||light[i]<=gate||now-onset[i]>=145)onset[i]=now;
+                if(last<0||now<last||light[i]<=gate){
+                    onset[i]=now;
+                    initial[i]=.23f+.77f*(float)Math.sqrt((v-gate)/(1-gate));
+                }
                 float over=(v-gate)/(1-gate);
-                float hit=1f-Math.min(1,(now-onset[i])/145f);
-                power[i]=(.23f+.77f*(float)Math.sqrt(over))*(.64f+.36f*hit);
+                float hit=1f-Math.min(1,(now-onset[i])/(float)period());
+                power[i]=fragments()?initial[i]*hit*hit:(.23f+.77f*(float)Math.sqrt(over))*(.64f+.36f*hit);
             }
             light[i]=v;
         }

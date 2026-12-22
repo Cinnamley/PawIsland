@@ -26,6 +26,14 @@ public class StereoBassTest {
         assertTrue(f.value(f.time,true)==f.right&&f.value(f.time,false)==0);
         assertTrue(f.value(f.time+180,true)==0);
     }
+    @Test public void stereoPanFollowsMidAndTrebleWithoutFalseBass(){
+        StereoBass.Levels left=play(new StereoBass(),1000,1,0);
+        StereoBass.Levels right=play(new StereoBass(),7000,0,1);
+        assertTrue(left.pan()<-.98f&&left.midL>left.highL&&left.left<.3f);
+        assertTrue(right.pan()>.98f&&right.highR>right.midR&&right.right<.05f);
+        assertTrue(right.band(right.time+180,true,2)==0);
+        assertTrue(play(new StereoBass(),1000,.5,.5).pan()==0);
+    }
     @Test public void balance(){
         StereoBass.Levels f=play(new StereoBass(),80,.4,.4);
         assertTrue(f.left==f.right&&f.left>0);

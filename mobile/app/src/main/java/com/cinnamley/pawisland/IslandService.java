@@ -41,8 +41,14 @@ public final class IslandService extends Service {
         if(current==null||current.edges==null||!current.interactive||hidden())return null;
         return current.edges.sample(SystemClock.elapsedRealtime());
     }
+    static void chargePulse(){
+        if(acceptingNotices()&&current.edges!=null)current.edges.charge();
+    }
     static void syncEffects(){
-        if(current!=null&&current.edges!=null)current.edges.sync(current.interactive&&!hidden());
+        if(current!=null&&current.edges!=null){
+            current.edges.palette(current.island.primary(),current.island.secondary());
+            current.edges.sync(current.interactive&&!hidden());
+        }
     }
     static void alignCamera(){
         if(current!=null&&current.island!=null)current.island.alignCamera();
@@ -74,7 +80,7 @@ public final class IslandService extends Service {
             if(interactive&&!ambientActive()&&Updates.enabled(IslandService.this))Updates.check(IslandService.this,false);
             if(island!=null&&((interactive&&!ambientActive())||SleepTimer.armed()))island.refresh();
             if(spectrum!=null)spectrum.sync();
-            if(edges!=null)edges.sync(interactive&&!hidden());
+            if(edges!=null){edges.palette(island.primary(),island.secondary());edges.sync(interactive&&!hidden());}
             if(interactive&&!hidden()&&island!=null&&Build.VERSION.SDK_INT>=29&&StereoService.active)
                 island.postInvalidateOnAnimation();
             long delay=interactive&&!ambientActive()?500:10000;
@@ -116,7 +122,7 @@ public final class IslandService extends Service {
             else registerReceiver(display,screenEvents);
             registered=true;interactive=getSystemService(PowerManager.class).isInteractive();
             current=this;visibility();
-            edges=new EdgeLights(this);
+            edges=new EdgeLights(this);edges.palette(island.primary(),island.secondary());
             spectrum=new OutputSpectrum(this,()->{
                 if(current!=this||!interactive||hidden())return;
                 edges.sync(true);

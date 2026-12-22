@@ -17,6 +17,7 @@ final class SoundScene {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path ribbon=new Path();
     final Wave2D wave=new Wave2D();
+    private long palette;
     private int filter=-1,first,second,theme;
     private float t;
     float kick,bass,voice,air,side,light;
@@ -28,10 +29,14 @@ final class SoundScene {
     int first(){return first;}
     int second(){return second;}
     void configure(int choice,int accent){
-        if(choice==filter&&theme==accent)return;
+        configure(choice,accent,0);
+    }
+    void configure(int choice,int accent,long colors){
+        if(choice==filter&&theme==accent&&palette==colors)return;
+        palette=colors;
         filter=choice;theme=accent;
-        first=primary(choice,accent);
-        second=secondary(choice,accent);
+        first=colors==0?primary(choice,accent):(int)(colors>>>32);
+        second=colors==0?secondary(choice,accent):(int)colors;
         tone=choice==0?null:new ColorMatrixColorFilter(TONES[choice]);
         glow=new RadialGradient(0,0,1,first,first&0xffffff,Shader.TileMode.CLAMP);
         veil=new LinearGradient(0,0,0,130,second,second&0xffffff,Shader.TileMode.CLAMP);
