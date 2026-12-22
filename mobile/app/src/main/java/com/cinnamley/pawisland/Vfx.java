@@ -57,8 +57,10 @@ final class Vfx {
     }
     final Effect flow=new Effect(FLOW),shatter=new Effect(SHATTER),aura=new Effect(AURA),
         shock=new Effect(SHOCK),bands=new Effect(BANDS),dust=new Effect(DUST);
+    boolean refraction=true;
     float waterGain=1.6f;
     void read(SharedPreferences prefs){
+        refraction=prefs.getBoolean("refraction",true);
         waterGain=prefs.getInt("waterGain",160)*.01f;
         flow.read(prefs,true);shatter.read(prefs,true);aura.read(prefs,true);
         shock.read(prefs,true);bands.read(prefs,false);dust.read(prefs,false);

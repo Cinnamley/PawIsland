@@ -12,7 +12,9 @@ final class WaterSurface {
         p.setStyle(size==0?Paint.Style.FILL:Paint.Style.STROKE);
         p.setStrokeWidth(size);
     }
-    private static float heightAt(float value){
+    boolean refraction=true;
+    private final Path caustic=new Path();
+    static float heightAt(float value){
         return value*1.75f/(1+.75f*Math.abs(value));
     }
     void draw(Canvas c,float width,float depth,int first,int second,float opacity){
@@ -29,6 +31,24 @@ final class WaterSurface {
         }
         body.set(line);body.lineTo(width,depth);body.lineTo(0,depth);body.close();
         ink(second,opacity*.26f,0);c.drawPath(body,p);
+        if(refraction&&field.energy>0&&dx>0){
+            caustic.rewind();
+            float prev=0;
+            for(int i=0;i<=WaterField.END;i++){
+                float slope=(heightAt(h[Math.min(i+1,WaterField.END)])-heightAt(h[Math.max(i-1,0)]))*amp/(2*dx);
+                float crest=heightAt(h[i]),surface=-amp*crest;
+                float bend=WaterOptics.offset(slope,depth-surface);
+                float x=i*dx+bend,y=surface+(depth-surface)*.55f;
+                if(i==0)caustic.moveTo(x,y);else caustic.lineTo(x,y);
+                if(prev-bend>dx*.08f&&crest>.025f){
+                    ink(0xffecffff,opacity*Math.min(.85f,(prev-bend)/dx),weight*.82f);
+                    c.drawLine(i*dx,surface,x,y,p);
+                }
+                prev=bend;
+            }
+            ink(second,opacity*.34f*field.energy,weight*2.8f);c.drawPath(caustic,p);
+            ink(0xffdcffff,opacity*.81f*field.energy,weight*.75f);c.drawPath(caustic,p);
+        }
         ink(first,opacity*.22f,weight*4);c.drawPath(line,p);
         ink(first,opacity*.94f,weight*1.45f);c.drawPath(line,p);
         ink(0xffeeffff,opacity,weight);c.drawPath(glints,p);

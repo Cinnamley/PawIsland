@@ -368,7 +368,12 @@ public final class MainActivity extends Activity {
     }
     private void effectsPanel(LinearLayout root){
         vfxPanel(root);
-        LinearLayout panel=group(root,"Âm thanh");
+        LinearLayout panel=group(root,"Tag dưới màn hình");
+        preference(panel,"bottomLyrics","Lời ở đáy","Theo từng từ nếu có mốc thời gian. Hiện tên bài khi chưa có lời.",true);
+        preference(panel,"bottomWater","Sóng đáy theo bass","Bật Sóng nhạc hoặc Glitch 2 để nhận nhịp.",true);
+        preference(panel,"refraction","Khúc xạ ánh sáng","Bẻ ánh sáng theo mặt sóng. Glitch 2 còn làm lệch ảnh trong dải nước ở đáy.",true);
+        preference(panel,"bottomAuto","Ẩn khi toàn màn hình","Tự ẩn khi Android báo cả hai thanh hệ thống đã ẩn.",true);
+        panel=group(root,"Âm thanh");
         spectrum=option(panel,"Sóng nhạc","Wave 2D cần quyền micrô để đọc âm thanh đầu ra. Không lưu bản ghi.",
             placement.getBoolean("spectrum",false)&&hasAudio());
         spectrum.setOnCheckedChangeListener((button,on)->{

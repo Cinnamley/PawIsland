@@ -50,6 +50,7 @@ final class VfxPainter {
                 +(cfg.dust.on?cfg.dust.width:0))/active;
             float speed=((cfg.shock.on?cfg.shock.speed:0)+(cfg.bands.on?cfg.bands.speed:0)
                 +(cfg.dust.on?cfg.dust.speed:0))/active;
+            water.refraction=cfg.refraction;
             water.field.sensitivity=cfg.waterGain;
             water.field.advance(now,lows,stereo?direction:0,speed,spray,cfg.dust.width);
             float depth=w*Math.min(.49f,.445f*width);

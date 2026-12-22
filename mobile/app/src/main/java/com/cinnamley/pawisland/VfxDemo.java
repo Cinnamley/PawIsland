@@ -10,7 +10,8 @@ final class VfxDemo extends View {
     private final SharedPreferences settings;
     private final IslandView preview;
     private final Vfx config=new Vfx();
-    private final WaterSurface water=new WaterSurface();
+    private final WaterSurface water=new WaterSurface(),bottom=new WaterSurface();
+    private boolean showWords,showWater;
     private final VfxPainter rim=new VfxPainter();
     private final EdgeRenderer[] sides={new EdgeRenderer(),new EdgeRenderer()};
     private final ScreenGlitch tear=new ScreenGlitch();
@@ -51,6 +52,9 @@ final class VfxDemo extends View {
     }
     void update(){
         config.read(settings);
+        water.refraction=bottom.refraction=config.refraction;
+        showWords=focus<0&&settings.getBoolean("bottomLyrics",true);
+        showWater=focus<0&&settings.getBoolean("bottomWater",true);
         if(focus>=0){
             config.flow.on=focus==Vfx.FLOW;config.shatter.on=focus==Vfx.SHATTER;
             config.aura.on=focus==Vfx.AURA;config.shock.on=focus==Vfx.SHOCK;
@@ -124,6 +128,18 @@ final class VfxDemo extends View {
                 mode==0&&charging&&gain>0?(t+1980)%4600/960f:-1,trails,right?rightLow:left,direction);
             if(showTear&&motion.strength(i)>0)tear.preview(c,strip,h,motion,i,texture);
             c.restore();c.restore();
+        }
+        if(showWater){
+            bottom.field.sensitivity=config.waterGain;
+            bottom.field.advance(now,Math.max(left,rightLow),0,1,0,1);
+            c.save();c.translate(0,h-13*d);
+            bottom.draw(c,w,13*d,a,b,(float)Math.sqrt(bottom.field.energy));c.restore();
+        }
+        if(showWords){
+            pen.setColor(0xcc060a10);
+            c.drawRoundRect(w/2f-84*d,h-67*d,w/2f+84*d,h-29*d,19*d,19*d,pen);
+            pen.setColor(0xffe5fff8);pen.setTextSize(16*d);
+            c.drawText("Lời bài hát",w/2f,h-43*d,pen);
         }
         c.translate(w/2f,6*d);c.scale(d,d);
         pen.setColor(0xff010307);

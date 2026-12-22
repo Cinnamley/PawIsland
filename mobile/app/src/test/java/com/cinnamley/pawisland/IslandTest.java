@@ -156,6 +156,26 @@ public class IslandTest {
         MotionEvent e=MotionEvent.obtain(t,t,action,x*v.getWidth(),y*v.getHeight(),0);
         v.dispatchTouchEvent(e);e.recycle();
     }
+    @Test public void dockUsesSameLyricsAndFallsBackToSong()throws Exception{
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        IslandView v=new IslandView(a,true,null);
+        a.setContentView(v);
+        try{
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            field(v,"title","PawIsland");field(v,"position",2000L);
+            field(v,"duration",36000L);field(v,"playing",true);
+            var f=IslandView.class.getDeclaredField("lyrics");f.setAccessible(true);
+            TrackLyrics lyrics=(TrackLyrics)f.get(v);
+            KaraokeText text=new KaraokeText(a,0xffffffff,4,true);
+            lyrics.lines=Lrc.parse("[00:01]Một\n[00:04]Hai\n[00:07]Ba");
+            v.bindDock(text);assertEquals("Một",text.getText().toString());
+            field(v,"position",5000L);v.bindDock(text);
+            assertEquals("Hai",text.getText().toString());
+            lyrics.plain=true;v.bindDock(text);
+            assertEquals("PawIsland",text.getText().toString());
+            field(v,"playing",false);assertFalse(v.dockPlaying());
+        }finally{v.destroy();}
+    }
     @Test public void manualReadingStaysOnChosenLine()throws Exception{
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         IslandView v=new IslandView(a,true,null);

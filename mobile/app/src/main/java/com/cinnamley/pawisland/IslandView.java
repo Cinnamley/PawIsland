@@ -160,7 +160,7 @@ final class IslandView extends FrameLayout {
         reduced=settings.getBoolean("reduced",false);
         glow=settings.getInt("glow",100);
         readBackground();
-        vfx.read(settings);
+        vfx.read(settings);water.refraction=vfx.refraction;
         scene.configure(filter,accent,Vfx.enabled(settings,Vfx.ALBUM)?albumColors:0);
         pet.useLayered=settings.getInt("skin",0)==1;
         scene.dance=dance;
@@ -329,7 +329,28 @@ final class IslandView extends FrameLayout {
         }
         return super.dispatchTouchEvent(e)||(open&&headerTouch);
     }
+    private boolean dockOwnsCaption;
+    boolean dockPlaying(){return !dead&&!paused&&playing&&!title.isEmpty();}
+    void dockCaption(boolean owns){
+        if(dockOwnsCaption==owns)return;
+        dockOwnsCaption=owns;
+        post(()->{if(!dead&&!paused&&!open)rebuild();});
+    }
+    private Lrc.Line dockCue(long pos){
+        if(pos<0||lyrics.plain||(duration>0&&pos>=duration))return null;
+        long time=pos+lyrics.shift;
+        int i=Lrc.displayIndex(lyrics.lines,time);
+        return i>=0&&Lrc.visible(lyrics.lines.get(i),time)?lyrics.lines.get(i):null;
+    }
+    void bindDock(KaraokeText label){
+        long pos=current();
+        Lrc.Line cue=dockCue(pos);
+        String value=cue==null?title:cue.text;
+        if(!android.text.TextUtils.equals(label.getText(),value))label.setText(value);
+        label.highlight(cue,pos+lyrics.shift);
+    }
     private boolean showPill(){
+        if(dockOwnsCaption)return false;
         long pos=current();
         if(!pill||!playing||lyrics.plain||pos<0||duration>0&&pos>=duration)return false;
         int i=Lrc.displayIndex(lyrics.lines,pos+lyrics.shift);
