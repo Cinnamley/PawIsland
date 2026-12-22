@@ -16,6 +16,34 @@ public final class IslandService extends Service {
     static boolean running;
     private static boolean inSettings;
     private static IslandService current;
+    private static int ambientWindows;
+    static boolean ambientActive(){return ambientWindows>0;}
+    private static boolean hidden(){return inSettings||ambientActive();}
+    static void ambientVisible(Context context,boolean visible){
+        ambientWindows=Math.max(0,ambientWindows+(visible?1:-1));
+        if(visible&&Build.VERSION.SDK_INT>=29&&StereoService.active)
+            context.stopService(new Intent(context,StereoService.class));
+        if(current==null)return;
+        current.visibility();
+        current.handler.removeCallbacks(current.tick);
+        current.handler.post(current.tick);
+    }
+    static boolean acceptingNotices(){
+        return current!=null&&current.interactive&&!hidden()&&current.island!=null;
+    }
+    static void reportNotice(String pkg,int count){
+        if(acceptingNotices())current.island.appNotice(pkg,count);
+    }
+    static void hideNotice(){
+        if(current!=null&&current.island!=null)current.island.dismissCard();
+    }
+    static GlitchMotion glitchFrame(){
+        if(current==null||current.edges==null||!current.interactive||hidden())return null;
+        return current.edges.sample(SystemClock.elapsedRealtime());
+    }
+    static void syncEffects(){
+        if(current!=null&&current.edges!=null)current.edges.sync(current.interactive&&!hidden());
+    }
     static void alignCamera(){
         if(current!=null&&current.island!=null)current.island.alignCamera();
     }
@@ -26,7 +54,7 @@ public final class IslandService extends Service {
     private boolean interactive,registered;
     private void visibility(){
         if(island==null)return;
-        if(!interactive||inSettings){
+        if(!interactive||hidden()){
             island.onPause();island.setVisibility(View.GONE);
             if(edges!=null)edges.close();
         }else{
@@ -43,11 +71,13 @@ public final class IslandService extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!Settings.canDrawOverlays(IslandService.this)) { stopSelf(); return; }
-            if(interactive&&Updates.enabled(IslandService.this))Updates.check(IslandService.this,false);
-            if(island!=null&&(interactive||SleepTimer.armed()))island.refresh();
+            if(interactive&&!ambientActive()&&Updates.enabled(IslandService.this))Updates.check(IslandService.this,false);
+            if(island!=null&&((interactive&&!ambientActive())||SleepTimer.armed()))island.refresh();
             if(spectrum!=null)spectrum.sync();
-            if(edges!=null)edges.sync(interactive&&!inSettings);
-            long delay=interactive?500:10000;
+            if(edges!=null)edges.sync(interactive&&!hidden());
+            if(interactive&&!hidden()&&island!=null&&Build.VERSION.SDK_INT>=29&&StereoService.active)
+                island.postInvalidateOnAnimation();
+            long delay=interactive&&!ambientActive()?500:10000;
             if(SleepTimer.armed())delay=Math.min(delay,Math.max(100,SleepTimer.left()));
             handler.postDelayed(this,delay);
         }
@@ -88,7 +118,7 @@ public final class IslandService extends Service {
             current=this;visibility();
             edges=new EdgeLights(this);
             spectrum=new OutputSpectrum(this,()->{
-                if(current!=this||!interactive||inSettings)return;
+                if(current!=this||!interactive||hidden())return;
                 edges.sync(true);
                 island.postInvalidateOnAnimation();
             });
@@ -113,6 +143,7 @@ public final class IslandService extends Service {
         handler.removeCallbacksAndMessages(null);
         if(registered)unregisterReceiver(display);
         if(current==this){current=null;Ambient.endSession();SleepTimer.cancel();}
+        if(Build.VERSION.SDK_INT>=29)stopService(new Intent(this,StereoService.class));
         if(edges!=null)edges.close();
         if(spectrum!=null)spectrum.close();
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }

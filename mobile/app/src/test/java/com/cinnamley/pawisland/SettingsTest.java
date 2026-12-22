@@ -52,7 +52,26 @@ public class SettingsTest {
             PetView.load(a.getAssets());
             View root=a.findViewById(android.R.id.content);
             SharedPreferences p=a.getSharedPreferences("placement",0),ui=a.getSharedPreferences("island",0);
+            var preview=MainActivity.class.getDeclaredField("preview");preview.setAccessible(true);
+            var battery=IslandView.class.getDeclaredField("device");battery.setAccessible(true);
+            ((DeviceState)battery.get(preview.get(a))).update(82,100,true,true,false);
             capture(root,"position");
+            tap(root,"Hiệu ứng");capture(root,"effects");
+            assertNull(find(root,"Thông báo ứng dụng"));
+            assertNotNull(find(root,"Ngưỡng glitch"));
+            tap(root,"Thiết bị");tap(root,"Xem thử thông báo");capture(root,"device");
+            assertNull(find(root,"Sóng nhạc"));
+            assertNotNull(find(root,"Thông báo mẫu"));
+            tap(root,"Tùy chỉnh AOD");
+            var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            View options=dialog.getWindow().getDecorView();
+            capture(options,"aod-options");
+            assertTrue(find(options,"30 phút").isSelected());
+            tap(options,"5 phút");tap(options,"Rất mờ");
+            assertEquals(0,ui.getInt("aodTimer",-1));
+            assertEquals(0,ui.getInt("aodLight",-1));
+            dialog.dismiss();idle();
+            tap(root,"Vị trí");
             assertNull(find(root,"Vị trí ngang"));
             tap(root,"Giảm Độ cao vòng sáng");assertEquals(-1,p.getInt("lensTrim",0));
             tap(root,"Tăng Bán kính camera");assertEquals(1,p.getInt("lensSize",0));
@@ -99,8 +118,8 @@ public class SettingsTest {
         try{
             View root=controller.get().findViewById(android.R.id.content);
             capture(root,"narrow");
-            for(String tab:new String[]{"Vị trí","Nhạc & lời","Giao diện"}){
-                tap(root,tab);View item=find(root,tab);
+            for(String tab:new String[]{"Vị trí","Nhạc & lời","Hiệu ứng","Thiết bị","Giao diện"}){
+                tap(root,tab);capture(root,"tab-"+tab);View item=find(root,tab);
                 assertTrue(item.getWidth()>0&&item.getHeight()>=Ui.dp(root.getContext(),48));
                 assertEquals(1,((TextView)item).getLineCount());
             }

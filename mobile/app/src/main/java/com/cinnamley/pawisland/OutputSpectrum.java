@@ -40,7 +40,7 @@ final class OutputSpectrum {
         if(closed)return;
         boolean enabled=context.getSharedPreferences("placement",0).getBoolean("spectrum",false)
             && context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED
-            && power.isInteractive();
+            && power.isInteractive()&&!IslandService.ambientActive();
         // Wake on playback start. The service tick remains a fallback for OEMs
         // that suppress playback callbacks or change routes mid-song.
         if(enabled&&!listening){

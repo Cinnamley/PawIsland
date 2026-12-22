@@ -51,6 +51,9 @@ public class IslandTest {
         activity.setContentView(host);
         host.addView(view,new FrameLayout.LayoutParams(-1,600));
         try{
+            var battery=IslandView.class.getDeclaredField("device");
+            battery.setAccessible(true);
+            ((DeviceState)battery.get(view)).update(100,100,true,true,false);
             render(view,"music");
             android.content.SharedPreferences surface=activity.getSharedPreferences("island",0);
             surface.edit().putInt("transparency",100).apply();

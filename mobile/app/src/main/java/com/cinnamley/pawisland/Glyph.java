@@ -5,7 +5,7 @@ import android.graphics.drawable.Drawable;
 
 /** Shared line work for the floating window and settings, in a 24-unit box. */
 final class Glyph extends Drawable {
-    enum Mark { BACK, UP, DOWN, MORE, WORDS, CLOCK, RAIN, MIX, POWER, CAMERA, IMPORT, RESET, NOTE }
+    enum Mark { BACK, UP, DOWN, MORE, WORDS, CLOCK, RAIN, MIX, POWER, CAMERA, IMPORT, RESET, NOTE, PHONE, WAVE, PALETTE }
     private final Mark mark;
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     Glyph(Mark mark,int color,int size){
@@ -38,6 +38,16 @@ final class Glyph extends Drawable {
                 line(c,3,17,12,17);line(c,18,17,21,17);c.drawCircle(15,17,3,p);break;
             case POWER:
                 c.drawArc(3,3,21,21,-55,290,false,p);line(c,12,2,12,11);break;
+            case PHONE:
+                c.drawRoundRect(5,2,19,22,3,3,p);line(c,10,18.7f,14,18.7f);break;
+            case WAVE:
+                for(int i=0;i<5;i++){
+                    int h=new int[]{3,7,10,5,2}[i];line(c,4+i*4,12-h,4+i*4,12+h);
+                }break;
+            case PALETTE:
+                c.drawCircle(12,12,9,p);p.setStyle(Paint.Style.FILL);
+                c.drawCircle(8,10,1.6f,p);c.drawCircle(13,7.9f,1.6f,p);
+                c.drawCircle(16.5f,12,1.6f,p);c.drawCircle(10.2f,15.8f,2.3f,p);break;
             case CAMERA:
                 c.drawCircle(12,12,9,p);c.drawCircle(12,12,4,p);break;
             case IMPORT:

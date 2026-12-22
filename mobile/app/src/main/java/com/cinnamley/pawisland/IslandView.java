@@ -12,6 +12,62 @@ import java.util.*;
 import java.util.concurrent.*;
 
 final class IslandView extends FrameLayout {
+    private final DeviceState device=new DeviceState();
+    private final BatteryBadge badge=new BatteryBadge();
+    private boolean showBattery,watchingBattery,chargeRing,trails;
+    String batteryInfo(){
+        return device.percent<0?device.label():device.percent+"%  ·  "+device.label();
+    }
+    private String cardTitle,cardDetail;
+    private boolean appCard;
+    private android.graphics.drawable.Drawable cardIcon;
+    private long cardSince;
+    private int cardDuration,cardColor;
+    private final Runnable expireCard=this::dismissCard;
+    private final BroadcastReceiver batteryEvents=new BroadcastReceiver(){
+        @Override public void onReceive(Context context,Intent i){
+            int status=i.getIntExtra(android.os.BatteryManager.EXTRA_STATUS,-1);
+            int event=device.update(i.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL,-1),
+                i.getIntExtra(android.os.BatteryManager.EXTRA_SCALE,100),
+                i.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED,0)!=0,
+                status==android.os.BatteryManager.BATTERY_STATUS_CHARGING,
+                status==android.os.BatteryManager.BATTERY_STATUS_FULL);
+            invalidate();
+            if(event==DeviceState.NONE||!settings.getBoolean("powerBanner",true)||!allowCard())return;
+            String title=event==DeviceState.UNPLUG?"Đã rút sạc":device.label();
+            appCard=false;
+            showCard(title,"Pin thiết bị  ·  "+device.percent+"%",context.getDrawable(R.drawable.ic_paw),
+                event==DeviceState.LOW?0xffff8888:0xff70ffbe,3000);
+        }
+    };
+    private boolean allowCard(){
+        return !preview&&!open&&!dead&&!paused&&isShown()&&IslandService.acceptingNotices()
+            &&!getContext().getSystemService(android.app.KeyguardManager.class).isKeyguardLocked();
+    }
+    void appNotice(String pkg,int count){
+        if(!allowCard()||!settings.getBoolean("notices",false))return;
+        android.content.pm.PackageManager pm=getContext().getPackageManager();
+        String name=pkg;
+        android.graphics.drawable.Drawable icon=getContext().getDrawable(R.drawable.ic_paw);
+        try{
+            android.content.pm.ApplicationInfo app=pm.getApplicationInfo(pkg,0);
+            name=pm.getApplicationLabel(app).toString();icon=pm.getApplicationIcon(app);
+        }catch(android.content.pm.PackageManager.NameNotFoundException|RuntimeException ignored){}
+        appCard=true;
+        showCard(name,count==1?"Thông báo mới":count+" thông báo mới",icon,accent,4000);
+    }
+    private void showCard(String name,String detail,android.graphics.drawable.Drawable icon,int color,int duration){
+        removeCallbacks(expireCard);cardSince=SystemClock.uptimeMillis();cardDuration=duration;
+        cardTitle=name;cardDetail=detail;cardIcon=icon;cardColor=color;
+        postDelayed(expireCard,duration);rebuild();
+    }
+    private void clearCard(){
+        removeCallbacks(expireCard);cardTitle=null;cardDetail=null;cardIcon=null;
+    }
+    void dismissCard(){
+        if(cardTitle==null)return;
+        clearCard();if(!dead&&!paused)rebuild();
+    }
     private final boolean preview;
     private final Runnable close;
     private final SharedPreferences settings;
@@ -76,6 +132,9 @@ final class IslandView extends FrameLayout {
         prefs();dimensions();
     }
     private void prefs(){
+        trails=settings.getBoolean("trails",true);
+        chargeRing=settings.getBoolean("chargeRing",true);
+        showBattery=settings.getBoolean("showBattery",true);
         theme=settings.getInt("theme",3);palette=NightSky.COLORS[theme];accent=palette[0];
         stars=settings.getBoolean("stars",true);dance=settings.getBoolean("dance",true);
         filter=settings.getInt("filter",1);
@@ -94,9 +153,11 @@ final class IslandView extends FrameLayout {
     private void dimensions(){
         dock=OverlayWindow.camera(getContext(),placement);
         hasCaption=!open&&showPill();
+        int extra=cardTitle!=null&&!open?50:0;
         if(atCamera()){
-            panelWidth=dock.width(mini,hasCaption);
-            panelHeight=dock.height(mini,hasCaption);
+            panelWidth=dock.width(mini,hasCaption||extra>0);
+            if(mini&&showBattery)panelWidth=Math.max(panelWidth,Math.min(224,dock.width(true,true)));
+            panelHeight=dock.height(mini,hasCaption)+extra;
             return;
         }
         panelWidth=open?(page==MUSIC||page==FOCUS?460:484):294;
@@ -107,7 +168,7 @@ final class IslandView extends FrameLayout {
             case SPACE -> 412;
             case STYLE -> 366;
             default -> 322;
-        }:hasCaption?88:46;
+        }:(hasCaption?88:46)+extra;
     }
     private void scheduleFold(){
         removeCallbacks(foldLater);
@@ -266,6 +327,7 @@ final class IslandView extends FrameLayout {
         }else show(target,expand);
     }
     private void show(int target,boolean expand){
+        if(expand)clearCard();
         boolean fromDock=atCamera();
         clearMini();headerTouch=recordTouch=swiped=false;open=expand;page=target;browse=-1;choosing=false;rebuild();
         animate().cancel();
@@ -280,7 +342,14 @@ final class IslandView extends FrameLayout {
         if(dead)return;
         dimensions();resize();layoutPanel();
     }
-    @Override protected void onAttachedToWindow(){super.onAttachedToWindow();post(this::rebuild);}
+    @Override protected void onAttachedToWindow(){
+        super.onAttachedToWindow();
+        IntentFilter filter=new IntentFilter(Intent.ACTION_BATTERY_CHANGED);
+        if(android.os.Build.VERSION.SDK_INT>=33)getContext().registerReceiver(batteryEvents,filter,Context.RECEIVER_NOT_EXPORTED);
+        else getContext().registerReceiver(batteryEvents,filter);
+        watchingBattery=true;
+        post(this::rebuild);
+    }
     @Override protected void onSizeChanged(int w,int h,int ow,int oh){
         super.onSizeChanged(w,h,ow,oh);
         setPivotX(w/2f);
@@ -305,13 +374,17 @@ final class IslandView extends FrameLayout {
         if(next!=null)next.registerCallback(sessionEvents);
     }
     void onPause(){
-        paused=true;watch(null);
+        dismissCard();paused=true;watch(null);
         removeCallbacks(textTick);textPending=false;
     }
-    void onResume(){paused=false;invalidate();scheduleText();}
+    void onResume(){paused=false;prefs();post(this::rebuild);invalidate();scheduleText();}
     void destroy(){dead=true;removeCallbacks(textTick);animate().cancel();clearMini();watch(null);worker.shutdownNow();lyrics.destroy();}
     void refresh(){
         if(dead)return;
+        if(cardTitle!=null&&(!allowCard()||appCard&&(
+            !settings.getBoolean("notices",false)||
+            getContext().getSystemService(android.app.NotificationManager.class).getCurrentInterruptionFilter()
+                !=android.app.NotificationManager.INTERRUPTION_FILTER_ALL)))dismissCard();
         if((!preview||!IslandService.running)&&SleepTimer.armed()&&SleepTimer.left()==0){
             android.media.session.MediaSession.Token token=SleepTimer.expire();
             if(token!=null)worker.execute(()->SleepTimer.checkPlayer(media,token));
@@ -526,7 +599,7 @@ final class IslandView extends FrameLayout {
             if(updateShown)button("Cập nhật","Mở cập nhật",8,1,116,54,18,0,
                 ()->getContext().startActivity(Updates.intent(getContext())));
             if(!title.isEmpty()){
-                if(!updateShown)clockView=label(clock,27,1,90,58,20,WHITE,true);
+                if(!updateShown)clockView=label(clock,26,1,76,58,20,WHITE,true);
                 TextView words=row("Lời",Glyph.Mark.WORDS,w-226,1,92,58,()->change(LYRICS,true));
                 words.setContentDescription("Lời bài hát");
             }
@@ -540,7 +613,8 @@ final class IslandView extends FrameLayout {
                 case STYLE -> "Giao diện";
                 default -> "Tiện ích";
             };
-            label(heading,68,1,w-209,58,21,WHITE,true);
+            int end=page==STYLE?195:page==SPACE?265:w-141;
+            label(heading,68,1,end-68,58,21,WHITE,true);
         }
         if(page==MUSIC||page==LYRICS)
             action("Tiện ích",Glyph.Mark.MORE,w-130,1,62,()->change(HUB,true));
@@ -578,13 +652,20 @@ final class IslandView extends FrameLayout {
                 case HUB:hubPanel();break;
             }
         }
+        if(!open&&cardTitle!=null){
+            DeviceCard card=new DeviceCard(getContext(),scale,motion());
+            card.bind(cardTitle,cardDetail,cardIcon,cardColor,cardSince,cardDuration);
+            card.setOnClickListener(v->dismissCard());
+            put(card,0,h-46,w,46);
+        }
         syncText();invalidate();
     }
     private void cameraPanel(int w){
         int cx=w/2,top=dock.upper;
         if(mini){
             button("","Thu về camera",cx-36,0,72,top,12,0,()->mini(false));
-            petButton(cx-86,top,38,38);
+            int half=miniHalf();
+            petButton(cx-half+3,top,38,38);
             if(idleMini()){
                 button("","Mở đảo",cx-48,top,96,38,12,0,()->change(MUSIC,true));
             }else{
@@ -597,7 +678,7 @@ final class IslandView extends FrameLayout {
                     if(Media.supports(controller,PlaybackState.ACTION_SKIP_TO_NEXT))controller.getTransportControls().skipToNext();
                 }).setEnabled((actions&PlaybackState.ACTION_SKIP_TO_NEXT)!=0);
             }
-            button("","Mở đảo",cx+48,top,38,38,12,0,()->change(MUSIC,true));
+            button("","Mở đảo",cx+48,top,half-48,38,12,0,()->change(MUSIC,true));
         }else button("","Mở mini",cx-28,0,56,top+18,12,0,()->mini(true));
         if(hasCaption){
             captionView=lineButton("Xem lời bài hát",0,dock.body(mini)+2,w,32,14,backing,true,()->change(LYRICS,true));
@@ -616,12 +697,12 @@ final class IslandView extends FrameLayout {
     private void pat(){
         long now=SystemClock.uptimeMillis();
         pet.pat(now);
-        if(motion())halo.touch(atCamera()?panelWidth/2-66:open?petLeft()+petSize()*.5f:37,
+        if(motion())halo.touch(atCamera()?panelWidth/2-miniHalf()+23:open?petLeft()+petSize()*.5f:37,
             atCamera()?dock.upper+25:open?panelHeight-petSize()*.5f:30,now);
         invalidate();
     }
     private int petSize(){
-        if(page==MUSIC)return title.isEmpty()?191:79;
+        if(page==MUSIC)return title.isEmpty()?191:73;
         return page==FOCUS||page==SPACE?135:0;
     }
     private int petLeft(){return page==MUSIC&&!title.isEmpty()?18:4;}
@@ -631,20 +712,20 @@ final class IslandView extends FrameLayout {
     }
     private void musicPanel(){
         if(title.isEmpty()){
-            clockView=button(clock,"Thu gọn",201,58,191,63,61,0,()->change(MUSIC,false));
+            clockView=button(clock,"Thu gọn",201,49,232,69,58,0,()->change(MUSIC,false));
             clockView.setTypeface(Typeface.create("sans-serif-light",Typeface.NORMAL));
             clockView.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
             clockView.setLetterSpacing(-.046f);
             clockView.setFontFeatureSettings("tnum");
             String date=dayLabel();
-            dateView=label(date,207,115,243,31,18,MUTED,false);
+            dateView=label(date,205,120,243,29,17,MUTED,false);
             focusView=row("Tập trung",Glyph.Mark.CLOCK,200,153,240,50,()->change(FOCUS,true));
             row("Không gian",Glyph.Mark.RAIN,200,204,240,50,()->change(SPACE,true));
             return;
         }
         button("","Mở lời bài hát",11,64,159,145,16,0,()->change(LYRICS,true));
-        int x=183,w=254;
-        TextView name=label(title,x,54,w,62,25,WHITE,true);
+        int x=183,w=250;
+        TextView name=label(title,x,62,w,56,24,WHITE,true);
         name.setLetterSpacing(-.02f);
         boolean wrap=name.getPaint().measureText(title)>px(w)*1.2f;
         name.setHorizontallyScrolling(false);
@@ -653,7 +734,7 @@ final class IslandView extends FrameLayout {
             name.setBreakStrategy(android.text.Layout.BREAK_STRATEGY_SIMPLE);
         }else name.setGravity(Gravity.BOTTOM|Gravity.START);
         name.setAutoSizeTextTypeUniformWithConfiguration(Math.max(1,px(18)),Math.max(2,px(25)),1,android.util.TypedValue.COMPLEX_UNIT_PX);
-        label(artist,x,119,w,29,18,MUTED,false);
+        label(artist,x,120,w,27,18,MUTED,false);
         captionView=lineButton("Mở lời bài hát",x,150,w,49,18,0,false,()->change(LYRICS,true));
         captionView.setTextColor(accent);
         progress=new Timeline(getContext(),scale,accent);
@@ -673,9 +754,9 @@ final class IslandView extends FrameLayout {
                 syncText();
             }
         });
-        put(progress,29,214+waveSpace(),400,41);
-        trackTime=label("",29,246+waveSpace(),110,26,15,MUTED,false);
-        label(duration>0?time(duration):"–:––",319,246+waveSpace(),110,26,15,MUTED,false)
+        put(progress,29,210+waveSpace(),400,36);
+        trackTime=label("",29,246+waveSpace(),94,20,15,MUTED,false);
+        label(duration>0?time(duration):"–:––",335,246+waveSpace(),94,20,15,MUTED,false)
             .setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         transportButton("Bài trước",113,PlaybackState.ACTION_SKIP_TO_PREVIOUS,
             ()->controller.getTransportControls().skipToPrevious());
@@ -1030,7 +1111,8 @@ final class IslandView extends FrameLayout {
         }
     };
     @Override protected void onDetachedFromWindow(){
-        clearMini();removeCallbacks(textTick);textPending=false;super.onDetachedFromWindow();
+        if(watchingBattery){getContext().unregisterReceiver(batteryEvents);watchingBattery=false;}
+        clearCard();clearMini();removeCallbacks(textTick);textPending=false;super.onDetachedFromWindow();
     }
 
     private long playAction(){
@@ -1052,6 +1134,7 @@ final class IslandView extends FrameLayout {
     }
     private boolean idleMini(){return !playing&&title.isEmpty()&&actions==0;}
     private final Paint miniClock=new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int miniHalf(){return showBattery&&panelWidth>=220?110:85;}
     private void drawCamera(Canvas c,float dt,long now,boolean animate){
         float cx=panelWidth*.5f,amount=opening(now);
         c.save();c.translate(left,0);c.scale(scale,scale);
@@ -1062,8 +1145,9 @@ final class IslandView extends FrameLayout {
             c.translate(cx,top);
             c.scale(.23f+.77f*amount,amount);
             paint.setColor(backing);
-            c.drawRoundRect(-85,0,85,36,18,18,paint);
-            if(transparency<100)halo.border(c,-85,0,170,36,18,true);
+            int half=miniHalf();
+            c.drawRoundRect(-half,0,half,36,18,18,paint);
+            if(transparency<100)halo.border(c,-half,0,2*half,36,18,true);
             if(idleMini()){
                 scene.clockLight(c,0,18,40,20);
                 c.drawText(clock,0,24,miniClock);
@@ -1074,13 +1158,49 @@ final class IslandView extends FrameLayout {
                 transport(c,-48,true,true);transport(c,0,false,false);transport(c,48,false,true);
                 c.restore();
             }
-            halo.chevron(c,64,18,false);
-            pet.draw(c,-79,34,35,animate?dt:0,now,scene,speed/100f);
+            if(half==110&&device.percent>=0)badge.compact(c,device,68,18,accent);
+            halo.chevron(c,half-16,18,false);
+            pet.draw(c,6-half,34,35,animate?dt:0,now,scene,speed/100f);
             c.restore();
         }
         if(motion())halo.sparks(c,now);
+        if(animate&&trails&&!preview){
+            GlitchMotion levels=IslandService.glitchFrame();
+            float l=levels==null?scene.light:levels.glow(0);
+            float r=levels==null?scene.light:levels.glow(1);
+            badge.beats(c,cx,dock.cy,dock.radius+5.6f,l,r,scene.first(),scene.second());
+        }
+        if(chargeRing&&device.percent>=0)badge.ring(c,device,cx,dock.cy,dock.radius+3.6f,accent,now,animate);
+        if(showBattery&&device.percent>=0){
+            float y=dock.upper+7;
+            if(!mini){
+                paint.setStyle(Paint.Style.FILL);paint.setColor(0xff0b101b);
+                c.drawRoundRect(cx-19,y-8,cx+19,y+8,7,7,paint);
+                badge.compact(c,device,cx,y,accent);
+            }
+        }
         halo.maskLens(c,dock,cx);
         c.restore();
+    }
+    private IslandGlitch tear;
+    @Override public void draw(Canvas c){
+        if(!preview&&!dead&&!paused&&android.os.Build.VERSION.SDK_INT>=29
+                &&c.isHardwareAccelerated()&&getWidth()>0&&getHeight()>0){
+            GlitchMotion fx=IslandService.glitchFrame();
+            if(fx!=null){
+                postInvalidateDelayed(20);
+                if(fx.strength(0)>0||fx.strength(1)>0){
+                    if(tear==null)tear=new IslandGlitch();
+                    Canvas recording=tear.begin(getWidth(),getHeight());
+                    try{super.draw(recording);}finally{tear.end();}
+                    float h=Math.min(getHeight(),(atCamera()?dock.body(mini):46)*scale);
+                    tear.replay(c,fx,left,left+panelWidth*scale,h,scale);
+                    return;
+                }
+            }
+        }
+        tear=null;
+        super.draw(c);
     }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
@@ -1126,9 +1246,10 @@ final class IslandView extends FrameLayout {
             scene.clockLight(c,290,93,116,48);
             if(waveEnabled&&!reduced)scene.wave.draw(c,199,30,120,17,scene);
         }
+        if(showBattery&&open&&page==MUSIC)badge.draw(c,device,updateShown?126:player?105:28,30,1.02f,accent,now,animate);
         if(player){
             scene.clockLight(c,66,30,53,25);
-            if(waveSpace()>0)scene.wave.draw(c,26,241,408,26,scene);
+            if(waveSpace()>0)scene.wave.draw(c,28,231,404,19,scene);
             scene.vinyl(c);
             paint.setColor(0xff08090e);c.drawCircle(90,141,73,paint);
             paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(.7f);paint.setColor(0x36ffffff);
@@ -1157,7 +1278,10 @@ final class IslandView extends FrameLayout {
             c.restore();
         }else if(!open){
             scene.clockLight(c,110,23,45,21);
-            scene.wave.draw(c,149,23,100,16,scene);
+            if(showBattery&&device.percent>=0){
+                scene.wave.draw(c,144,23,35,12,scene);
+                badge.draw(c,device,188,23,.90f,accent,now,animate);
+            }else scene.wave.draw(c,149,23,100,16,scene);
             paint.setColor(MUTED);paint.setStrokeWidth(1.6f);
             c.drawLine(261,21,266,26,paint);c.drawLine(266,26,271,21,paint);
         }

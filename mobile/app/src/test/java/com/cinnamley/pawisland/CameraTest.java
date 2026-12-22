@@ -158,6 +158,9 @@ public class CameraTest {
         host.addView(v,new FrameLayout.LayoutParams(-1,600));
         try{
             idle(180);
+            var battery=IslandView.class.getDeclaredField("device");
+            battery.setAccessible(true);
+            ((DeviceState)battery.get(v)).update(100,100,true,true,false);
             for(String field:new String[]{"position","playing","lyrics"}){
                 var f=IslandView.class.getDeclaredField(field);f.setAccessible(true);
                 if(field.equals("position"))f.set(v,1300L);
@@ -175,7 +178,7 @@ public class CameraTest {
     }
     @Test public void edgesFadeOnStaleAudio(){
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
-        EdgeLights.Strip strip=new EdgeLights.Strip(a,false);
+        EdgeLights.Strip strip=new EdgeLights.Strip(a,false,new EdgeLights(a));
         strip.layout(0,0,54,1024);strip.colors(0xff62f6c8,0xff8192ff);
         Bitmap frame=Bitmap.createBitmap(54,1024,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(frame);
