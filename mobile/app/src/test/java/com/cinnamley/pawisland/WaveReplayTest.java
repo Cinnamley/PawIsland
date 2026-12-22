@@ -90,7 +90,8 @@ public class WaveReplayTest {
         IslandView full=new IslandView(a,true,null),mini=new IslandView(a,true,null);
         host.addView(full,new FrameLayout.LayoutParams(-1,585));
         host.addView(mini,new FrameLayout.LayoutParams(-1,132));
-        EdgeLights.Strip left=new EdgeLights.Strip(a,false),right=new EdgeLights.Strip(a,true);
+        EdgeLights edges=new EdgeLights(a);
+        EdgeLights.Strip left=new EdgeLights.Strip(a,false,edges),right=new EdgeLights.Strip(a,true,edges);
         for(EdgeLights.Strip edge:new EdgeLights.Strip[]{left,right}){
             edge.colors(SoundScene.primary(1,0),SoundScene.secondary(1,0));
             edge.layout(0,0,36,950);
