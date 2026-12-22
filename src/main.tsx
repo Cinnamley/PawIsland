@@ -826,6 +826,18 @@ function App() {
     return () => cancelAnimationFrame(frame);
   }, [prefs.monitor, prefs.horizontal, prefs.gap, flash]);
 
+  useEffect(() => {
+    if (!native) return;
+    const color = theme.accent.slice(1).match(/../g)!.map(hex => parseInt(hex, 16));
+    const timer = window.setTimeout(() => {
+      void invoke("set_edges", { options: {
+        enabled: prefs.stereoEdges, width: prefs.edgeWidth, gain: prefs.edgeGain,
+        bloom: prefs.bloom, trails: prefs.edgeTrails, color,
+      } }).catch(() => flash("Không cập nhật được viền màn hình"));
+    }, 70);
+    return () => window.clearTimeout(timer);
+  }, [theme.accent, prefs.stereoEdges, prefs.edgeWidth, prefs.edgeGain, prefs.bloom, prefs.edgeTrails, flash]);
+
   // Sync Windows desktop features
   useEffect(() => {
     if (!native) return;

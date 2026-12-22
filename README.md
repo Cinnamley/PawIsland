@@ -6,6 +6,9 @@ Thoát phiên bản cũ ở khay hệ thống. Giải nén toàn bộ gói Windo
 
 ## Những thay đổi chính
 
+- **Tuỳ chỉnh → Nhạc → Audio 3D** bật mặc định trên Windows. Hai dải sáng ở mép màn hình theo loa trái và phải. Bass trầm tạo sóng nước, âm trung và cao tăng độ sáng, điểm sáng dưới đảo chạy theo cân bằng stereo. Hiệu ứng chỉ hiển thị hướng âm thanh, không chỉnh âm thanh phát ra hay quay màn hình.
+- Chỉnh **Độ rộng** từ 12 đến 112 px, **Độ nhạy** từ 0 đến 250% và bật/tắt **Vệt sáng theo nhịp**. Viền theo màn hình của đảo, cho phép bấm xuyên qua và ẩn cùng đảo khi bật chế độ ẩn toàn màn hình.
+
 - Bật **Tuỳ chỉnh → Nhạc → Phổ âm dạng sóng** để chuyển từ 24 cột sang hai đường sóng đối xứng như Pulse.
 - **Tuỳ chỉnh → Nhạc → Bloom** điều chỉnh ánh sáng quanh phổ âm và viền đảo theo nhạc. Mặc định 100%, tối đa 175%, kéo về 0% để tắt. Hiệu ứng dùng 24 dải âm có sẵn và chỉ làm mờ vùng phổ âm, không đọc màn hình.
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { bloomResponse } from "./pulse";
+import { bloomResponse, speakerLight, stereoPan } from "./pulse";
 import { normalizePrefs } from "./prefs";
 import { createSpectrumPhysics, stepSpectrumPhysics } from "./rigPhysics";
 
@@ -30,4 +30,22 @@ test("Keep bars as default and restore Wave only when explicitly selected", () =
   assert.equal(normalizePrefs({}).wave, false);
   assert.equal(normalizePrefs({ wave: "false" }).wave, false);
   assert.equal(normalizePrefs({ wave: true }).wave, true);
+});
+
+test("Stereo follows the active speaker and centers balanced or silent signals", () => {
+  const bass = speakerLight([0.8, 0.2, 0, 0]);
+  assert.equal(stereoPan(bass, 0), -1);
+  assert.equal(stereoPan(0, bass), 1);
+  assert.equal(stereoPan(bass, bass), 0);
+  assert.equal(stereoPan(0, 0), 0);
+  assert.ok(speakerLight([0, 0, 0.6, 0]) > 0);
+  assert.equal(speakerLight([1, 1, 1, 1]), 1);
+});
+
+test("Desktop strips respect disabling and clamp persisted settings", () => {
+  const p = normalizePrefs({stereoEdges:false, edgeWidth:9999, edgeGain:-3, edgeTrails:false});
+  assert.equal(p.stereoEdges, false);
+  assert.equal(p.edgeWidth, 112);
+  assert.equal(p.edgeGain, 0);
+  assert.equal(p.edgeTrails, false);
 });

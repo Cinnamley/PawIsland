@@ -37,3 +37,14 @@ export function drawWave(ctx: CanvasRenderingContext2D, levels: number[], width:
   ctx.globalAlpha = 0.42 + Math.max(...levels) * 0.58;
   ctx.stroke();
 }
+
+export type Speaker = [number, number, number, number];
+export type Stereo = [Speaker, Speaker];
+
+export function speakerLight([sub, bass, mid, air]: Speaker): number {
+  return Math.min(1, Math.max(sub, bass) + 0.56 * mid + 0.32 * air);
+}
+
+export function stereoPan(left: number, right: number): number {
+  return (right - left) / Math.max(0.035, left + right);
+}

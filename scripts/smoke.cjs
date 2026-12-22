@@ -31,7 +31,7 @@ async function run(browser, desktop) {
       metadata:{currentWindow:{label:"main"},currentWebview:{label:"main",windowLabel:"main"}},
       transformCallback: () => ++id, unregisterCallback: () => {},
       invoke: async (cmd, args) => {
-        if (cmd === "spectrum") return Array(24).fill(0.35);
+        if (cmd === "spectrum") return {bands:Array(24).fill(0.35), stereo:[[0.7,0.2,0,0],[0,0,0,0]]};
         if (cmd === "monitors") return [{index:0,name:"Display",primary:true}];
         if (cmd === "snapshot") return {title:"ALL THE TIME", artist:"Release - Topic",
           cpu:20,ram:42, position:3,duration:162,playing:true,seekable:true,
@@ -130,6 +130,14 @@ async function run(browser, desktop) {
       await click("Mở tuỳ chỉnh");
       await tab("Nhạc");
       await shot("music");
+      const edges = label("Audio 3D · Viền màn hình trái / phải");
+      await edges.check();
+      await label("Độ rộng").press("End");
+      await page.waitForFunction(() => window.calls.some(([cmd,args]) =>
+        cmd === "set_edges" && args.options.width === 112));
+      await edges.uncheck();
+      await page.waitForFunction(() => window.calls.some(([cmd,args]) =>
+        cmd === "set_edges" && !args.options.enabled));
       await label("Trình phát ưu tiên").selectOption("Video");
       await tab("Hệ thống");
       await label("Vị trí ngang").press("Home");

@@ -1,4 +1,4 @@
-use crate::spectrum::{Analyzer, BANDS};
+use crate::spectrum::{Analyzer, Frame};
 use cpal::{
     platform::WasapiHost,
     traits::{DeviceTrait, HostTrait, StreamTrait},
@@ -15,26 +15,22 @@ use std::{
 #[derive(Default)]
 pub struct Reading {
     last: Option<Instant>,
-    bands: [f32; BANDS],
+    frame: Frame,
     connected: bool,
 }
 pub type Meter = Arc<Mutex<Reading>>;
+pub fn latest(meter: &Meter) -> Option<Frame> {
+    let data = meter.lock().unwrap();
+    if !data.connected { return None; }
+    Some(if data.last.is_some_and(|t| t.elapsed() < Duration::from_millis(160)) {
+        data.frame
+    } else {
+        Frame::default()
+    })
+}
 #[tauri::command]
-pub fn spectrum(state: tauri::State<Meter>) -> Option<[f32; BANDS]> {
-    let data = state.lock().unwrap();
-    if !data.connected {
-        return None;
-    }
-    Some(
-        if data
-            .last
-            .is_some_and(|t| t.elapsed() < Duration::from_millis(160))
-        {
-            data.bands
-        } else {
-            [0.; BANDS]
-        },
-    )
+pub fn spectrum(state: tauri::State<Meter>) -> Option<Frame> {
+    latest(state.inner())
 }
 pub fn run(meter: Meter) {
     loop {
@@ -58,9 +54,9 @@ fn listen(meter: &Meter) -> Result<(), Box<dyn std::error::Error>> {
         config.sample_format(),
         move |data, _| {
             let mut feed = |l: f32, r: f32| {
-                if let Some(bands) = analyzer.push(l, r) {
+                if let Some(frame) = analyzer.push(l, r) {
                     if let Ok(mut m) = shared.try_lock() {
-                        m.bands = bands;
+                        m.frame = frame;
                         m.last = Some(Instant::now());
                     }
                 }
@@ -71,7 +67,14 @@ fn listen(meter: &Meter) -> Result<(), Box<dyn std::error::Error>> {
                         for frame in buf.chunks_exact(channels) {
                             let mut lr = [0f32; 2];
                             for (i, &sample) in frame.iter().enumerate() {
-                                lr[i % 2] += sample as f32 / $scale;
+                                let x = sample as f32 / $scale;
+                                // In standard 5.1/7.1 layouts centre and LFE are shared.
+                                if channels >= 6 && (i == 2 || i == 3) {
+                                    lr[0] += x * 0.70710677;
+                                    lr[1] += x * 0.70710677;
+                                } else {
+                                    lr[i % 2] += x;
+                                }
                             }
                             feed(lr[0], if channels == 1 { lr[0] } else { lr[1] });
                         }

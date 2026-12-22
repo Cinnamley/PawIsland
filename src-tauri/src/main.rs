@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
+mod edges;
 mod players;
 mod desktop;
 mod files;
@@ -493,6 +494,7 @@ fn main() {
     let data = Shared::default();
     let pool = players::Shared::default();
     let meter = audio::Meter::default();
+    let edges = edges::Settings::default();
     let layout = SharedLayout::default();
     let files = files::SharedFiles::default();
     let hide_fullscreen = Arc::new(AtomicBool::new(true));
@@ -503,10 +505,12 @@ fn main() {
         .manage(pool.clone())
         .manage(files.clone())
         .manage(meter.clone())
+        .manage(edges.clone())
         .manage(layout.clone())
         .manage(hide_fullscreen.clone())
         .invoke_handler(tauri::generate_handler![
             audio::spectrum,
+            edges::set_edges,
             files::shelf_list,
             files::shelf_drag,
             files::shelf_thumb,
@@ -544,6 +548,9 @@ fn main() {
             let _ = setup_tray(app);
 
             thread::spawn(move || sample(data, pool));
+            let main_handle = raw.0 as usize;
+            let edge_meter = meter.clone();
+            thread::spawn(move || edges::run(main_handle, edge_meter, edges));
             thread::spawn(move || audio::run(meter));
 
             let layout_ref = layout.clone();

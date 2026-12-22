@@ -13,6 +13,10 @@ export interface Prefs {
   glass: number;
   bloom: number;
   wave: boolean;
+  stereoEdges: boolean;
+  edgeWidth: number;
+  edgeGain: number;
+  edgeTrails: boolean;
   motion: number;
   stars: boolean;
   calm: boolean;
@@ -87,6 +91,10 @@ export const DEFAULT_PREFS: Prefs = {
   glass: 72,
   bloom: 100,
   wave: false,
+  stereoEdges: true,
+  edgeWidth: 56,
+  edgeGain: 120,
+  edgeTrails: true,
   motion: 100,
   stars: true,
   calm: true,
@@ -128,6 +136,10 @@ export function normalizePrefs(raw: unknown): Prefs {
     glass: clampNumber(obj.glass, DEFAULT_PREFS.glass, 0, 100),
     bloom: clampNumber(obj.bloom, DEFAULT_PREFS.bloom, 0, 175),
     wave: obj.wave === true,
+    stereoEdges: obj.stereoEdges !== false,
+    edgeWidth: clampNumber(obj.edgeWidth, DEFAULT_PREFS.edgeWidth, 12, 112),
+    edgeGain: clampNumber(obj.edgeGain, DEFAULT_PREFS.edgeGain, 0, 250),
+    edgeTrails: obj.edgeTrails !== false,
     motion: clampNumber(obj.motion, DEFAULT_PREFS.motion, 60, 150),
     stars: typeof obj.stars === "boolean" ? obj.stars : DEFAULT_PREFS.stars,
     calm: typeof obj.calm === "boolean" ? obj.calm : DEFAULT_PREFS.calm,

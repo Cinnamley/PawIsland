@@ -5,7 +5,7 @@ import {
   stepSpectrumPhysics,
 } from "../utils/rigPhysics";
 
-import { bloomResponse, bloomSpectrum, drawWave } from "../utils/pulse";
+import { bloomResponse, bloomSpectrum, drawWave, speakerLight, stereoPan, type Stereo } from "../utils/pulse";
 
 interface SpectrumProps {
   bloom: number;
@@ -55,20 +55,24 @@ export function Spectrum({
     let nextSample = 0;
     let pending = false;
     let received = false;
-    let latest: number[] | null = null;
+    let latest: { bands: number[]; stereo: Stereo } | null = null;
+    let receivedAt = 0;
+    let left = 0, right = 0;
+
 
     // A slow round trip must not stall the animation or queue another read.
     function sample(now: number) {
       if (pending || now < nextSample) return;
       nextSample = now + 1000 / 30 - 1;
       pending = true;
-      void invoke<number[] | null>("spectrum").catch(() => null).then(values => {
+      void invoke<{ bands: number[]; stereo: Stereo } | null>("spectrum").catch(() => null).then(values => {
         if (stopped) return;
         pending = false;
         received = true;
         latest = values;
+        receivedAt = performance.now();
         // Wake the renderer immediately when playback restarts after silence.
-        if (timerId && (values?.some(n => n > 0.01) || previousLost !== !values)) {
+        if (timerId && (values?.bands.some(n => n > 0.01) || previousLost !== !values)) {
           clearTimeout(timerId);
           timerId = 0;
           rafId = requestAnimationFrame(tick);
@@ -140,7 +144,13 @@ export function Spectrum({
       const light = Math.max(bass.current, 0.8 * Math.max(...physics.levels));
       const power = previousLost ? 0 : bloomResponse(light, bloomRef.current / 100);
       bloomSpectrum(ctx, power);
-      if (rim) rim.style.opacity = (power * 0.55).toFixed(3);
+      if (rim) {
+        const pan = stereoPan(left, right);
+        rim.style.setProperty("--pan", (50 + pan * 39).toFixed(1) + "%");
+        rim.style.setProperty("--left", left.toFixed(3));
+        rim.style.setProperty("--right", right.toFixed(3));
+        rim.style.opacity = (power * 0.56).toFixed(3);
+      }
     }
 
     function tick(now: number) {
@@ -152,7 +162,7 @@ export function Spectrum({
       let values: number[] | null = null;
       if (native) {
         sample(now);
-        values = latest;
+        values = latest && now - receivedAt < 250 ? latest.bands : null;
       } else {
         const { context, analyser } = getAnalyser();
         if (
@@ -190,6 +200,11 @@ export function Spectrum({
       const active = stepSpectrumPhysics(physics, values, dt);
       const lv = physics.levels;
       bass.current = Math.max(lv[0], lv[1], lv[2], lv[3], lv[4]);
+      const pair = native && values ? latest?.stereo : null;
+      const follow = (v: number, target: number) =>
+        target + (v - target) * Math.exp(-dt / (target > v ? 0.028 : 0.13));
+      left = follow(left, pair ? speakerLight(pair[0]) : bass.current);
+      right = follow(right, pair ? speakerLight(pair[1]) : bass.current);
       draw();
 
       if (active || (values && values.some((v) => v > 0.01))) {

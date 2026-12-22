@@ -66,7 +66,7 @@ export function SettingsView({
     { id: "ai", label: "AI" },
     { id: "system", label: native ? "Hệ thống" : "Hành vi" },
   ];
-  const slider = (label: string, key: "bloom" | "glass" | "motion" | "horizontal" | "gap" | "foldSeconds",
+  const slider = (label: string, key: "edgeWidth" | "edgeGain" | "bloom" | "glass" | "motion" | "horizontal" | "gap" | "foldSeconds",
                   min: number, max: number, unit: string) => {
     const value = key === "glass" ? 100 - prefs.glass : prefs[key];
     return <label className="slider-row">
@@ -128,6 +128,14 @@ export function SettingsView({
         />
       ) : tab === "music" ? (
         <div className="settings-group music-options">
+          {native && <>
+            <label className="check-row"><input type="checkbox" checked={prefs.stereoEdges} onChange={e => onSave({...prefs, stereoEdges: e.target.checked})}/>Audio 3D · Viền màn hình trái / phải</label>
+            {prefs.stereoEdges && <>
+              {slider("Độ rộng", "edgeWidth", 12, 112, " px")}
+              {slider("Độ nhạy", "edgeGain", 0, 250, "%")}
+              <label className="check-row"><input type="checkbox" checked={prefs.edgeTrails} onChange={e => onSave({...prefs, edgeTrails: e.target.checked})}/>Vệt sáng theo nhịp</label>
+            </>}
+          </>}
           {slider("Bloom", "bloom", 0, 175, "%")}
           <label className="check-row"><input type="checkbox" checked={prefs.wave} onChange={e => onSave({...prefs, wave: e.target.checked})}/>Phổ âm dạng sóng</label>
           {native && <>
