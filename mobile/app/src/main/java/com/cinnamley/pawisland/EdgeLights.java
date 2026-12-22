@@ -131,8 +131,9 @@ final class EdgeLights {
                     mid=f.middle*gain*brightness;air=f.high*gain*brightness;
                 }
             }
+            float charge=(now-owner.chargeStart)/960f;
             renderer.draw(c,w,h,owner.config,now,right,light,mid,air,fx==null?0:fx.pan,
-                fx!=null,(now-owner.chargeStart)/960f,trails);
+                fx!=null,charge,trails);
             if(fx!=null&&fx.strength(side)>0&&StereoService.feed!=null)
                 glitch.draw(c,this,fx,side,StereoService.feed.current());
             // Follow the analyser, with no repeating sweep or beat lockout.
