@@ -66,7 +66,7 @@ export function SettingsView({
     { id: "ai", label: "AI" },
     { id: "system", label: native ? "Hệ thống" : "Hành vi" },
   ];
-  const slider = (label: string, key: "glass" | "motion" | "horizontal" | "gap" | "foldSeconds",
+  const slider = (label: string, key: "bloom" | "glass" | "motion" | "horizontal" | "gap" | "foldSeconds",
                   min: number, max: number, unit: string) => {
     const value = key === "glass" ? 100 - prefs.glass : prefs[key];
     return <label className="slider-row">
@@ -128,6 +128,8 @@ export function SettingsView({
         />
       ) : tab === "music" ? (
         <div className="settings-group music-options">
+          {slider("Bloom", "bloom", 0, 175, "%")}
+          <label className="check-row"><input type="checkbox" checked={prefs.wave} onChange={e => onSave({...prefs, wave: e.target.checked})}/>Phổ âm dạng sóng</label>
           {native && <>
             <label className="row-between">
               <span>Ưu tiên</span>

@@ -1,8 +1,13 @@
 # PawIsland 0.9.0 • Windows 10/11 x64
 
+Bản Android nằm trong [mobile](mobile/README.md), bao gồm biến thể Pulse 0.9.12. Mở thư mục `mobile` bằng Android Studio và chọn `pulse` trong Build Variants. Giữ thư mục `src` ở gốc repo để Gradle lấy hai bộ hình nhân vật dùng chung. Workflow Android tự chạy khi đẩy lên `mobile`, còn `main` tự build Windows.
+
 Thoát phiên bản cũ ở khay hệ thống. Giải nén toàn bộ gói Windows vào thư mục riêng rồi mở **PawIsland.exe**. Giữ các tệp DLL đi kèm (nếu có) trong cùng thư mục. Ứng dụng cần Microsoft Edge WebView2 Runtime. Bản chạy trực tiếp này chưa ký số.
 
 ## Những thay đổi chính
+
+- Bật **Tuỳ chỉnh → Nhạc → Phổ âm dạng sóng** để chuyển từ 24 cột sang hai đường sóng đối xứng như Pulse.
+- **Tuỳ chỉnh → Nhạc → Bloom** điều chỉnh ánh sáng quanh phổ âm và viền đảo theo nhạc. Mặc định 100%, tối đa 175%, kéo về 0% để tắt. Hiệu ứng dùng 24 dải âm có sẵn và chỉ làm mờ vùng phổ âm, không đọc màn hình.
 
 - **Tuỳ chỉnh → Nhạc** cho chọn ứng dụng phát ưu tiên. Mở nhạc trước để ứng dụng xuất hiện trong danh sách. Khi nguồn đó đóng, đảo sẽ theo phiên hiện tại của Windows và quay lại nguồn ưu tiên khi có thể.
 - **Tuỳ chỉnh → Giao diện** cho chỉnh độ trong suốt từ 0 đến 100%. **Hệ thống** có vị trí ngang, khoảng cách mép trên và thời gian tự gập từ 3 đến 20 giây. Nút **Về giữa** đưa đảo về giữa cạnh trên.

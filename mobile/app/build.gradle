@@ -1,0 +1,82 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.cinnamley.pawisland'
+    compileSdk 35
+    buildToolsVersion "35.0.0"
+    defaultConfig {
+        applicationId 'com.cinnamley.pawisland'
+        minSdk 26
+        targetSdk 35
+        versionCode = (System.getenv('PAW_BUILD') ?: '16').toInteger()
+        versionName = (System.getenv('PAW_BUILD') ? '0.8.' + System.getenv('PAW_BUILD') : '0.8.1-alpha')
+        manifestPlaceholders = [appLabel: 'PawIsland', mediaLabel: 'PawIsland · Media']
+    }
+    // Allow testing an ephemeral CI build without removing a previous installation.
+    buildTypes {
+        release {
+            applicationIdSuffix '.stable'
+        }
+        pulse {
+            initWith debug
+            applicationIdSuffix '.pulse0911'
+            manifestPlaceholders = [appLabel: 'PawIsland Pulse 0.9.12', mediaLabel: 'PawIsland Pulse 0.9.12 · Media']
+        }
+        skins {
+            initWith debug
+            applicationIdSuffix '.skins'
+            manifestPlaceholders = [appLabel: 'PawIsland Skins', mediaLabel: 'PawIsland Skins · Media']
+        }
+        wave {
+            initWith debug
+            applicationIdSuffix '.wave'
+            manifestPlaceholders = [appLabel: 'PawIsland Wave', mediaLabel: 'PawIsland Wave · Media']
+        }
+        preview {
+            initWith debug
+            applicationIdSuffix '.preview'
+            manifestPlaceholders = [appLabel: 'PawIsland Preview', mediaLabel: 'PawIsland Preview · Media']
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+// Package only the shared artwork. No browser bundle or JavaScript runtime.
+def artDir = layout.buildDirectory.dir("generated/pawArt")
+def prepareArt = tasks.register("prepareArt", Sync) {
+    from("../../src/shark.json", "../../src/layered.json")
+    into(artDir)
+}
+android.sourceSets.main.assets.setSrcDirs([artDir])
+tasks.named("preBuild").configure { dependsOn prepareArt }
+
+android.testOptions.unitTests.includeAndroidResources = true
+android.testOptions.unitTests.all {
+    if (System.getenv("GITHUB_ACTIONS") == "true") {
+        systemProperty "robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/"
+    }
+}
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    testImplementation "junit:junit:4.13.2"
+    testImplementation "javazoom:jlayer:1.0.1"
+    testImplementation "org.robolectric:robolectric:4.14.1"
+}
+android.testOptions.unitTests.all {
+    testLogging {
+        events "passed", "skipped", "failed"
+        exceptionFormat = "full"
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType('pulse')) { variant ->
+        variant.outputs.each { output ->
+            output.versionCode.set(32)
+            output.versionName.set('0.9.12-pulse')
+        }
+    }
+}

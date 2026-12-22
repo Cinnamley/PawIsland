@@ -200,6 +200,7 @@ function App() {
 
   const wheelTime = useRef(0);
   const bass = useRef(0);
+  const pulseEdge = useRef<HTMLDivElement>(null);
   const series = useStats(song.cpu, song.ram, native);
   const [sleepEnd, setEnd] = useState(0);
   const [remaining, setRemaining] = useState(0);
@@ -1346,6 +1347,7 @@ function App() {
             )}
           </AnimatePresence>
           <div className="panel">
+            <div className="pulse-edge" ref={pulseEdge} aria-hidden="true" />
             {!!shelf.incoming && <DropHint count={shelf.incoming} />}
             {(cinema || listening) && (
               <div className="sleeve-light" aria-hidden="true">
@@ -1554,6 +1556,9 @@ function App() {
                   </span>
                 )}
                 <Spectrum
+                  bloom={prefs.bloom}
+                  wave={prefs.wave}
+                  edge={pulseEdge}
                   bass={bass}
                   native={native}
                   player={player}

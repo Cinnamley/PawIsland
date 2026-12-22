@@ -1,0 +1,144 @@
+name: PawIsland Android
+on:
+  push:
+    branches: [mobile]
+    paths: ['src/**', 'package*.json', 'index.html', 'vite.config.ts', 'mobile/**', '.github/workflows/mobile-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-auto
+  cancel-in-progress: false
+jobs:
+  debug-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Verify Android SDK
+        run: |
+          command -v sdkmanager
+          test -f "$ANDROID_HOME/platforms/android-35/android.jar"
+          test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
+      - name: Check lyric parser
+        run: |
+          mkdir -p /tmp/paw-test
+          javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrc.java tests/LrcTest.java
+          java -cp /tmp/paw-test com.cinnamley.pawisland.LrcTest
+          javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Placement.java app/src/main/java/com/cinnamley/pawisland/CameraSpace.java app/src/main/java/com/cinnamley/pawisland/Bands.java tests/PlacementTest.java
+          java -cp /tmp/paw-test com.cinnamley.pawisland.PlacementTest
+      - name: Check waveform and bass response
+        run: |
+          base=app/src/main/java/com/cinnamley/pawisland
+          javac -d /tmp/paw-test "$base"/{Bands,Rhythm,WaveSignal,WaveMotion,PcmSpectrum}.java tests/WaveTest.java
+          java -cp /tmp/paw-test com.cinnamley.pawisland.WaveTest
+      - name: Check live LRCLIB search
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          javac -d /tmp/paw-test app/src/main/java/com/cinnamley/pawisland/Lrclib.java tests/LrclibSmoke.java
+          java -cp /tmp/paw-test com.cinnamley.pawisland.LrclibSmoke
+      - name: Set monotonic Android version
+        run: echo "PAW_BUILD=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+      - name: Build and verify Android packages
+        env:
+          PAW_WAVE_FRAMES: ${{ contains(github.event.head_commit.message, '[wave-demo]') && '1' || '0' }}
+        run: |
+          gradle --no-daemon :app:assembleRelease :app:assembleDebug :app:assemblePreview :app:assembleWave :app:assembleSkins :app:testDebugUnitTest --stacktrace
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          preview=app/build/outputs/apk/preview/app-preview.apk
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          skins=app/build/outputs/apk/skins/app-skins.apk
+          "$sdk/apksigner" verify "$skins"
+          for skin in shark layered; do
+            unzip -p "$skins" "assets/$skin.json" | cmp - "../src/$skin.json"
+          done
+          "$sdk/apksigner" verify "$apk"
+          "$sdk/apksigner" verify "$preview"
+          wave=app/build/outputs/apk/wave/app-wave.apk
+          "$sdk/apksigner" verify --verbose "$wave"
+          "$sdk/aapt2" dump badging "$wave" > /tmp/wave-info
+          grep -F "package: name='com.cinnamley.pawisland.wave'" /tmp/wave-info
+          grep -F "launchable-activity: name='com.cinnamley.pawisland.MainActivity'" /tmp/wave-info
+          unzip -p "$wave" assets/shark.json | cmp - ../src/shark.json
+          "$sdk/aapt2" dump badging "$preview" > /tmp/preview-info
+          grep -F "package: name='com.cinnamley.pawisland.preview'" /tmp/preview-info
+          grep -F "launchable-activity: name='com.cinnamley.pawisland.MainActivity'" /tmp/preview-info
+          unzip -p "$preview" assets/shark.json | cmp - ../src/shark.json
+          unzip -p "$apk" assets/shark.json | cmp - ../src/shark.json
+          ! unzip -Z1 "$apk" | grep -E "^assets/.*\.(js|html)$"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Native-panel-tests
+          path: mobile/app/build/island-previews/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always() && contains(github.event.head_commit.message, '[wave-demo]')
+        with:
+          name: Wave-2D-frames
+          path: mobile/app/build/wave-frames/
+          retention-days: 2
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-Android-debug
+          path: mobile/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-Android-preview
+          path: mobile/app/build/outputs/apk/preview/app-preview.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-Android-Wave
+          path: mobile/app/build/outputs/apk/wave/app-wave.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PawIsland-Android-Skins
+          path: mobile/app/build/outputs/apk/skins/app-skins.apk
+          if-no-files-found: error
+      - name: Sign and publish Stable
+        if: github.ref == 'refs/heads/mobile' && github.repository == 'Cinnamley/PawIsland'
+        env:
+          STORE: ${{ secrets.PAW_ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.PAW_ANDROID_PASSWORD }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -z "$STORE" ]; then
+            echo "::warning::Stable disabled until Android signing secrets are configured."
+            exit 0
+          fi
+          test -n "$PASSWORD"
+          test "$(gh api repos/$GITHUB_REPOSITORY/commits/mobile --jq .sha)" = "$GITHUB_SHA" || exit 0
+          key="$RUNNER_TEMP/paw-release.jks"
+          trap 'rm -f "$key"' EXIT
+          umask 077
+          printf %s "$STORE" | base64 -d > "$key"
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          apk="PawIsland-$PAW_BUILD.apk"
+          "$sdk/apksigner" sign --ks "$key" --ks-key-alias pawisland --ks-pass env:PASSWORD --key-pass env:PASSWORD --out "$apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          "$sdk/apksigner" verify "$apk"
+          "$sdk/aapt2" dump badging "$apk" > /tmp/stable-info
+          grep -F "package: name='com.cinnamley.pawisland.stable' versionCode='$PAW_BUILD'" /tmp/stable-info
+          printf '{"code":%s,"sha256":"%s"}\n' "$PAW_BUILD" "$(sha256sum "$apk" | cut -d' ' -f1)" > latest.json
+          gh release view android-auto || gh release create android-auto --target "$GITHUB_SHA" --title 'PawIsland Android Stable' --notes 'Install the highest numbered APK once. Subsequent updates appear in PawIsland.' --latest=false
+          gh release upload android-auto "$apk" --clobber
+          gh release upload android-auto latest.json --clobber

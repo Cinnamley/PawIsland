@@ -5,7 +5,12 @@ import {
   stepSpectrumPhysics,
 } from "../utils/rigPhysics";
 
+import { bloomResponse, bloomSpectrum, drawWave } from "../utils/pulse";
+
 interface SpectrumProps {
+  bloom: number;
+  wave: boolean;
+  edge: { current: HTMLDivElement | null };
   bass: { current: number };
   native: boolean;
   player: HTMLAudioElement;
@@ -17,17 +22,25 @@ const BANDS = 24;
 
 export function Spectrum({
   native,
+  bloom,
+  wave,
+  edge,
   bass,
   player,
   accent,
   getAnalyser,
 }: SpectrumProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const waveRef = useRef(wave);
+  waveRef.current = wave;
+  const bloomRef = useRef(bloom);
+  bloomRef.current = bloom;
   const accentRef = useRef(accent);
   accentRef.current = accent;
   const [lost, fail] = useState(false);
 
   useEffect(() => {
+    const rim = edge.current;
     let stopped = false;
     let timerId = 0;
     let rafId = 0;
@@ -95,30 +108,39 @@ export function Spectrum({
       grad.addColorStop(0.72, color);
       grad.addColorStop(1, "#ffffff");
 
-      for (let i = 0; i < BANDS; i++) {
-        const x = i * step;
-        const lv = physics.levels[i];
-        const pk = physics.peaks[i];
-        const h = 2 + lv * (maxBarH - 2);
-        const y = midY - h / 2;
+      if (waveRef.current) {
+        drawWave(ctx, physics.levels, cssW, cssH, color, grad);
+      } else {
+        for (let i = 0; i < BANDS; i++) {
+          const x = i * step;
+          const lv = physics.levels[i];
+          const pk = physics.peaks[i];
+          const h = 2 + lv * (maxBarH - 2);
+          const y = midY - h / 2;
 
-        ctx.fillStyle = lv > 0.02 ? grad : color;
-        ctx.globalAlpha = lv > 0.02 ? 0.88 + lv * 0.12 : 0.42;
-        ctx.beginPath();
-        ctx.roundRect(x, y, barW, h, barW / 2);
-        ctx.fill();
-
-        // Delicate floating peak-hold caps on active bands
-        if (pk > lv + 0.08 && pk > 0.14) {
-          const capOffset = (2 + pk * (maxBarH - 2)) / 2;
-          ctx.fillStyle = "#fbf8f4";
-          ctx.globalAlpha = Math.min(0.85, (pk - lv) * 2.2);
+          ctx.fillStyle = lv > 0.02 ? grad : color;
+          ctx.globalAlpha = lv > 0.02 ? 0.88 + lv * 0.12 : 0.42;
           ctx.beginPath();
-          ctx.roundRect(x, midY - capOffset - 1.2, barW, 1.5, 1);
+          ctx.roundRect(x, y, barW, h, barW / 2);
           ctx.fill();
+
+          // Delicate floating peak-hold caps on active bands
+          if (pk > lv + 0.08 && pk > 0.14) {
+            const capOffset = (2 + pk * (maxBarH - 2)) / 2;
+            ctx.fillStyle = "#fbf8f4";
+            ctx.globalAlpha = Math.min(0.85, (pk - lv) * 2.2);
+            ctx.beginPath();
+            ctx.roundRect(x, midY - capOffset - 1.2, barW, 1.5, 1);
+            ctx.fill();
+          }
         }
       }
       ctx.globalAlpha = 1;
+
+      const light = Math.max(bass.current, 0.8 * Math.max(...physics.levels));
+      const power = previousLost ? 0 : bloomResponse(light, bloomRef.current / 100);
+      bloomSpectrum(ctx, power);
+      if (rim) rim.style.opacity = (power * 0.55).toFixed(3);
     }
 
     function tick(now: number) {
@@ -183,10 +205,11 @@ export function Spectrum({
     rafId = requestAnimationFrame(tick);
     return () => {
       stopped = true;
+      if (rim) rim.style.opacity = "0";
       clearTimeout(timerId);
       cancelAnimationFrame(rafId);
     };
-  }, [native, player, getAnalyser]);
+  }, [native, player, getAnalyser, edge]);
 
   return (
     <canvas
