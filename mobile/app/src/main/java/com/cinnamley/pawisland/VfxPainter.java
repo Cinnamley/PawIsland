@@ -2,102 +2,98 @@ package com.cinnamley.pawisland;
 
 import android.graphics.*;
 
-/** Draw in the local coordinate system of a single edge or the island. */
+/** Contour light shares the low-frequency level of the corresponding speaker. */
 final class VfxPainter {
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path rim=new Path();
-    private final Path lower=new Path();
-    private final PathMeasure length=new PathMeasure();
-    private final Path part=new Path();
-    private final RectF rect=new RectF();
-    private long last=-1;
+    private final Path contour=new Path(),part=new Path(),beam=new Path();
+    private final PathMeasure measure=new PathMeasure();
     private final WaterSurface water=new WaterSurface();
+    private int cached;
+    private Shader feather;
+    private final Matrix matrix=new Matrix();
     private float pan;
-    private void color(int color,float alpha){
-        pen.setColor(color);pen.setAlpha(Math.round(255*Math.max(0,Math.min(1,alpha))));
+    private long last=-1;
+    private void ink(int color,float opacity,float width){
+        pen.setShader(null);pen.setColor(color);pen.setAlpha(Math.round(255*Math.max(0,Math.min(1,opacity))));
+        pen.setStyle(width>0?Paint.Style.STROKE:Paint.Style.FILL);pen.setStrokeWidth(width);
+        pen.setStrokeCap(Paint.Cap.ROUND);
+    }
+    private void light(Canvas c,float y,float span,float width,int color,float power){
+        if(power<=.003f||width<=0)return;
+        if(feather==null||cached!=color){
+            cached=color;feather=new RadialGradient(0,0,1,color,color&0xffffff,Shader.TileMode.CLAMP);
+        }
+        matrix.setScale(width,span);matrix.postTranslate(0,y);feather.setLocalMatrix(matrix);
+        ink(color,power*.88f,0);pen.setShader(feather);c.drawRect(0,y-span,width,y+span,pen);
+        float core=Math.max(1,width*.105f);
+        beam.rewind();beam.moveTo(0,y-span*.82f);
+        beam.quadTo(core*1.4f,y,0,y+span*.82f);beam.close();
+        ink(0xffedffff,power,0);c.drawPath(beam,pen);
     }
     void edge(Canvas c,float w,float h,int a,int b,Vfx cfg,long now,boolean right,
               float bass,float mid,float high,float balance,boolean stereo,float charge){
-        edge(c,w,h,a,b,cfg,now,right,bass,mid,high,balance,stereo,charge,bass,balance);
+        edge(c,w,h,a,b,cfg,now,right,bass,balance,stereo,charge,bass);
     }
     void edge(Canvas c,float w,float h,int a,int b,Vfx cfg,long now,boolean right,
-              float bass,float mid,float high,float balance,boolean stereo,float charge,float sub,float direction){
-        if(last<0||now<last||now-last>350)pan=balance;
-        float dt=Math.max(0,Math.min(100,now-last));
+              float bass,float balance,boolean stereo,float charge,float sub){
+        float dt=last<0||now<last||now-last>300?1000:now-last;
         last=now;
-        pan+=(balance-pan)*(1-(float)Math.exp(-dt*cfg.flow.speed/78));
-
-        pen.setStyle(Paint.Style.FILL);
-
-        if(stereo&&cfg.flow.on){
-            float energy=cfg.flow.value(Math.max(bass,Math.max(mid,high)*.75f));
-            float level=energy*(.64f+.36f*(right?pan:-pan));
-            if(level>.005f){
-                float cy=h*(.5f-.34f*pan);
-                for(int i=5;i>=1;i--){
-                    float rx=w*cfg.flow.width*(.043f+i*i*.021f);
-                    float ry=h*(.038f+i*.019f);
-                    color(i==1?Color.WHITE:right?b:a,level*(i==1?.91f:.47f/i));
-                    c.drawOval(-rx,cy-ry,rx,cy+ry,pen);
-                }
-            }
-        }
+        pan+=(balance-pan)*(1-(float)Math.exp(-dt*cfg.flow.speed/70));
+        float drive=stereo?cfg.flow.value(bass):0;
+        float center=.5f-.19f*pan*drive;
+        light(c,h*center,h*(.115f+.27f*bass),w*Math.min(1,.22f+.52f*bass+.19f*drive*cfg.flow.width),
+            right?b:a,bass);
         if(cfg.shock.on||cfg.bands.on||cfg.dust.on){
-            float hit=cfg.shock.value(sub),spray=cfg.dust.value(sub);
-            float lows=Math.max(hit,Math.max(spray,cfg.bands.value(sub)*.65f));
-            int active=(cfg.shock.on?1:0)+(cfg.bands.on?1:0)+(cfg.dust.on?1:0);
-            float width=((cfg.shock.on?cfg.shock.width:0)+(cfg.bands.on?cfg.bands.width:0)
-                +(cfg.dust.on?cfg.dust.width:0))/active;
-            float speed=((cfg.shock.on?cfg.shock.speed:0)+(cfg.bands.on?cfg.bands.speed:0)
-                +(cfg.dust.on?cfg.dust.speed:0))/active;
+            float broad=cfg.shock.value(sub),fine=cfg.bands.value(sub),drops=cfg.dust.value(sub);
+            Vfx.Effect main=cfg.shock.on?cfg.shock:cfg.bands.on?cfg.bands:cfg.dust;
             water.refraction=cfg.refraction;
             water.field.sensitivity=cfg.waterGain;
-            water.field.advance(now,lows,stereo?direction:0,speed,spray,cfg.dust.width);
-            float depth=w*Math.min(.49f,.445f*width);
-            c.save();c.translate(depth,0);c.rotate(90);
-            water.draw(c,h,depth,a,b,(float)Math.sqrt(water.field.energy));
-            c.restore();
-        }else if(water.field.energy>0)water.field.clear();
-        if(charge>=0&&charge<1){
-            float y=h*(1.1f-1.32f*charge);
-            for(int i=6;i>=1;i--){
-                float width=w*(.046f+i*i*.014f);
-                color(i==1?0xffd5fff1:0xff62f6bd,(i==1?.92f:.67f/i)*Math.min(1,(1-charge)*6));
-                c.drawOval(-width,y-h*.042f,width,y+h*(.16f+i*.019f),pen);
+            water.field.advance(now,Math.max(broad,Math.max(fine*.68f,drops)),0,
+                main.speed,drops,cfg.dust.width);
+            if(water.field.energy>0){
+                float depth=w*Math.min(.49f,(cfg.shock.on?.365f:.17f)*main.width);
+                c.save();c.translate(depth,0);c.rotate(90);
+                water.draw(c,h,depth,a,b,(float)Math.sqrt(water.field.energy));
+                if(fine>0&&cfg.shock.on){
+                    c.translate(0,depth*.37f);
+                    c.scale(1,.38f*cfg.bands.width);
+                    water.draw(c,h,depth,b,a,fine*.52f);
+                }
+                c.restore();
             }
-        }
+        }else water.field.clear();
+        if(charge>=0&&charge<1)
+            light(c,h*(1.1f-1.32f*charge),h*.17f,w*.87f,0xff72e6bb,Math.min(1,(1-charge)*5));
+    }
+    private void section(Canvas c,float start,float stop,int tint,float alpha,float width){
+        part.rewind();
+        if(!measure.getSegment(Math.max(0,start),Math.min(stop,measure.getLength()),part,true))return;
+        ink(tint,alpha*.21f,width*3.6f);c.drawPath(part,pen);
+        ink(tint,alpha,width);c.drawPath(part,pen);
     }
     void aura(Canvas c,float x,float y,float w,float h,float radius,int a,int b,Vfx cfg,
               float left,float right,float balance,boolean stereo,long now){
-        float level=cfg.aura.value(Math.max(left,right));
+        if(w<4||h<4||Math.max(left,right)<=.002f)return;
+        float pad=Math.min(1.5f,h*.07f),r=Math.max(.1f,Math.min(radius,Math.min(w,h)/2)-pad);
+        float l=x+pad,t=y+pad,end=x+w-pad,base=y+h-pad;
+        contour.rewind();
+        contour.arcTo(l,base-2*r,l+2*r,base,180,-90,true);
+        contour.lineTo(end-r,base);
+        contour.arcTo(end-2*r,base-2*r,end,base,90,-90,false);
+        measure.setPath(contour,false);
+        float len=measure.getLength();
+        if(cfg.aura.on){
+            float u=cfg.aura.value(left),v=cfg.aura.value(right);
+            float size=Math.max(.62f,cfg.aura.width*1.42f);
+            float span=.12f+.35f*Math.min(1,cfg.aura.speed);
+            if(u>.005f)section(c,0,len*(.06f+span*u),a,u,size);
+            if(v>.005f)section(c,len*(.94f-span*v),len,b,v,size);
+        }
         float flow=stereo?cfg.flow.value(Math.max(left,right)):0;
-        if(level+flow<=.005f||w<4||h<4)return;
-        float pad=Math.min(1.4f,h*.05f);
-        rect.set(x+pad,y+pad,x+w-pad,y+h-pad);
-        rim.rewind();rim.addRoundRect(rect,radius-pad,radius-pad,Path.Direction.CW);
-        pen.setStrokeCap(Paint.Cap.ROUND);pen.setStyle(Paint.Style.STROKE);
-        if(level>0){
-            float pulse=.89f+.11f*(float)Math.sin(now*.009*cfg.aura.speed);
-            for(int i=4;i>0;i--){
-                pen.setStrokeWidth(Math.max(.6f,cfg.aura.width*(.52f+i*i*.68f*level*pulse)));
-                color(left>=right?a:b,level*(i==1?.84f:.26f/i));
-                c.drawPath(rim,pen);
-            }
+        if(flow>.005f){
+            float center=len*(.5f+.39f*balance),range=len*.075f*cfg.flow.width;
+            section(c,center-range,center+range,balance<0?a:b,flow,2.3f);
+            section(c,center-range*.36f,center+range*.36f,Color.WHITE,flow,1f);
         }
-        if(flow>0){
-            // The luminous point follows the real stereo image along the bottom contour.
-            float r=radius-pad;
-            lower.rewind();
-            lower.arcTo(rect.left,rect.bottom-2*r,rect.left+2*r,rect.bottom,180,-90,true);
-            lower.lineTo(rect.right-r,rect.bottom);
-            lower.arcTo(rect.right-2*r,rect.bottom-2*r,rect.right,rect.bottom,90,-90,false);
-            length.setPath(lower,false);
-            float len=length.getLength(),center=len*(.5f+.36f*balance);
-            float half=len*.09f*cfg.flow.width;
-            part.rewind();length.getSegment(center-half,center+half,part,true);
-            pen.setStrokeWidth(4*cfg.flow.width);color(balance<0?a:b,.58f*flow);c.drawPath(part,pen);
-            pen.setStrokeWidth(1.25f);color(Color.WHITE,flow);c.drawPath(part,pen);
-        }
-        pen.setStyle(Paint.Style.FILL);
     }
 }

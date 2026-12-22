@@ -2,64 +2,69 @@ package com.cinnamley.pawisland;
 
 import android.graphics.*;
 
-/** Local x follows the waterline. Positive simulated height points out of the liquid. */
+/** The surface normal controls both the refracted ray and the narrow specular highlight. */
 final class WaterSurface {
     final WaterField field=new WaterField();
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path line=new Path(),body=new Path(),glints=new Path();
-    private void ink(int color,float alpha,float size){
-        p.setColor(color);p.setAlpha(Math.round(255*Math.max(0,Math.min(1,alpha))));
-        p.setStyle(size==0?Paint.Style.FILL:Paint.Style.STROKE);
-        p.setStrokeWidth(size);
-    }
+    private final Path line=new Path(),body=new Path(),caustic=new Path(),glints=new Path();
+    private final Matrix matrix=new Matrix();
+    private Shader wash,ridge;
+    private int a,b;
     boolean refraction=true;
-    private final Path caustic=new Path();
-    static float heightAt(float value){
-        return value*1.75f/(1+.75f*Math.abs(value));
+    private void palette(int first,int second){
+        if(wash!=null&&a==first&&b==second)return;
+        a=first;b=second;
+        wash=new LinearGradient(0,-1,0,1,first,second&0xffffff,Shader.TileMode.CLAMP);
+        ridge=new LinearGradient(0,0,1,0,new int[]{second,first,0xfff6fcff,first,second},
+            new float[]{0,.32f,.5f,.68f,1},Shader.TileMode.CLAMP);
     }
+    private void ink(int tint,float alpha,float width){
+        p.setShader(null);p.setColor(tint);p.setAlpha(Math.round(255*Math.max(0,Math.min(1,alpha))));
+        p.setStyle(width==0?Paint.Style.FILL:Paint.Style.STROKE);
+        p.setStrokeWidth(width);p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeCap(Paint.Cap.ROUND);
+    }
+    static float heightAt(float v){return v*(1.32f-.32f*v);}
     void draw(Canvas c,float width,float depth,int first,int second,float opacity){
-        if(opacity<=.002f||width<=0||depth<=0)return;
-        float dx=width/WaterField.END,amp=depth*.98f,weight=Math.max(.65f,Math.min(depth*.08f,width/132));
+        if(opacity<=.002f||width<=0||depth<=0||field.energy<=0)return;
+        palette(first,second);
+        float dx=width/WaterField.END,amp=depth*.98f;
+        float weight=Math.max(.65f,Math.min(depth*.087f,width/128));
         float[] h=field.height;
-        line.rewind();line.moveTo(0,0);glints.rewind();
-        for(int i=1;i<=WaterField.END;i++){
+        matrix.setScale(width,depth);ridge.setLocalMatrix(matrix);wash.setLocalMatrix(matrix);
+        line.rewind();glints.rewind();caustic.rewind();
+        float lastX=0,lastY=0;
+        for(int i=0;i<=WaterField.END;i++){
             float x=i*dx,y=-amp*heightAt(h[i]);
-            line.lineTo(x,y);
-            if(h[i]-h[i-1]>.019f){
-                glints.moveTo(x-dx,-amp*heightAt(h[i-1]));glints.lineTo(x,y);
+            if(i==0)line.moveTo(x,y);
+            else line.quadTo(lastX,lastY,(x+lastX)*.5f,(y+lastY)*.5f);
+            float slope=(heightAt(h[Math.min(i+1,WaterField.END)])-heightAt(h[Math.max(i-1,0)]))*amp/(2*dx);
+            if(refraction&&h[i]>.005f){
+                float offset=WaterOptics.offset(slope,depth-y);
+                float under=y+(depth-y)*(.42f-.19f*h[i]);
+                if(i==0||h[i-1]<=.005f)caustic.moveTo(x+offset,under);
+                else caustic.lineTo(x+offset,under);
             }
+            if(h[i]>.08f&&slope>.025f){glints.moveTo(lastX,lastY);glints.lineTo(x,y);}
+            lastX=x;lastY=y;
         }
+        line.lineTo(width,0);
         body.set(line);body.lineTo(width,depth);body.lineTo(0,depth);body.close();
-        ink(second,opacity*.26f,0);c.drawPath(body,p);
-        if(refraction&&field.energy>0&&dx>0){
-            caustic.rewind();
-            float prev=0;
-            for(int i=0;i<=WaterField.END;i++){
-                float slope=(heightAt(h[Math.min(i+1,WaterField.END)])-heightAt(h[Math.max(i-1,0)]))*amp/(2*dx);
-                float crest=heightAt(h[i]),surface=-amp*crest;
-                float bend=WaterOptics.offset(slope,depth-surface);
-                float x=i*dx+bend,y=surface+(depth-surface)*.55f;
-                if(i==0)caustic.moveTo(x,y);else caustic.lineTo(x,y);
-                if(prev-bend>dx*.08f&&crest>.025f){
-                    ink(0xffecffff,opacity*Math.min(.85f,(prev-bend)/dx),weight*.82f);
-                    c.drawLine(i*dx,surface,x,y,p);
-                }
-                prev=bend;
-            }
-            ink(second,opacity*.34f*field.energy,weight*2.8f);c.drawPath(caustic,p);
-            ink(0xffdcffff,opacity*.81f*field.energy,weight*.75f);c.drawPath(caustic,p);
+        ink(first,.78f*opacity,0);p.setShader(wash);c.drawPath(body,p);
+        if(refraction){
+            ink(second,.31f*opacity,weight*3);c.drawPath(caustic,p);
+            ink(0xffcdf6ff,.65f*opacity,weight*.62f);c.drawPath(caustic,p);
         }
-        ink(first,opacity*.22f,weight*4);c.drawPath(line,p);
-        ink(first,opacity*.94f,weight*1.45f);c.drawPath(line,p);
-        ink(0xffeeffff,opacity,weight);c.drawPath(glints,p);
-        ink(0xffedffff,opacity,0);
+        ink(first,.2f*opacity,weight*3.6f);c.drawPath(line,p);
+        ink(first,opacity,weight);p.setShader(ridge);c.drawPath(line,p);
+        ink(0xfffaffff,opacity,weight*.76f);c.drawPath(glints,p);
+        ink(0xffeaffff,opacity,0);
         for(int i=0;i<field.alive.length;i++)if(field.alive[i])
-            c.drawCircle(field.x[i]*dx,-amp*field.y[i],weight*(.64f+.21f*(i%3)),p);
+            c.drawCircle(field.x[i]*dx,-amp*field.y[i],weight*(.71f+.12f*(i%3)),p);
     }
     void island(Canvas c,float x,float y,float width,float half,int a,int b){
         c.save();c.clipRect(x,y-half,x+width,y+half);
-        c.translate(x,y+half*.12f);
-        draw(c,width,half,a,b,.32f+.68f*field.energy);
+        c.translate(x,y+half*.16f);
+        draw(c,width,half,a,b,(float)Math.sqrt(field.energy));
         c.restore();
     }
 }

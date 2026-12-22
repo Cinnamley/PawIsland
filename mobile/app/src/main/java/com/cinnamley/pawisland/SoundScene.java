@@ -15,14 +15,14 @@ final class SoundScene {
         {.98f,0,0,0,4, 0,.93f,0,0,0, 0,0,1.05f,0,8, 0,0,0,1,0}
     };
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path ribbon=new Path();
+
     final Wave2D wave=new Wave2D();
     private long palette;
     private int filter=-1,first,second,theme;
-    private float t;
+
     float kick,bass,voice,air,side,light;
     boolean dance=true;
-    private Shader glow,veil;
+    private Shader glow;
     ColorFilter tone;
     static int primary(int choice,int accent){return choice==0?accent:LIGHTS[choice][0];}
     static int secondary(int choice,int accent){return choice==0?accent:LIGHTS[choice][1];}
@@ -39,14 +39,14 @@ final class SoundScene {
         second=colors==0?secondary(choice,accent):(int)colors;
         tone=choice==0?null:new ColorMatrixColorFilter(TONES[choice]);
         glow=new RadialGradient(0,0,1,first,first&0xffffff,Shader.TileMode.CLAMP);
-        veil=new LinearGradient(0,0,0,130,second,second&0xffffff,Shader.TileMode.CLAMP);
+
     }
     private static float ease(float from,float to,float dt){
         return from+(to-from)*(1-(float)Math.exp(-dt*(to>from?31:7)));
     }
-    private static float sin(float x){return (float)Math.sin(x);}
+
     void update(Rhythm.Frame frame,long now,float dt,float gain,boolean motion,int glow){
-        if(motion)t=(t+dt)%6283.185f;
+
         if(!motion||frame!=null&&!frame.fresh(now))frame=null;
         wave.motion.update(frame,now,dt,gain);
         boolean live=frame!=null&&gain>0;
@@ -66,48 +66,32 @@ final class SoundScene {
         if(light>0)light(c,x,y,width,height,(int)(light*103));
     }
     void sky(Canvas c,float width,float height,boolean stars,boolean compact){
+        if(filter==0||light<=.002f)return;
         if(compact){
-            if(light>0)light(c,201,23,66+light*26,29,(int)(light*78));
+            light(c,width*.64f,height,72+light*12,28,(int)(light*52));
             return;
         }
-        if(filter==0)return;
-        light(c,70+sin(.5f*t)*27,96,168+light*20,164,21+(int)(light*48));
-        if(filter==1){
-            for(int i=0;i<2;i++){
-                float y=77+24*i+9*sin(t*.9f+i),rise=25+voice*33;
-                ribbon.rewind();ribbon.moveTo(0,y);
-                ribbon.cubicTo(92,y-rise,128,y+rise,260,y-33*sin(t*.6f+i));
-                ribbon.quadTo(350,y-34,width,y+12);
-                ribbon.lineTo(width,0);ribbon.lineTo(0,0);ribbon.close();
-                p.setShader(veil);p.setAlpha(20+i*6);c.drawPath(ribbon,p);p.setShader(null);
-            }
-        }else if(filter==2){
-            light(c,111+sin(t*.35f)*15,height-20,216,160,71+(int)(light*38));
-        }else{
-            light(c,width-52,27,205,128,56+(int)(light*44));
-        }
+        float horizon=height*.51f;
+        light(c,88,horizon,156+18*light,130,(int)(light*78));
         if(!stars)return;
-        for(int i=0;i<27;i++){
-            float phase=t*(.043f+.012f*(i%3))+i*.721f;
-            phase-=(float)Math.floor(phase);
-            float x=(i*137+29)%175+sin(phase*6.28f+i)*9;
-            float y=height*(1-phase);
-            float size=(.62f+.28f*(i%4))*(1+air*.9f);
-            p.setColor(i%2==0?first:second);
-            p.setAlpha((int)((80+air*90)*sin(phase*3.14159f)));
-            if(filter==3&&i%3==0){
-                c.drawOval(x-size*2,y-size*.4f,x+size*2,y+size*.4f,p);
-                c.drawOval(x-size*.4f,y-size*2,x+size*.4f,y+size*2,p);
-            }else c.drawCircle(x,y,size,p);
+        // Small, stationary reflections in the album-side margin. No background loop.
+        p.setColor(first);
+        for(int i=0;i<7;i++){
+            float x=10+(i*53%162),y=22+(i*37%156);
+            p.setAlpha((int)(150*light*(1-i*.09f)));
+            c.drawCircle(x,y,.65f+.4f*light,p);
         }
+        p.setAlpha(255);
     }
     void vinyl(Canvas c){
-        if(light<=0)return;
-        float radius=84+light*32;
-        light(c,90,141,radius,radius,(int)(light*235));
-        p.setStyle(Paint.Style.STROKE);
-        p.setColor(second);p.setStrokeWidth(1+light*1.4f);p.setAlpha((int)(light*175));
-        c.drawCircle(90,141,74+light*1.5f,p);
+        if(light<=.002f)return;
+        p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+        p.setStrokeWidth(.7f+light*1.45f);
+        p.setColor(first);p.setAlpha((int)(light*205));
+        float span=18+light*66;
+        c.drawArc(14,65,166,217,180-span/2,span,false,p);
+        p.setColor(second);p.setAlpha((int)(light*178));
+        c.drawArc(14,65,166,217,-span/2,span,false,p);
         p.setStyle(Paint.Style.FILL);p.setAlpha(255);
     }
 }

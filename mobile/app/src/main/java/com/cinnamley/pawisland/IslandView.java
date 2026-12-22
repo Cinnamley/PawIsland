@@ -349,6 +349,23 @@ final class IslandView extends FrameLayout {
         if(!android.text.TextUtils.equals(label.getText(),value))label.setText(value);
         label.highlight(cue,pos+lyrics.shift);
     }
+    void drawScore(Canvas c,DockScore score,float width,float height,long now,Vfx cfg){
+        long pos=current(),time=pos+lyrics.shift;
+        Lrc.Line line=dockCue(pos);
+        boolean words=line!=null;
+        String next="";
+        if(cfg.following){
+            if(!words)next=artist;
+            else{
+                int i=Lrc.displayIndex(lyrics.lines,time)+1;
+                if(i>0&&i<lyrics.lines.size()&&lyrics.lines.get(i).time-time<9000)
+                    next=lyrics.lines.get(i).text;
+            }
+        }
+        float progress=cfg.progress&&duration>0&&pos>=0?Math.min(1,pos/(float)duration):-1;
+        score.draw(c,width,height,now,words?line.text:title,next,words?null:art,
+            words?line.progress(time):-1,progress,primary(),cfg.font,cfg.lift,motion());
+    }
     private boolean showPill(){
         if(dockOwnsCaption)return false;
         long pos=current();
@@ -1205,7 +1222,7 @@ final class IslandView extends FrameLayout {
             paint.setColor(backing);
             int half=miniHalf();
             c.drawRoundRect(-half,0,half,36,18,18,paint);
-            if(transparency<100)halo.border(c,-half,0,2*half,36,18,true);
+            if(transparency<100&&!vfx.aura.on)halo.border(c,-half,0,2*half,36,18,true);
             aura(c,-half,0,half*2,36,18,now);
             if(idleMini()){
                 scene.clockLight(c,0,18,40,20);
@@ -1274,24 +1291,18 @@ final class IslandView extends FrameLayout {
         boolean animate=motion();
         if(!waveEnabled||data!=null&&!data.fresh(elapsed))data=null;
         scene.update(data,elapsed,dt,strength/100f,animate,glow);
-        GlitchMotion stereo=animate&&!preview?IslandService.glitchFrame():null;
-        stereoLive=stereo!=null;
-        leftLight=stereoLive?stereo.glow(0):scene.light;
-        rightLight=stereoLive?stereo.glow(1):scene.light;
-        float target=stereoLive?stereo.pan:0;
+        MusicInput input=MusicInput.read(elapsed);
+        stereoLive=animate&&waveEnabled&&input.stereo;
+        float scaleLight=strength*glow/10000f;
+        leftLight=stereoLive?Math.min(1,input.left*scaleLight):scene.light;
+        rightLight=stereoLive?Math.min(1,input.right*scaleLight):scene.light;
+        float target=stereoLive?input.pan:0;
         pan+=(target-pan)*(1-(float)Math.exp(-dt*vfx.flow.speed*16));
-        if(stereoLive)scene.light=Math.max(leftLight,rightLight);
+        if(stereoLive){scene.light=Math.max(leftLight,rightLight);scene.bass=input.peak();}
         if(animate&&waveEnabled&&waterEnabled){
-            float bass=data==null?0:data.bass*strength*.01f;
-            float direction=0;
-            if(stereoLive&&android.os.Build.VERSION.SDK_INT>=29){
-                StereoBass.Levels pair=StereoService.latest;
-                bass=pair==null?0:Math.max(pair.waterL,pair.waterR)*pair.fade(elapsed)*strength*.01f;
-                direction=pair==null?0:pair.waterPan();
-            }
             water.field.sensitivity=vfx.waterGain;
-            water.field.advance(elapsed,bass,direction,1,0,1);
-        }
+            water.field.advance(elapsed,input.peak()*strength*.01f,input.pan,1,0,1);
+        }else water.field.clear();
         halo.step(scene,dt,glow,animate);
         if(atCamera()){
             drawCamera(c,dt,now,animate);
@@ -1368,7 +1379,7 @@ final class IslandView extends FrameLayout {
         if(!open||petSize()>0)
             pet.draw(c,open?petLeft():12,h,open?petSize():52,animate?dt:0,now,scene,speed/100f);
         if(animate&&(!open||petSize()>0))halo.sparks(c,now);
-        if((!open||player)&&transparency<100)halo.border(c,0,0,w,h,r,!open);
+        if(!vfx.aura.on&&(!open||player)&&transparency<100)halo.border(c,0,0,w,h,r,!open);
         aura(c,0,0,w,h,r,now);
         c.restore();
         if(animate&&isShown()&&(!open||petSize()>0||(vfx.aura.on||waterEnabled)&&waveEnabled))postInvalidateOnAnimation();

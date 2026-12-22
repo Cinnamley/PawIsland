@@ -296,7 +296,7 @@ public final class MainActivity extends Activity {
     private void vfxPanel(LinearLayout root){
         LinearLayout panel=group(root,"Phối hiệu ứng");
         Ui.gap(panel,10);
-        demo=new VfxDemo(this,preview,-1);panel.addView(demo,-1,dp(224));
+        demo=new VfxDemo(this,preview,-1);panel.addView(demo,-1,dp(268));
         Ui.gap(panel,6);
         LinearLayout row=Ui.row(this);panel.addView(row);
         for(int i=0;i<styles.length;i++){
@@ -368,10 +368,14 @@ public final class MainActivity extends Activity {
     }
     private void effectsPanel(LinearLayout root){
         vfxPanel(root);
-        LinearLayout panel=group(root,"Tag dưới màn hình");
-        preference(panel,"bottomLyrics","Lời ở đáy","Theo từng từ nếu có mốc thời gian. Hiện tên bài khi chưa có lời.",true);
+        LinearLayout panel=group(root,"Dưới màn hình");
+        preference(panel,"bottomLyrics","Lời ở đáy","Theo từng từ nếu có mốc thời gian. Hiện bìa và tên bài khi chưa có lời.",true);
+        preference(panel,"dockNext","Câu tiếp theo","Khi chưa có lời, hiện tên nghệ sĩ.",true);
+        preference(panel,"dockProgress","Tiến độ bài hát","",true);
+        slider(panel,"Cỡ chữ lời hát","dockFont",14,22,18);
+        slider(panel,"Nâng lời lên","dockLift",0,88,0);
         preference(panel,"bottomWater","Sóng đáy theo bass","Bật Sóng nhạc hoặc Glitch 2 để nhận nhịp.",true);
-        preference(panel,"refraction","Khúc xạ ánh sáng","Bẻ ánh sáng theo mặt sóng. Glitch 2 còn làm lệch ảnh trong dải nước ở đáy.",true);
+        preference(panel,"refraction","Khúc xạ ánh sáng","Glitch 2 dùng ảnh màn hình trong dải nước ở đáy khi đang chia sẻ.",true);
         preference(panel,"bottomAuto","Ẩn khi toàn màn hình","Tự ẩn khi Android báo cả hai thanh hệ thống đã ẩn.",true);
         panel=group(root,"Âm thanh");
         spectrum=option(panel,"Sóng nhạc","Wave 2D cần quyền micrô để đọc âm thanh đầu ra. Không lưu bản ghi.",
@@ -620,10 +624,10 @@ public final class MainActivity extends Activity {
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
         boolean surface=key.equals("transparency"),delay=key.equals("foldSeconds");
-        SharedPreferences prefs=key.equals("waterGain")||key.equals("glow")||key.equals("glitchThreshold")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
+        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("glitchThreshold")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
-        String unit=delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
+        String unit=key.startsWith("dock")?" dp":delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
         Ui.gap(panel,10);
         LinearLayout title=Ui.row(this);panel.addView(title);
         Ui.fill(title,Ui.text(this,name,15,Ui.INK,false));
@@ -643,7 +647,7 @@ public final class MainActivity extends Activity {
                 if(calibration&&preview.isShown())preview.placementChanged();
             }
             public void onStartTrackingTouch(SeekBar b){
-                if(surface||delay)return;
+                if(surface||delay||key.startsWith("dock"))return;
                 handler.removeCallbacks(hideGuide);
                 if(IslandService.running){
                     preview.setVisibility(View.INVISIBLE);
@@ -652,7 +656,7 @@ public final class MainActivity extends Activity {
                 }
             }
             public void onStopTrackingTouch(SeekBar b){
-                if(surface||delay)return;
+                if(surface||delay||key.startsWith("dock"))return;
                 IslandService.settingsVisible(true);preview.setVisibility(View.VISIBLE);preview.placementChanged();
             }
         });

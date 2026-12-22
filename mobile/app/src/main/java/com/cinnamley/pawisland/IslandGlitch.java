@@ -21,11 +21,11 @@ final class IslandGlitch {
         for(int side=0;side<2;side++){
             float power=fx.strength(side);
             if(power<=0)continue;
-            int rows=3;
+            int rows=2;
             for(int i=0;i<rows;i++){
                 float y=height*(i+.24f+.46f*fx.lane(side,10+i))/rows;
-                float thickness=Math.max(1,Math.min(height*.09f,density*4)*(.45f+power*.55f));
-                float shift=Math.min((right-left)*.085f,8*density)*power*(.52f+.48f*fx.lane(side,30+i));
+                float thickness=Math.max(1,Math.min(height*.07f,density*3)*(.45f+power*.55f));
+                float shift=Math.min((right-left)*.064f,6*density)*power*(.52f+.48f*fx.lane(side,30+i));
                 int pieces=fx.pieces(side);
                 float start=side==0?left:mid,width=(mid-left)/pieces;
                 for(int j=0;j<pieces;j++){

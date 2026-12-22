@@ -57,9 +57,15 @@ final class Vfx {
     }
     final Effect flow=new Effect(FLOW),shatter=new Effect(SHATTER),aura=new Effect(AURA),
         shock=new Effect(SHOCK),bands=new Effect(BANDS),dust=new Effect(DUST);
+    boolean following=true,progress=true;
+    int font=18,lift;
     boolean refraction=true;
     float waterGain=1.6f;
     void read(SharedPreferences prefs){
+        following=prefs.getBoolean("dockNext",true);
+        progress=prefs.getBoolean("dockProgress",true);
+        font=Math.max(14,Math.min(22,prefs.getInt("dockFont",18)));
+        lift=Math.max(0,Math.min(88,prefs.getInt("dockLift",0)));
         refraction=prefs.getBoolean("refraction",true);
         waterGain=prefs.getInt("waterGain",160)*.01f;
         flow.read(prefs,true);shatter.read(prefs,true);aura.read(prefs,true);

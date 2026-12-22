@@ -29,7 +29,7 @@ final class GlitchMotion {
         return Math.max(0,Math.min(1,sample*gain));
     }
     private int period(){return fragments()?Math.round(175/shatter.speed):145;}
-    void reset(){last=-1;light[0]=light[1]=power[0]=power[1]=0;}
+    void reset(){onset[0]=onset[1]=-1000;last=-1;light[0]=light[1]=power[0]=power[1]=0;}
     void update(long now,float left,float right,float gain,int threshold){
         float gate=Math.max(0,Math.min(100,threshold))/100f;
         for(int i=0;i<2;i++){
@@ -37,13 +37,13 @@ final class GlitchMotion {
             if(v<=gate){
                 power[i]=0;
             }else{
-                if(last<0||now<last||light[i]<=gate){
+                if(last<0||now<last||light[i]<=gate&&now-onset[i]>=95){
                     onset[i]=now;
                     initial[i]=.23f+.77f*(float)Math.sqrt((v-gate)/(1-gate));
                 }
-                float over=(v-gate)/(1-gate);
+
                 float hit=1f-Math.min(1,(now-onset[i])/(float)period());
-                power[i]=fragments()?initial[i]*hit*hit:(.23f+.77f*(float)Math.sqrt(over))*(.64f+.36f*hit);
+                power[i]=initial[i]*hit*hit;
             }
             light[i]=v;
         }

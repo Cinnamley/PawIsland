@@ -3,18 +3,18 @@ package com.cinnamley.pawisland;
 import android.app.KeyguardManager;
 import android.content.*;
 import android.graphics.*;
-import android.graphics.drawable.GradientDrawable;
+
 import android.os.*;
 import android.view.*;
-import android.widget.FrameLayout;
+
 
 /** Non-interactive overlay above system navigation. Consumes existing media and projection data. */
-final class BottomDock extends FrameLayout {
+final class BottomDock extends View {
     private final IslandView island;
     private final WindowManager wm;
     private final KeyguardManager lock;
     private final SharedPreferences prefs,placement;
-    private final KaraokeText label;
+    private final DockScore score=new DockScore();
     private final WaterSurface water=new WaterSurface();
     private final GlitchMotion tear=new GlitchMotion();
     private final Vfx style=new Vfx();
@@ -37,17 +37,6 @@ final class BottomDock extends FrameLayout {
         prefs=context.getSharedPreferences("island",0);
         placement=context.getSharedPreferences("placement",0);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        label=new KaraokeText(context,0xffe5fff8,4*d,true);
-        label.setTextColor(Color.WHITE);label.setTextSize(16);
-        label.setSingleLine(true);label.setHorizontallyScrolling(true);
-        label.setIncludeFontPadding(false);label.setShadowLayer(3*d,0,d,Color.BLACK);
-        label.setPadding(dp(14),0,dp(14),0);
-        GradientDrawable bg=new GradientDrawable();
-        bg.setCornerRadius(dp(20));bg.setColor(0xbb070c15);
-        label.setBackground(bg);
-        LayoutParams p=new LayoutParams(-2,dp(38),Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL);
-        p.leftMargin=p.rightMargin=dp(16);p.bottomMargin=dp(29);
-        addView(label,p);
         setOnApplyWindowInsetsListener((v,insets)->{updateHidden(insets);return insets;});
     }
     private int dp(float v){return Math.round(v*d);}
@@ -67,21 +56,27 @@ final class BottomDock extends FrameLayout {
         if(!visible||!island.dockPlaying()||lock.isKeyguardLocked()||(!lyrics&&!waves)){
             close();return;
         }
+        int height=dp(lyrics?104+style.lift:28);
+        float alpha=placement.getBoolean("edgeLight",false)?.51f:.78f;
         if(!attached){
             if(SystemClock.elapsedRealtime()<retry)return;
-            WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,dp(74),
+            WindowManager.LayoutParams p=new WindowManager.LayoutParams(-1,height,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
             OverlayWindow.fit(p,false);p.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;
             // Combined with either .58-alpha edge, obscuring opacity remains below .80.
-            p.alpha=.50f;
+            p.alpha=alpha;
             p.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
             try{wm.addView(this,p);attached=true;}
             catch(RuntimeException error){retry=SystemClock.elapsedRealtime()+5000;return;}
         }
+        WindowManager.LayoutParams lp=(WindowManager.LayoutParams)getLayoutParams();
+        if(lp!=null&&(lp.height!=height||lp.alpha!=alpha)){
+            lp.height=height;lp.alpha=alpha;
+            try{wm.updateViewLayout(this,lp);}catch(RuntimeException lost){close();return;}
+        }
         updateHidden(getRootWindowInsets());
-        updateCaption();
         invalidate();
     }
     private void updateHidden(WindowInsets insets){
@@ -104,42 +99,31 @@ final class BottomDock extends FrameLayout {
         if(!attached)return;
         attached=false;island.dockCaption(false);
         try{wm.removeViewImmediate(this);}catch(IllegalArgumentException ignored){}
-        label.setText("");water.field.clear();tear.reset();
+        water.field.clear();tear.reset();
     }
-    private void updateCaption(){
-        if(hidden||!lyrics){label.setVisibility(GONE);return;}
-        label.setVisibility(VISIBLE);
-        island.bindDock(label);
-    }
-    @Override protected void dispatchDraw(Canvas c){
-        if(!attached||hidden||!island.dockPlaying())return;
-        updateCaption();
-        if(waves)drawWater(c,SystemClock.elapsedRealtime());
-        super.dispatchDraw(c);
+    @Override protected void onDraw(Canvas c){
+        if(!attached||hidden||!island.dockPlaying()||getWidth()==0)return;
+        long now=SystemClock.elapsedRealtime();
+        if(lyrics){
+            c.save();c.scale(d,d);
+            island.drawScore(c,score,getWidth()/d,getHeight()/d,now,style);
+            c.restore();
+        }
+        if(waves)drawWater(c,now);
         if(waves&&water.field.energy>0)postInvalidateOnAnimation();
         else if(waves)postInvalidateDelayed(32);
-        else postInvalidateDelayed(65);
+        else postInvalidateDelayed(48);
     }
     private void drawWater(Canvas c,long now){
-        float bass=0,left=0,right=0;
+        MusicInput input=MusicInput.read(now);
         Bitmap frame=null;
-        if(stereo&&Build.VERSION.SDK_INT>=29){
-            if(!StereoService.active||!StereoService.contentVisible||!StereoService.selected)return;
-            StereoBass.Levels pair=StereoService.latest;
-            if(pair!=null){
-                bass=Math.max(pair.waterL,pair.waterR)*pair.fade(now)*gain;
-                left=pair.value(now,false);right=pair.value(now,true);
-                if(StereoService.feed!=null&&pair.fade(now)>0)frame=StereoService.feed.current();
-            }
-        }else{
-            Rhythm.Frame f=OutputSpectrum.latest;
-            if(f!=null&&f.fresh(now))bass=f.bass*gain;
-        }
-        water.field.advance(now,bass,0,1,0,1);
-        tear.update(now,left,right,gain*brightness,threshold);
+        if(input.stereo&&Build.VERSION.SDK_INT>=29&&StereoService.feed!=null)
+            frame=StereoService.feed.current();
+        water.field.advance(now,input.peak()*gain,0,1,0,1);
+        tear.update(now,input.left,input.right,gain*brightness,input.stereo?threshold:100);
         float e=water.field.energy;
         if(e<=0||brightness<=0)return;
-        float depth=dp(13);
+        float depth=dp(11);
         c.save();c.translate(0,getHeight()-depth);
         if(frame!=null&&!frame.isRecycled()&&getDisplay()!=null){
             getDisplay().getRealSize(screen);getLocationOnScreen(xy);
