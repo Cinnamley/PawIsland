@@ -160,7 +160,7 @@ final class IslandView extends FrameLayout {
         reduced=settings.getBoolean("reduced",false);
         glow=settings.getInt("glow",100);
         readBackground();
-        vfx.read(settings);water.refraction=vfx.refraction;water.chevrons=vfx.chevrons;
+        vfx.read(settings);water.bloom=vfx.bloom;water.refraction=vfx.refraction;water.chevrons=vfx.chevrons;
         scene.configure(filter,accent,Vfx.enabled(settings,Vfx.ALBUM)?albumColors:0);
         pet.useLayered=settings.getInt("skin",0)==1;
         scene.dance=dance;

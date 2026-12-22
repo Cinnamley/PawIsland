@@ -4,6 +4,7 @@ import android.graphics.*;
 
 /** Contour light shares the low-frequency level of the corresponding speaker. */
 final class VfxPainter {
+    private final Bloom bloom=new Bloom();
     private final Paint pen=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path contour=new Path(),part=new Path(),beam=new Path();
     private final PathMeasure measure=new PathMeasure();
@@ -18,7 +19,7 @@ final class VfxPainter {
         pen.setStyle(width>0?Paint.Style.STROKE:Paint.Style.FILL);pen.setStrokeWidth(width);
         pen.setStrokeCap(Paint.Cap.ROUND);
     }
-    private void light(Canvas c,float y,float span,float width,int color,float power){
+    private void light(Canvas c,float y,float span,float width,int color,float power,Vfx.Effect filter){
         if(power<=.003f||width<=0)return;
         if(feather==null||cached!=color){
             cached=color;feather=new RadialGradient(0,0,1,color,color&0xffffff,Shader.TileMode.CLAMP);
@@ -28,6 +29,7 @@ final class VfxPainter {
         float core=Math.max(1,width*.105f);
         beam.rewind();beam.moveTo(0,y-span*.82f);
         beam.quadTo(core*1.4f,y,0,y+span*.82f);beam.close();
+        bloom.stroke(c,beam,filter,color,power,core*.45f,width*.54f);
         ink(0xffedffff,power,0);c.drawPath(beam,pen);
     }
     void edge(Canvas c,float w,float h,int a,int b,Vfx cfg,long now,boolean right,
@@ -42,10 +44,11 @@ final class VfxPainter {
         float drive=stereo?cfg.flow.value(bass):0;
         float center=.5f-.19f*pan*drive;
         light(c,h*center,h*(.115f+.27f*bass),w*Math.min(1,.22f+.52f*bass+.19f*drive*cfg.flow.width),
-            right?b:a,bass);
+            right?b:a,bass,cfg.bloom);
         if(cfg.shock.on||cfg.bands.on||(!cfg.chevrons&&cfg.dust.on)){
             float broad=cfg.shock.value(sub),fine=cfg.bands.value(sub),drops=cfg.chevrons?0:cfg.dust.value(sub);
             Vfx.Effect main=cfg.shock.on?cfg.shock:cfg.bands.on?cfg.bands:cfg.dust;
+            water.bloom=cfg.bloom;
             water.chevrons=cfg.chevrons;
             water.refraction=cfg.refraction;
             water.field.sensitivity=cfg.waterGain;
@@ -69,11 +72,12 @@ final class VfxPainter {
             }
         }else water.field.clear();
         if(charge>=0&&charge<1)
-            light(c,h*(1.1f-1.32f*charge),h*.17f,w*.87f,0xff72e6bb,Math.min(1,(1-charge)*5));
+            light(c,h*(1.1f-1.32f*charge),h*.17f,w*.87f,0xff72e6bb,Math.min(1,(1-charge)*5),cfg.bloom);
     }
-    private void section(Canvas c,float start,float stop,int tint,float alpha,float width){
+    private void section(Canvas c,float start,float stop,int tint,float alpha,float width,Vfx.Effect filter){
         part.rewind();
         if(!measure.getSegment(Math.max(0,start),Math.min(stop,measure.getLength()),part,true))return;
+        bloom.stroke(c,part,filter,tint,alpha,width,Math.min(9,width*5));
         ink(tint,alpha*.21f,width*3.6f);c.drawPath(part,pen);
         ink(tint,alpha,width);c.drawPath(part,pen);
     }
@@ -92,14 +96,14 @@ final class VfxPainter {
             float u=cfg.aura.value(left),v=cfg.aura.value(right);
             float size=Math.max(.62f,cfg.aura.width*1.42f);
             float span=.12f+.35f*Math.min(1,cfg.aura.speed);
-            if(u>.005f)section(c,0,len*(.06f+span*u),a,u,size);
-            if(v>.005f)section(c,len*(.94f-span*v),len,b,v,size);
+            if(u>.005f)section(c,0,len*(.06f+span*u),a,u,size,cfg.bloom);
+            if(v>.005f)section(c,len*(.94f-span*v),len,b,v,size,cfg.bloom);
         }
         float flow=stereo?cfg.flow.value(Math.max(left,right)):0;
         if(flow>.005f){
             float center=len*(.5f+.39f*balance),range=len*.075f*cfg.flow.width;
-            section(c,center-range,center+range,balance<0?a:b,flow,2.3f);
-            section(c,center-range*.36f,center+range*.36f,Color.WHITE,flow,1f);
+            section(c,center-range,center+range,balance<0?a:b,flow,2.3f,cfg.bloom);
+            section(c,center-range*.36f,center+range*.36f,Color.WHITE,flow,1f,null);
         }
     }
 }

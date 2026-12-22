@@ -257,6 +257,8 @@ public final class MainActivity extends Activity {
         preference(panel,"stars","Sao trên đảo","",true);
         panel=group(root,"Bộ lọc ánh sáng");
         choice(panel,"filter",SoundScene.FILTERS,1);
+        Ui.rule(panel);
+        action(panel,"Tùy chỉnh Bloom",Glyph.Mark.MIX,()->tuneEffect(Vfx.BLOOM));
         panel=group(root,"Wave 2D");
         preference(panel,"water","Nhịp bass trên đảo","Dùng kiểu đã chọn trong Hiệu ứng. Tắt để dùng Wave 2D.",true);
         choice(panel,"waveStyle",Wave2D.STYLES,0);
@@ -321,7 +323,7 @@ public final class MainActivity extends Activity {
         for(int i=0;i<layers.length;i++){
             int n=i;
             if(i!=0)Ui.rule(panel);
-            if(i<Vfx.ALBUM){
+            if(Vfx.tunable(i)){
                 LinearLayout row=Ui.row(this);panel.addView(row);
                 TextView name=Ui.button(this,Vfx.NAMES[i],()->tuneEffect(n));
                 name.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
@@ -348,8 +350,12 @@ public final class MainActivity extends Activity {
         hint(box,Vfx.INFO[n]);
         VfxDemo sample=new VfxDemo(this,preview,n);
         box.addView(sample,-1,dp(224));
-        hint(box,layers[n].isChecked()?"Hiệu ứng đang bật.":"Hiệu ứng đang tắt. Bật trong danh sách để dùng.");
+        if(n==Vfx.BLOOM){
+            Switch enabled=option(box,"Bật Bloom","",layers[n].isChecked());
+            enabled.setOnCheckedChangeListener((v,on)->{layers[n].setChecked(on);sample.update();});
+        }else hint(box,layers[n].isChecked()?"Hiệu ứng đang bật.":"Hiệu ứng đang tắt. Bật trong danh sách để dùng.");
         for(int j=0;j<Vfx.PARAMS.length;j++){
+            if(n==Vfx.BLOOM&&j==1)continue; // Bloom follows the source without its own clock.
             String key=Vfx.key(n,j);
             SeekBar bar=slider(box,Vfx.PARAMS[j],key,25,175,100);
             bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
@@ -369,6 +375,9 @@ public final class MainActivity extends Activity {
     private void effectsPanel(LinearLayout root){
         vfxPanel(root);
         LinearLayout panel=group(root,"Dưới màn hình");
+        choice(panel,"dockMode",new String[]{"Sát mép","Giữ lời","Trên phím"},DockPlacement.EDGE);
+        hint(panel,"Sát mép đưa cả lời và nhịp xuống đáy. Giữ lời chỉ nâng chữ và tiến độ. Chọn Trên phím nếu thanh điều hướng che hiệu ứng.");
+        Ui.rule(panel);
         preference(panel,"bottomLyrics","Lời ở đáy","Theo từng từ nếu có mốc thời gian. Hiện bìa và tên bài khi chưa có lời.",true);
         preference(panel,"dockNext","Câu tiếp theo","Khi chưa có lời, hiện tên nghệ sĩ.",true);
         preference(panel,"dockProgress","Tiến độ bài hát","",true);
@@ -574,7 +583,7 @@ public final class MainActivity extends Activity {
             TextView item=Ui.button(this,names[i],()->{
                 island.edit().putInt(key,id).apply();
                 markChoice(key,id);if(!key.startsWith("aod"))preview.styleChanged();
-                if(key.equals("bassShape")){
+                if(key.equals("bassShape")||key.equals("dockMode")){
                     if(demo!=null)demo.update();
                     IslandService.syncEffects();
                 }

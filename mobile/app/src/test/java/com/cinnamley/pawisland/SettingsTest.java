@@ -127,6 +127,34 @@ public class SettingsTest {
             assertTrue(find(root,"Nhạc & lời").isSelected());assertNotNull(find(root,"Lastwave"));
         }finally{controller.pause().stop().destroy();}
     }
+    @Test public void bloomControlsShareOneFilter()throws Exception{
+        var ctl=Robolectric.buildActivity(MainActivity.class).setup();
+        try{
+            var activity=ctl.get();
+            var prefs=activity.getSharedPreferences("island",0);
+            View root=activity.findViewById(android.R.id.content);
+            tap(root,"Giao diện");tap(root,"Tùy chỉnh Bloom");
+            var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            View panel=dialog.getWindow().getDecorView();
+            assertNull(panel.findViewWithTag("slider:"+Vfx.key(Vfx.BLOOM,1)));
+            SeekBar width=panel.findViewWithTag("slider:"+Vfx.key(Vfx.BLOOM,2));
+            width.setProgress(105);idle();
+            capture(panel,"bloom");
+            tap(panel,"Bật Bloom");dialog.dismiss();idle();
+            Vfx style=new Vfx();style.read(prefs);
+            assertFalse(style.bloom.on);
+            assertEquals(1.30f,style.bloom.width,.001f);
+            tap(root,"Hiệu ứng");
+            var switches=new java.util.ArrayList<View>();
+            root.findViewsWithText(switches,"Bloom",View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION);
+            Switch toggle=(Switch)switches.stream().filter(v->v instanceof Switch).findFirst().orElseThrow();
+            assertFalse(toggle.isChecked());
+            toggle.performClick();idle();
+            style.read(prefs);assertTrue(style.bloom.on);
+            assertEquals(1.30f,style.bloom.width,.001f);
+            assertFalse(StereoService.active);
+        }finally{ctl.pause().stop().destroy();}
+    }
     @Test public void effectsCanBeCombinedAndTuned()throws Exception{
         var ctl=Robolectric.buildActivity(MainActivity.class).setup();
         try{
@@ -136,6 +164,13 @@ public class SettingsTest {
             tap(root,"Hiệu ứng");tap(root,"Overdrive");
             assertTrue(Vfx.enabled(settings,Vfx.DUST));assertTrue(Vfx.enabled(settings,Vfx.FLOW));
             capture(root,"vfx-overdrive");
+            assertTrue(find(root,"Sát mép").isSelected());
+            tap(root,"Giữ lời");assertEquals(1,settings.getInt("dockMode",-1));
+            tap(root,"Trên phím");assertEquals(2,settings.getInt("dockMode",-1));
+            tap(root,"Sát mép");assertEquals(0,settings.getInt("dockMode",-1));
+            View dock=find(root,"Sát mép");
+            dock.requestRectangleOnScreen(new Rect(0,-100,dock.getWidth(),dock.getHeight()+600),true);
+            capture(root,"bottom-modes");
             View layer=find(root,"Chỉnh Dynamic Aura");
             layer.requestRectangleOnScreen(new Rect(0,0,layer.getWidth(),layer.getHeight()),true);
             ((ScrollView)findScroll(layer)).fullScroll(View.FOCUS_DOWN);idle();

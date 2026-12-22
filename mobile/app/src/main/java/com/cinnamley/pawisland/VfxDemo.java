@@ -19,6 +19,11 @@ final class VfxDemo extends View {
     private final Bitmap texture=Bitmap.createBitmap(96,480,Bitmap.Config.ARGB_8888);
 
     private boolean expanded;
+    private final Point screen=new Point();
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+        super.onSizeChanged(w,h,oldW,oldH);
+        getContext().getSystemService(android.view.WindowManager.class).getDefaultDisplay().getRealSize(screen);
+    }
     private int source=-1;
     private float pan;
     private long last=-1;
@@ -53,11 +58,15 @@ final class VfxDemo extends View {
     }
     void update(){
         config.read(settings);
+        water.bloom=bottom.bloom=config.bloom;
         water.chevrons=bottom.chevrons=config.chevrons;
         water.refraction=bottom.refraction=config.refraction;
         showWords=focus<0&&settings.getBoolean("bottomLyrics",true);
-        showWater=focus<0&&settings.getBoolean("bottomWater",true);
-        if(focus>=0){
+        showWater=focus==Vfx.BLOOM||focus<0&&settings.getBoolean("bottomWater",true);
+        if(focus==Vfx.BLOOM){
+            config.aura.on=true;
+        }else if(focus>=0){
+            config.bloom.on=false;
             config.flow.on=focus==Vfx.FLOW;config.shatter.on=focus==Vfx.SHATTER;
             config.aura.on=focus==Vfx.AURA;config.shock.on=focus==Vfx.SHOCK;
             config.bands.on=focus==Vfx.BANDS;config.dust.on=focus==Vfx.DUST;
@@ -77,24 +86,23 @@ final class VfxDemo extends View {
     }
     void drawAt(Canvas c,long now){
         android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
-        int w=Math.min(dm.widthPixels,dm.heightPixels),h=Math.max(dm.widthPixels,dm.heightPixels);
+        int w=Math.min(screen.x,screen.y),h=Math.max(screen.x,screen.y);
+        if(w==0){w=Math.min(dm.widthPixels,dm.heightPixels);h=Math.max(dm.widthPixels,dm.heightPixels);}
         float d=dm.density;
         if(w<=0||getHeight()<32*d)return;
         float scale=Math.min(getWidth()/(float)w,(getHeight()-28*d)/h);
-        StereoBass.Levels pair=android.os.Build.VERSION.SDK_INT>=29&&StereoService.selected
-            &&StereoService.active&&StereoService.contentVisible?StereoService.latest:null;
         Rhythm.Frame mono=OutputSpectrum.latest;
-        int mode=pair!=null&&pair.fade(now)>0?2:mono!=null&&mono.fresh(now)?1:0;
+        // Never switch to synthetic beats mid-song when a real frame arrives late.
+        boolean liveStereo=android.os.Build.VERSION.SDK_INT>=29&&StereoService.selected&&StereoService.active;
+        int mode=liveStereo?2:mono!=null&&(mono.fresh(now)||source==1&&preview.dockPlaying())?1:0;
+        MusicInput input=MusicInput.read(now);
         if(mode!=source){motion.reset();water.field.clear();bottom.field.clear();source=mode;pan=0;}
         long t=Math.max(0,now-start);
         boolean stereo=mode!=1;
         float balance=0,sampleL=0,sampleR=0;
-        if(mode==2){
-            balance=pair.waterPan()*pair.fade(now);
-            motion.update(now,pair.water(now,false),pair.water(now,true),gain*sensitivity,gate);
-        }else if(mode==1){
-            float light=mono.bass*sensitivity;
-            motion.update(now,light,light,gain,100);
+        if(mode!=0){
+            balance=input.pan;
+            motion.update(now,input.left,input.right,gain*sensitivity,stereo?gate:100);
         }else{
             balance=(float)Math.sin(t*.0023);
             long part=t%1920;
@@ -115,8 +123,8 @@ final class VfxDemo extends View {
         mask.rewind();mask.addRoundRect(0,0,w,h,23*d,23*d,Path.Direction.CW);c.clipPath(mask);
         c.drawColor(0xff101727);
         float direction=balance;
-        float left=mode==2?pair.water(now,false)*sensitivity:mode==1?mono.bass*sensitivity:sampleL;
-        float rightLow=mode==2?pair.water(now,true)*sensitivity:mode==1?mono.bass*sensitivity:sampleR;
+        float left=mode!=0?input.left*sensitivity:sampleL;
+        float rightLow=mode!=0?input.right*sensitivity:sampleR;
         int strip=Ui.dp(getContext(),GlitchMotion.edgeWidth(stereo,edge));
         for(int i=0;i<2;i++){
             boolean right=i==1;
@@ -130,14 +138,17 @@ final class VfxDemo extends View {
             if(showTear)tear.preview(c,strip,h,motion,i,texture);
             c.restore();c.restore();
         }
+        int nav=DockPlacement.navigation(getRootWindowInsets(),config.dockMode==DockPlacement.ABOVE);
+        int base=DockPlacement.previewBottom(config.dockMode,h,nav);
+        float baseline=(base-Math.min(Math.round(88*d),DockPlacement.textOffset(config.dockMode,nav,config.lift,d)))/d;
         if(showWords){
             c.save();c.scale(d,d);
-            if(preview.dockPlaying())preview.drawScore(c,score,w/d,h/d,now,config);
+            if(preview.dockPlaying())preview.drawScore(c,score,w/d,baseline,now,config);
             else{
                 boolean first=t%7200<3600;
                 String words=first?"Mưa trên mái hiên":"Ngoài kia đèn vừa lên";
                 String next=first?"Ngoài kia đèn vừa lên":"Mưa trên mái hiên";
-                score.draw(c,w/d,h/d,now,words,config.following?next:"",null,
+                score.draw(c,w/d,baseline,now,words,config.following?next:"",null,
                     (t%3600)/3600f*words.length(),config.progress?.42f:-1,a,config.font,config.lift,animate);
             }
             c.restore();
@@ -146,8 +157,8 @@ final class VfxDemo extends View {
             bottom.field.sensitivity=config.waterGain;
             bottom.field.advance(now,Math.max(left,rightLow),0,1,0,1);
             float depth=(config.chevrons?12:11)*d;
-            c.save();c.translate(0,h-depth);
-            bottom.draw(c,w,depth,a,b,(float)Math.sqrt(bottom.field.energy));c.restore();
+            c.save();c.translate(0,base-depth);
+            bottom.draw(c,w,depth,a,b,Math.min(1,gain*(float)Math.sqrt(bottom.field.energy)));c.restore();
         }
         c.translate(w/2f,6*d);c.scale(d,d);
         pen.setColor(0xff010307);

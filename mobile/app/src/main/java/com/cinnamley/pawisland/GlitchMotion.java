@@ -37,7 +37,7 @@ final class GlitchMotion {
             if(v<=gate){
                 power[i]=0;
             }else{
-                if(last<0||now<last||light[i]<=gate&&now-onset[i]>=95){
+                if(last<0||now<last||light[i]<=gate&&now-onset[i]>=(fragments()?period():95)){
                     onset[i]=now;
                     initial[i]=.23f+.77f*(float)Math.sqrt((v-gate)/(1-gate));
                 }

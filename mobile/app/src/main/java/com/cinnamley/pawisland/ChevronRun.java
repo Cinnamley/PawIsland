@@ -16,7 +16,8 @@ final class ChevronRun {
         float u=Math.max(0,Math.min(1,t));
         return -unit+(span+4.5f*unit)*u*(1.14f-.14f*u);
     }
-    void draw(Canvas c,WaterField field,float span,float half,int first,int second,float opacity){
+    void draw(Canvas c,WaterField field,float span,float half,int first,int second,float opacity,
+              Bloom halo,Vfx.Effect bloom){
         if(span<4||half<=0||opacity<=0)return;
         c.save();c.clipRect(0,-half,span,half);
         for(int j=field.hits.count-1;j>=0;j--){
@@ -32,7 +33,9 @@ final class ChevronRun {
                 float alpha=opacity*fade*(.72f+.28f*power)*(1-n*.20f);
                 v.rewind();
                 v.moveTo(x-size*.78f,-size);v.lineTo(x,0);v.lineTo(x-size*.78f,size);
-                ink.setColor(n==2?second:first);
+                int tint=n==2?second:first;
+                halo.stroke(c,v,bloom,tint,alpha,stroke,size*.65f);
+                ink.setColor(tint);
                 ink.setStrokeWidth(stroke*2.45f);ink.setAlpha(Math.round(43*alpha));
                 c.drawPath(v,ink);
                 ink.setStrokeWidth(stroke);ink.setAlpha(Math.round(255*alpha));c.drawPath(v,ink);

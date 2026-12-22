@@ -50,6 +50,23 @@ public class ContinuityTest {
         c.update(true,0,1400,1,true,2100,0);
         assertEquals(700,c.read(2100,0));
     }
+    @Test public void oneSpuriousZeroCannotRewindTheSong(){
+        PlaybackClock c=new PlaybackClock();
+        c.update(true,33000,1000,1,true,1000,130000);
+        assertFalse(c.update(false,0,1200,1,true,1200,130000));
+        assertEquals(33200,c.read(1200,130000));
+        assertTrue(c.update(false,33400,1400,1,true,1400,130000));
+        assertFalse(c.update(false,0,1600,1,true,1600,130000));
+        assertTrue(c.update(false,200,1800,1,true,1800,130000));
+        assertEquals(200,c.read(1800,130000));
+    }
+    @Test public void delayedSeekEchoStillRejectedAfterTimeout(){
+        PlaybackClock c=new PlaybackClock();
+        c.update(true,12000,1000,1,true,1000,30000);
+        c.seek(22000,1400);
+        assertFalse(c.update(false,12500,1200,1,true,2700,30000));
+        assertEquals(23300,c.read(2700,30000));
+    }
     @Test public void externalSeekAndRepeat(){
         PlaybackClock c=new PlaybackClock();
         c.update(true,18000,1000,1,true,1000,20000);

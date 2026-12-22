@@ -4,6 +4,8 @@ import android.graphics.*;
 
 /** The surface normal controls both the refracted ray and the narrow specular highlight. */
 final class WaterSurface {
+    Vfx.Effect bloom;
+    private final Bloom halo=new Bloom();
     final ChevronRun arrows=new ChevronRun();
     boolean chevrons;
     final WaterField field=new WaterField();
@@ -28,7 +30,7 @@ final class WaterSurface {
     static float heightAt(float v){return v*(1.32f-.32f*v);}
     void draw(Canvas c,float width,float depth,int first,int second,float opacity){
         if(opacity<=.002f||width<=0||depth<=0||field.energy<=0)return;
-        if(chevrons){arrows.draw(c,field,width,depth,first,second,Math.min(1,opacity));return;}
+        if(chevrons){arrows.draw(c,field,width,depth,first,second,Math.min(1,opacity),halo,bloom);return;}
         palette(first,second);
         float dx=width/WaterField.END,amp=depth*.98f;
         float weight=Math.max(.65f,Math.min(depth*.087f,width/128));
@@ -57,6 +59,7 @@ final class WaterSurface {
             ink(second,.31f*opacity,weight*3);c.drawPath(caustic,p);
             ink(0xffcdf6ff,.65f*opacity,weight*.62f);c.drawPath(caustic,p);
         }
+        halo.stroke(c,line,bloom,first,opacity,weight,depth*.52f);
         ink(first,.2f*opacity,weight*3.6f);c.drawPath(line,p);
         ink(first,opacity,weight);p.setShader(ridge);c.drawPath(line,p);
         ink(0xfffaffff,opacity,weight*.76f);c.drawPath(glints,p);

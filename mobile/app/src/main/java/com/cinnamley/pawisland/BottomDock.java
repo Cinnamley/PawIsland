@@ -8,7 +8,7 @@ import android.os.*;
 import android.view.*;
 
 
-/** Non-interactive overlay above system navigation. Consumes existing media and projection data. */
+/** Touch-through dock behind the navigation bar or above it by preference. Consumes existing media and projection data. */
 final class BottomDock extends View {
     private final IslandView island;
     private final WindowManager wm;
@@ -25,7 +25,7 @@ final class BottomDock extends View {
     private final Point screen=new Point();
     private boolean attached,lyrics,waves,optics,auto,hidden,stereo;
     private float gain,brightness;
-    private int threshold;
+    private int threshold,scoreOffset;
     private long retry;
     private final float d;
     BottomDock(Context context,IslandView island){
@@ -48,6 +48,7 @@ final class BottomDock extends View {
         waves=prefs.getBoolean("bottomWater",true)&&!prefs.getBoolean("reduced",false)
             &&android.animation.ValueAnimator.areAnimatorsEnabled()
             &&(placement.getBoolean("spectrum",false)||stereo);
+        water.bloom=style.bloom;
         water.chevrons=style.chevrons;
         optics=style.refraction;
         gain=prefs.getInt("strength",100)*.01f;
@@ -57,7 +58,10 @@ final class BottomDock extends View {
         if(!visible||!island.dockPlaying()||lock.isKeyguardLocked()||(!lyrics&&!waves)){
             close();return;
         }
-        int height=dp(lyrics?104+style.lift:28);
+        // Reserve room for the optional text lift without moving the wave or changing
+        // the overlay size on every navigation bar visibility animation.
+        int reserve=lyrics&&style.dockMode==DockPlacement.READABLE?dp(88):0;
+        int height=dp(lyrics?104+style.lift:28)+reserve;
         float alpha=placement.getBoolean("edgeLight",false)?.51f:.78f;
         if(!attached){
             if(SystemClock.elapsedRealtime()<retry)return;
@@ -65,7 +69,7 @@ final class BottomDock extends View {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
-            OverlayWindow.fit(p,false);p.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;
+            DockPlacement.fit(p,style.dockMode);p.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;
             // Combined with either .58-alpha edge, obscuring opacity remains below .80.
             p.alpha=alpha;
             p.softInputMode=WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING;
@@ -73,14 +77,17 @@ final class BottomDock extends View {
             catch(RuntimeException error){retry=SystemClock.elapsedRealtime()+5000;return;}
         }
         WindowManager.LayoutParams lp=(WindowManager.LayoutParams)getLayoutParams();
-        if(lp!=null&&(lp.height!=height||lp.alpha!=alpha)){
+        boolean moved=lp!=null&&DockPlacement.fit(lp,style.dockMode);
+        if(lp!=null&&(moved||lp.height!=height||lp.alpha!=alpha)){
             lp.height=height;lp.alpha=alpha;
-            try{wm.updateViewLayout(this,lp);}catch(RuntimeException lost){close();return;}
+            try{wm.updateViewLayout(this,lp);if(moved)requestApplyInsets();}catch(RuntimeException lost){close();return;}
         }
         updateHidden(getRootWindowInsets());
         invalidate();
     }
     private void updateHidden(WindowInsets insets){
+        scoreOffset=Math.min(dp(88),DockPlacement.textOffset(style.dockMode,
+            DockPlacement.navigation(insets,false),style.lift,d));
         boolean keyboard=false,immersive=false;
         if(insets!=null&&Build.VERSION.SDK_INT>=30){
             keyboard=insets.isVisible(WindowInsets.Type.ime());
@@ -107,7 +114,7 @@ final class BottomDock extends View {
         long now=SystemClock.elapsedRealtime();
         if(lyrics){
             c.save();c.scale(d,d);
-            island.drawScore(c,score,getWidth()/d,getHeight()/d,now,style);
+            island.drawScore(c,score,getWidth()/d,(getHeight()-scoreOffset)/d,now,style);
             c.restore();
         }
         if(waves)drawWater(c,now);
