@@ -11,14 +11,6 @@ public class WaterOpticsTest {
         assertEquals(-right,WaterOptics.offset(-1,50),.0001f);
         assertEquals(2*right,WaterOptics.offset(1,100),.0001f);
     }
-    @Test public void samplingStaysInsideFrame(){
-        for(int width:new int[]{360,720,1080}){
-            for(int x=-100;x<width+100;x++){
-                int left=WaterOptics.source(x,24,width);
-                assertTrue(left>=0&&left+24<=width);
-            }
-        }
-    }
     @Test public void keyboardLockPauseAndFullscreen(){
         assertFalse(WaterOptics.hidden(true,false,false,false,true));
         assertTrue(WaterOptics.hidden(true,false,true,false,false));

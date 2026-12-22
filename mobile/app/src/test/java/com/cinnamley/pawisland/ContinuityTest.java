@@ -12,16 +12,8 @@ public class ContinuityTest {
     }
     @Test public void heldBassDoesNotRestart(){
         BeatHistory h=new BeatHistory();
-        Vfx config=new Vfx();config.shatter.on=true;
-        GlitchMotion g=new GlitchMotion();g.configure(config);
-        for(long t=100;t<1500;t+=16){
-            h.sample(t,1);g.update(t,1,0,1,65);
-            if(t>275)assertEquals(0,g.strength(0),0f);
-        }
+        for(long t=100;t<1500;t+=16)h.sample(t,1);
         assertEquals(1,h.count);
-        g.update(1510,.65f,1,1,65);assertTrue(g.strength(1)>0);
-        g.update(1530,.9f,.5f,1,65);assertTrue(g.strength(0)>0);
-        assertEquals(0,g.strength(1),0f);
     }
     @Test public void staleReportAndSmallDrift(){
         PlaybackClock c=new PlaybackClock();

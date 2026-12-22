@@ -14,6 +14,10 @@ final class StereoBass {
             waterL=wl;waterR=wr;
             time=t;left=l;right=r;midL=ml;midR=mr;highL=hl;highR=hr;
         }
+        float light(long now,boolean rightSide){
+            float bass=rightSide?right:left,mid=rightSide?midR:midL,high=rightSide?highR:highL;
+            return Math.max(bass,Math.max(.8f*mid,.55f*high))*fade(now);
+        }
         float water(long now,boolean right){return (right?waterR:waterL)*fade(now);}
         float waterPan(){
             return waterL+waterR<.035f?0:(waterR-waterL)/(waterL+waterR);
@@ -37,7 +41,7 @@ final class StereoBass {
     Levels sample(short[] pcm,long now){
         return new Levels(now,left.read(pcm,0),right.read(pcm,1),left.mid,right.mid,left.high,right.high,left.water,right.water);
     }
-    // Two low-pass sections dedicated to the water. Preserve the original glow and glitch levels.
+    // Two low-pass sections dedicated to the water. Keep low bass independent from the full stereo mix.
     private static final class LowPass {
         private static final double K=Math.tan(Math.PI*130/RATE);
         private final double a,b,c;

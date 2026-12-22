@@ -11,6 +11,24 @@ import static org.junit.Assert.*;
 @Config(sdk=34)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class VfxTest {
+    @Test public void stereoInputNeedsOnlyAudioAndExpiresWhenRevoked(){
+        try{
+            StereoService.active=true;
+            StereoService.latest=new StereoBass.Levels(100,0,0,0,1,0,0,0,0);
+            MusicInput frame=MusicInput.read(100);
+            assertTrue(frame.stereo);
+            assertTrue(frame.lightR>.75f&&frame.lightL==0&&frame.pan>0);
+            assertEquals(0,frame.peak(),0);
+            assertFalse(MusicInput.read(280).stereo);
+            StereoService.latest=new StereoBass.Levels(300,1,0,0,0,0,0);
+            assertEquals(1,MusicInput.read(300).lightL,0);
+            StereoService.active=false;
+            assertFalse(MusicInput.read(300).stereo);
+        }finally{
+            StereoService.active=false;
+            StereoService.latest=null;
+        }
+    }
     @Test public void paletteChangesAndFallsBack(){
         AlbumColors sampler=new AlbumColors();
         Bitmap art=Bitmap.createBitmap(80,80,Bitmap.Config.ARGB_8888);
@@ -29,30 +47,24 @@ public class VfxTest {
         scene.configure(2,Color.WHITE,0);
         assertEquals(SoundScene.primary(2,Color.WHITE),scene.first());
     }
-    @Test public void stylesNeverStartCaptureOrChangeThreshold(){
+    @Test public void stylesNeverStartCaptureOrChangeEdgeWidth(){
         var prefs=RuntimeEnvironment.getApplication().getSharedPreferences("island",0);
-        prefs.edit().putInt("glitchThreshold",88).apply();
+        prefs.edit().putInt("edgeWidth",35).apply();
         for(int i=0;i<Vfx.PRESETS.length;i++){
             Vfx.preset(prefs,i);
-            assertEquals(88,prefs.getInt("glitchThreshold",0));
+            assertEquals(35,prefs.getInt("edgeWidth",0));
             assertFalse(StereoService.active);
             assertFalse(prefs.contains("edgeLight"));
         }
     }
-    @Test public void fragmentsRespectEachChannelAndReturnToRest(){
-        var prefs=RuntimeEnvironment.getApplication().getSharedPreferences("island",0);
-        Vfx cfg=new Vfx();cfg.read(prefs);
-        GlitchMotion m=new GlitchMotion();m.configure(cfg);
-        m.update(100,1,.65f,1,65);
-        assertEquals(3,m.pieces(0));assertEquals(1,m.pieces(1));
-        assertNotEquals(m.fragment(0,1,0),m.fragment(0,1,1),.0001f);
-        float first=m.strength(0);
-        m.update(225,1,.7f,1,65);
-        assertTrue(m.strength(0)<first*.15f);assertTrue(m.strength(1)>0);
-        m.update(235,.65f,.1f,1,65);
-        assertEquals(0,m.strength(0),0);assertEquals(0,m.strength(1),0);
-        m.update(250,1,1,1,100);
-        assertEquals(0,m.strength(0),0);assertEquals(0,m.strength(1),0);
+    @Test public void oldPreferencesStayMappedToTheSameEffect(){
+        assertEquals("fx.0",Vfx.key(Vfx.FLOW));
+        assertEquals("fx.2",Vfx.key(Vfx.AURA));
+        assertEquals("fx.8.3",Vfx.key(Vfx.BLOOM,3));
+        assertEquals(18,Vfx.edgeWidth(false,56));
+        assertEquals(36,Vfx.edgeWidth(true,Vfx.DEFAULT_EDGE_DP));
+        assertEquals(18,Vfx.edgeWidth(true,0));
+        assertEquals(56,Vfx.edgeWidth(true,120));
     }
     @Test public void stereoHighlightCrossesTheIslandWithTheSound(){
         Vfx cfg=new Vfx();cfg.flow.on=true;

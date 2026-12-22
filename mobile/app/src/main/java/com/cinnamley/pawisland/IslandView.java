@@ -167,7 +167,7 @@ final class IslandView extends FrameLayout {
         waterEnabled=settings.getBoolean("water",true);
         scene.wave.style=settings.getInt("waveStyle",0);
         waveEnabled=placement.getBoolean("spectrum",false)||
-            (waterEnabled&&android.os.Build.VERSION.SDK_INT>=29&&StereoService.active&&StereoService.selected);
+            (android.os.Build.VERSION.SDK_INT>=29&&StereoService.active);
         speed=settings.getInt("speed",100);pill=settings.getBoolean("pill",true);
     }
     boolean atCamera(){return dock!=null&&!open;}
@@ -1241,10 +1241,7 @@ final class IslandView extends FrameLayout {
         }
         if(motion())halo.sparks(c,now);
         if(animate&&trails&&!preview){
-            GlitchMotion levels=IslandService.glitchFrame();
-            float l=levels==null?scene.light:levels.glow(0);
-            float r=levels==null?scene.light:levels.glow(1);
-            badge.beats(c,cx,dock.cy,dock.radius+5.6f,l,r,scene.first(),scene.second());
+            badge.beats(c,cx,dock.cy,dock.radius+5.6f,leftLight,rightLight,scene.first(),scene.second());
         }
         if(chargeRing&&device.percent>=0)badge.ring(c,device,cx,dock.cy,dock.radius+3.6f,accent,now,animate);
         if(showBattery&&device.percent>=0){
@@ -1261,26 +1258,6 @@ final class IslandView extends FrameLayout {
     private void aura(Canvas c,float x,float y,float w,float h,float round,long now){
         rim.aura(c,x,y,w,h,round,scene.first(),scene.second(),vfx,leftLight,rightLight,pan,stereoLive,now);
     }
-    private IslandGlitch tear;
-    @Override public void draw(Canvas c){
-        if(!preview&&!dead&&!paused&&android.os.Build.VERSION.SDK_INT>=29
-                &&c.isHardwareAccelerated()&&getWidth()>0&&getHeight()>0){
-            GlitchMotion fx=IslandService.glitchFrame();
-            if(fx!=null){
-                postInvalidateDelayed(20);
-                if(fx.strength(0)>0||fx.strength(1)>0){
-                    if(tear==null)tear=new IslandGlitch();
-                    Canvas recording=tear.begin(getWidth(),getHeight());
-                    try{super.draw(recording);}finally{tear.end();}
-                    float h=Math.min(getHeight(),(atCamera()?dock.body(mini):46)*scale);
-                    tear.replay(c,fx,left,left+panelWidth*scale,h,scale);
-                    return;
-                }
-            }
-        }
-        tear=null;
-        super.draw(c);
-    }
     @Override protected void onDraw(Canvas c){
         super.onDraw(c);
         if(dead||paused||getWidth()==0)return;
@@ -1294,14 +1271,14 @@ final class IslandView extends FrameLayout {
         MusicInput input=MusicInput.read(elapsed);
         stereoLive=animate&&waveEnabled&&input.stereo;
         float scaleLight=strength*glow/10000f;
-        leftLight=stereoLive?Math.min(1,input.left*scaleLight):scene.light;
-        rightLight=stereoLive?Math.min(1,input.right*scaleLight):scene.light;
+        leftLight=stereoLive?Math.min(1,input.lightL*scaleLight):scene.light;
+        rightLight=stereoLive?Math.min(1,input.lightR*scaleLight):scene.light;
         float target=stereoLive?input.pan:0;
         pan+=(target-pan)*(1-(float)Math.exp(-dt*vfx.flow.speed*16));
         if(stereoLive){scene.light=Math.max(leftLight,rightLight);scene.bass=input.peak();}
         if(animate&&waveEnabled&&waterEnabled){
             water.field.sensitivity=vfx.waterGain;
-            water.field.advance(elapsed,input.peak()*strength*.01f,input.pan,1,0,1);
+            water.field.advance(elapsed,input.peak()*strength*.01f,input.waterPan,1,0,1);
         }else water.field.clear();
         halo.step(scene,dt,glow,animate);
         if(atCamera()){

@@ -32,6 +32,9 @@ public class StereoBassTest {
         assertTrue(left.pan()<-.98f&&left.midL>left.highL&&left.left<.3f);
         assertTrue(right.pan()>.98f&&right.highR>right.midR&&right.right<.05f);
         assertTrue(right.band(right.time+180,true,2)==0);
+        assertTrue(right.light(right.time,true)>.3f&&right.light(right.time,false)==0);
+        assertTrue(left.light(left.time,false)>.3f&&left.light(left.time,true)==0);
+        assertTrue(right.light(right.time+180,true)==0);
         assertTrue(play(new StereoBass(),1000,.5,.5).pan()==0);
     }
     @Test public void balance(){

@@ -31,7 +31,7 @@ public final class MainActivity extends Activity {
     private SharedPreferences placement,island;
     private Switch spectrum,edge;
     private boolean openingStereo;
-    private TextView stereoStatus,glitchButton;
+    private TextView stereoStatus,stereoButton;
     private static final int STEREO_AUDIO=23,STEREO_GRANT=24;
     private Media media;
     private String importKey="";
@@ -144,7 +144,7 @@ public final class MainActivity extends Activity {
     private void devicePanel(LinearLayout root){
         LinearLayout panel=group(root,"Always On Display");
         action(panel,"Mở AOD",Glyph.Mark.CLOCK,()->startActivity(new Intent(this,AodActivity.class)));
-        hint(panel,"Giữ màn hình sáng mờ khi máy đang mở khóa. Chạm để thoát. Glitch 2 sẽ dừng.");
+        hint(panel,"Giữ màn hình sáng mờ khi máy đang mở khóa. Chạm để thoát. Audio 3D sẽ dừng.");
         Ui.rule(panel);
         action(panel,"Tùy chỉnh AOD",Glyph.Mark.MIX,this::aodOptions);
         action(panel,"AOD khi sạc",Glyph.Mark.POWER,this::screenSaver);
@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
             row.addView(styles[i]=button,new LinearLayout.LayoutParams(0,dp(48),1));
         }
         Ui.gap(panel,6);
-        hint(panel,"Chạm màn hình mẫu để phóng to hoặc thu nhỏ. Glitch 2 dùng âm thanh stereo.");
+        hint(panel,"Chạm màn hình mẫu để phóng to hoặc thu nhỏ. Audio 3D dùng âm thanh stereo.");
         updateStyle();
     }
     private void layersPanel(LinearLayout root){
@@ -341,7 +341,7 @@ public final class MainActivity extends Activity {
                 updateStyle();
             });
         }
-        hint(panel,"Chạm tên để tinh chỉnh. Stereo Flow và Pixel Shatter dùng Glitch 2.");
+        hint(panel,"Chạm tên để tinh chỉnh. Stereo Flow theo hướng trái và phải của Audio 3D.");
     }
     private void tuneEffect(int n){
         ScrollView scroll=new ScrollView(this);
@@ -385,8 +385,8 @@ public final class MainActivity extends Activity {
         slider(panel,"Nâng lời lên","dockLift",0,88,0);
         section(panel,"Kiểu chuyển động theo bass");
         choice(panel,"bassShape",new String[]{">>>  Lướt","Sóng nước"},0);
-        preference(panel,"bottomWater","Nhịp ở đáy","Bật Sóng nhạc hoặc Glitch 2 để nhận nhịp.",true);
-        preference(panel,"refraction","Khúc xạ ánh sáng","Áp dụng cho Sóng nước. Glitch 2 dùng hình ảnh đã chia sẻ ở đáy.",true);
+        preference(panel,"bottomWater","Nhịp ở đáy","Bật Sóng nhạc hoặc Audio 3D để nhận nhịp.",true);
+        preference(panel,"refraction","Khúc xạ ánh sáng","Mô phỏng ánh sáng trên bề mặt Sóng nước.",true);
         preference(panel,"bottomAuto","Ẩn khi toàn màn hình","Tự ẩn khi Android báo cả hai thanh hệ thống đã ẩn.",true);
         panel=group(root,"Âm thanh");
         spectrum=option(panel,"Sóng nhạc","Wave 2D cần quyền micrô để đọc âm thanh đầu ra. Không lưu bản ghi.",
@@ -401,7 +401,7 @@ public final class MainActivity extends Activity {
         });
         audioStatus=hint(panel,"");
         panel=group(root,"Hai cạnh màn hình");
-        edge=option(panel,"Hiệu ứng màn hình","Chọn Bass hoặc Glitch 2 để bật.",placement.getBoolean("edgeLight",false));
+        edge=option(panel,"Hiệu ứng màn hình","Chọn Bass hoặc Audio 3D để bật.",placement.getBoolean("edgeLight",false));
         edge.setOnCheckedChangeListener((v,on)->{
             placement.edit().putBoolean("edgeLight",on).apply();
             if(!on)stopStereo();
@@ -412,28 +412,24 @@ public final class MainActivity extends Activity {
             stopStereo();if(edge.isChecked())spectrum.setChecked(true);else edge.setChecked(true);
         }));
         Ui.gap(modes,6);
-        Ui.fill(modes,glitchButton=Ui.button(this,"Glitch 2",this::startStereo));
+        Ui.fill(modes,stereoButton=Ui.button(this,"Audio 3D",this::startStereo));
         Ui.gap(panel,8);
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
         preference(panel,"trails","Vệt sáng theo bass","Dọc hai cạnh và quanh camera.",true);
-        panel=group(root,"Glitch 2");
-        slider(panel,"Độ rộng mép Glitch 2","edgeWidth",GlitchMotion.BASS_DP,
-            GlitchMotion.MAX_EDGE_DP,GlitchMotion.DEFAULT_EDGE_DP);
-        slider(panel,"Ngưỡng glitch","glitchThreshold",0,100,GlitchMotion.DEFAULT_THRESHOLD);
-        hint(panel,"Chỉ dịch pixel khi độ sáng vượt ngưỡng. 100% giữ nguyên glow.");
+        slider(panel,"Độ rộng mép Audio 3D","edgeWidth",Vfx.BASS_DP,Vfx.MAX_EDGE_DP,Vfx.DEFAULT_EDGE_DP);
         layersPanel(root);
         panel=group(root,"Chuyển động");
         preference(panel,"reduced","Giảm chuyển động","Dừng hiệu ứng động, giữ lời đồng bộ.",false);
     }
     private void stopStereo(){
         if(Build.VERSION.SDK_INT<29)return;
-        StereoService.status="";StereoService.selected=false;
+        StereoService.status="";
         stopService(new Intent(this,StereoService.class));
     }
     private void startStereo(){
-        if(Build.VERSION.SDK_INT<29){toast("Glitch 2 cần Android 10 trở lên.");return;}
+        if(Build.VERSION.SDK_INT<29){toast("Audio 3D cần Android 10 trở lên.");return;}
         if(StereoService.active){
             stopStereo();edge.setChecked(false);showStereo();return;
         }
@@ -441,37 +437,35 @@ public final class MainActivity extends Activity {
             toast("Tắt Giảm chuyển động và bật hoạt ảnh hệ thống trước.");return;
         }
         if(island.getInt("glow",100)==0){toast("Tăng cường độ hiệu ứng trước.");return;}
-        if(!IslandService.running){toast("Bật đảo trước khi dùng Glitch 2.");return;}
+        if(!IslandService.running){toast("Bật đảo trước khi dùng Audio 3D.");return;}
         if(!hasAudio()){
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},STEREO_AUDIO);return;
         }
-        new AlertDialog.Builder(this).setTitle("Xé hình theo bass trái và phải")
-            .setMessage("Glitch 2 đọc hình và âm thanh đang phát để xé hình sát hai mép và trên đảo khi glow vượt ngưỡng. Xử lý trên máy, không lưu hoặc gửi khung hình hay âm thanh. Chọn ứng dụng phát nhạc rồi mở ứng dụng đó toàn màn hình. Chạm thông báo để dừng.")
-            .setPositiveButton("Chọn màn hình",(d,which)->requestScreen()).setNegativeButton("Hủy",null).show();
+        new AlertDialog.Builder(this).setTitle("Audio 3D · Chỉ âm thanh")
+            .setMessage("PawIsland phân tích hai kênh trái và phải của nhạc đang phát. Android sẽ hỏi quyền chia sẻ. PawIsland không thu hình, không dùng micrô và không lưu âm thanh. Một số trình phát có thể chặn thu âm. Chạm thông báo để dừng.")
+            .setPositiveButton("Tiếp tục",(d,which)->requestPlayback()).setNegativeButton("Hủy",null).show();
     }
-    private void requestScreen(){
+    private void requestPlayback(){
         try{
             startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class)
                 .createScreenCaptureIntent(),STEREO_GRANT);
         }catch(RuntimeException e){toast("Máy không hỗ trợ thu âm thanh phát lại.");}
     }
     private void showStereo(){
-        if(Build.VERSION.SDK_INT<29){update(stereoStatus,"Glitch 2 cần Android 10 trở lên.");return;}
+        if(Build.VERSION.SDK_INT<29){update(stereoStatus,"Audio 3D cần Android 10 trở lên.");return;}
         if(!StereoService.active){
-            update(glitchButton,"Glitch 2");
+            update(stereoButton,"Audio 3D");
             update(stereoStatus,StereoService.status.isEmpty()?
-                (edge.isChecked()&&spectrum.isChecked()?"Bass · ":"")+"Glitch 2 cần chia sẻ hình và âm thanh.":StereoService.status);
+                (edge.isChecked()&&spectrum.isChecked()?"Bass · ":"")+"Audio 3D chỉ lấy âm thanh trái và phải.":StereoService.status);
             return;
         }
-        update(glitchButton,"Dừng Glitch 2");
-        if(!StereoService.contentVisible){update(stereoStatus,"Mở ứng dụng vừa chia sẻ để thấy hiệu ứng.");return;}
-        if(StereoService.feed==null||StereoService.feed.current()==null){update(stereoStatus,"Glitch 2 · Đang chờ khung hình");return;}
+        update(stereoButton,"Dừng Audio 3D");
         StereoBass.Levels f=StereoService.latest;
         long now=SystemClock.elapsedRealtime();
         float gain=island.getInt("strength",100)*island.getInt("glow",100)/10000f;
-        int l=f==null?0:Math.round(100*GlitchMotion.level(f.value(now,false),gain));
-        int r=f==null?0:Math.round(100*GlitchMotion.level(f.value(now,true),gain));
-        update(stereoStatus,l+r==0?"Glitch 2 · Chưa có bass. Trình phát có thể chặn thu âm.":
+        int l=f==null?0:Math.round(100*Math.min(1,f.light(now,false)*gain));
+        int r=f==null?0:Math.round(100*Math.min(1,f.light(now,true)*gain));
+        update(stereoStatus,l+r==0?"Audio 3D · Chưa có tín hiệu. Trình phát có thể chặn thu âm.":
             "Glow · Trái "+l+"%  ·  Phải "+r+"%");
     }
     private void playerLabel(){
@@ -639,7 +633,7 @@ public final class MainActivity extends Activity {
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
         boolean surface=key.equals("transparency"),delay=key.equals("foldSeconds");
-        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("glitchThreshold")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
+        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
         String unit=key.startsWith("dock")?" dp":delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
@@ -715,7 +709,7 @@ public final class MainActivity extends Activity {
         showStereo();
         boolean stereo=Build.VERSION.SDK_INT>=29&&StereoService.active;
         modeState(bassButton,edge.isChecked()&&spectrum.isChecked()&&!stereo);
-        modeState(glitchButton,stereo);
+        modeState(stereoButton,stereo);
         if(!hasAudio())spectrum.setChecked(false);
         for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")));
         markChoice("theme",island.getInt("theme",3));markChoice("filter",island.getInt("filter",1));
@@ -781,8 +775,8 @@ public final class MainActivity extends Activity {
                 try{
                     startForegroundService(new Intent(this,StereoService.class).putExtra("grant",data));
                     openingStereo=true;edge.setChecked(true);openingStereo=false;
-                    toast("Mở ứng dụng đã chọn và phát nhạc để xem Glitch 2.");
-                }catch(RuntimeException e){toast("Không bật được Glitch 2.");}
+                    toast("Phát nhạc để xem Audio 3D.");
+                }catch(RuntimeException e){toast("Không bật được Audio 3D.");}
             }
             return;
         }

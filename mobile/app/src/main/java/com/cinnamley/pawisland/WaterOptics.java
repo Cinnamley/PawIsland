@@ -8,9 +8,6 @@ final class WaterOptics {
         double ray=normal-Math.asin(Math.sin(normal)/1.333);
         return (float)(depth*Math.tan(ray));
     }
-    static int source(int value,int length,int limit){
-        return Math.max(0,Math.min(value,limit-length));
-    }
     static boolean hidden(boolean playing,boolean locked,boolean keyboard,boolean immersive,boolean auto){
         return !playing||locked||keyboard||(auto&&immersive);
     }

@@ -8,11 +8,11 @@ final class MusicInput {
     private StereoBass.Levels pair;
     private Rhythm.Frame mono;
     private long stamp=-1;
-    float left,right,pan;
+    float left,right,pan,waterPan,lightL,lightR;
     boolean stereo;
     static MusicInput read(long now){
-        boolean selected=Build.VERSION.SDK_INT>=29&&StereoService.selected;
-        StereoBass.Levels s=selected&&StereoService.active&&StereoService.contentVisible?StereoService.latest:null;
+        boolean selected=Build.VERSION.SDK_INT>=29&&StereoService.active;
+        StereoBass.Levels s=selected?StereoService.latest:null;
         Rhythm.Frame f=selected?null:OutputSpectrum.latest;
         MusicInput out=FRAME;
         if(out.stamp==now&&out.pair==s&&out.mono==f)return out;
@@ -21,7 +21,10 @@ final class MusicInput {
         float level=f!=null&&f.fresh(now)?f.bass:0;
         out.left=out.stereo?s.water(now,false):level;
         out.right=out.stereo?s.water(now,true):level;
-        out.pan=out.stereo?s.waterPan():0;
+        out.waterPan=out.stereo?s.waterPan():0;
+        out.pan=out.stereo?s.pan():0;
+        out.lightL=out.stereo?s.light(now,false):level;
+        out.lightR=out.stereo?s.light(now,true):level;
         return out;
     }
     float peak(){return Math.max(left,right);}

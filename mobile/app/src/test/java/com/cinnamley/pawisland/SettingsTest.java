@@ -73,7 +73,9 @@ public class SettingsTest {
             assertEquals(compact,phone.getLayoutParams().height);
             assertSame(before,renderers.get(phone));
             assertNull(find(root,"Thông báo ứng dụng"));
-            assertNotNull(find(root,"Ngưỡng glitch"));
+            assertNotNull(find(root,"Audio 3D"));
+            assertNull(find(root,"Glitch 2"));
+            assertNull(find(root,"Pixel Shatter"));
             tap(root,"Thiết bị");tap(root,"Xem thử thông báo");capture(root,"device");
             assertNull(find(root,"Sóng nhạc"));
             assertNotNull(find(root,"Thông báo mẫu"));

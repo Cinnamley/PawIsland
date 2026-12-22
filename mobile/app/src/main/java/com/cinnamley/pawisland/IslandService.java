@@ -38,10 +38,6 @@ public final class IslandService extends Service {
     static void hideNotice(){
         if(current!=null&&current.island!=null)current.island.dismissCard();
     }
-    static GlitchMotion glitchFrame(){
-        if(current==null||current.edges==null||!current.interactive||hidden())return null;
-        return current.edges.sample(SystemClock.elapsedRealtime());
-    }
     static void chargePulse(){
         if(acceptingNotices()&&current.edges!=null)current.edges.charge();
     }

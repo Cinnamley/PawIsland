@@ -2,24 +2,27 @@ package com.cinnamley.pawisland;
 
 import android.content.SharedPreferences;
 
-/** A preset changes only styling. It never starts capture or changes the glitch gate. */
+/** A preset changes only styling. It never starts capture. */
 final class Vfx {
-    static final int FLOW=0,SHATTER=1,AURA=2,SHOCK=3,BANDS=4,DUST=5,ALBUM=6,CHARGE=7,BLOOM=8;
-    static final String[] NAMES={"Stereo Flow","Pixel Shatter","Dynamic Aura","Nhịp ở mép",
+    static final int BASS_DP=18, DEFAULT_EDGE_DP=36, MAX_EDGE_DP=56;
+    static int edgeWidth(boolean stereo,int requested){
+        return stereo?Math.min(MAX_EDGE_DP,Math.max(BASS_DP,requested)):BASS_DP;
+    }
+    static final int FLOW=0,AURA=1,SHOCK=2,BANDS=3,DUST=4,ALBUM=5,CHARGE=6,BLOOM=7;
+    static final String[] NAMES={"Stereo Flow","Dynamic Aura","Nhịp ở mép",
         "Gợn bass","Giọt nước","Album Sync","Charging Flow","Bloom"};
-    static final String[] INFO={"Ánh sáng theo hướng âm thanh trái và phải trong Glitch 2.",
-        "Chia dải hình thành mảnh nhỏ và dịch nguyên pixel khi Glitch 2 vượt ngưỡng.",
+    static final String[] INFO={"Ánh sáng theo hướng âm thanh trái và phải trong Audio 3D.",
         "Viền sáng ôm theo camera và đảo nổi.","Mỗi cú bass tạo một lượt chạy dọc hai mép.",
         "Vệt mảnh theo nhịp bass.","Bắn giọt theo bass mạnh khi chọn Sóng nước.",
         "Lấy màu từ bìa bài hát. Dùng màu đã chọn khi thiếu bìa.",
         "Lướt sáng từ dưới lên khi cắm sạc, kể cả lúc không nghe nhạc.",
         "Quầng sáng theo nhạc ở hai mép, viền đảo và sóng bass. Tăng độ nhạy để thấy cả nhịp nhẹ."};
-    static final String[] PRESETS={"Chill","Cyber","Glitch","Overdrive"};
+    static final String[] PRESETS={"Chill","Cyber","Stereo","Overdrive"};
     static final String[] PARAMS={"Cường độ","Tốc độ","Độ rộng","Độ nhạy"};
     static final int[][] VALUES={{60,70,75,90},{90,105,90,100},{105,135,100,115},{125,145,115,125}};
     private static final int[] MASKS={
         mask(FLOW,AURA,SHOCK,ALBUM,CHARGE,BLOOM),mask(FLOW,AURA,BANDS,ALBUM,CHARGE,BLOOM),
-        mask(FLOW,SHATTER,AURA,DUST,BLOOM),mask(FLOW,SHATTER,AURA,SHOCK,BANDS,DUST,ALBUM,CHARGE,BLOOM)
+        mask(FLOW,AURA,SHOCK,BLOOM),mask(FLOW,AURA,SHOCK,BANDS,DUST,ALBUM,CHARGE,BLOOM)
     };
     private static int mask(int... effects){
         int result=0;
@@ -27,7 +30,8 @@ final class Vfx {
         return result;
     }
     static boolean tunable(int i){return i<ALBUM||i==BLOOM;}
-    static String key(int i){return "fx."+i;}
+    // Preserve persisted IDs. Slot 1 belonged to the removed video effect.
+    static String key(int i){return "fx."+(i==FLOW?0:i+1);}
     static String key(int i,int j){return key(i)+"."+j;}
     static boolean enabled(SharedPreferences p,int i){
         return p.getBoolean(key(i),i<=SHOCK||i>=ALBUM);
@@ -57,7 +61,7 @@ final class Vfx {
             return Math.min(1,gain*(float)Math.pow(Math.min(1,energy),1/sense));
         }
     }
-    final Effect flow=new Effect(FLOW),shatter=new Effect(SHATTER),aura=new Effect(AURA),
+    final Effect flow=new Effect(FLOW),aura=new Effect(AURA),
         shock=new Effect(SHOCK),bands=new Effect(BANDS),dust=new Effect(DUST),bloom=new Effect(BLOOM);
     boolean following=true,progress=true;
     int font=18,lift,dockMode;
@@ -73,7 +77,7 @@ final class Vfx {
         refraction=prefs.getBoolean("refraction",true);
         waterGain=prefs.getInt("waterGain",160)*.01f;
         bloom.read(prefs,true);
-        flow.read(prefs,true);shatter.read(prefs,true);aura.read(prefs,true);
+        flow.read(prefs,true);aura.read(prefs,true);
         shock.read(prefs,true);bands.read(prefs,false);dust.read(prefs,false);
     }
 }

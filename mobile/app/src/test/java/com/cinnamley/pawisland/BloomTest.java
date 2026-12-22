@@ -11,17 +11,41 @@ import static org.junit.Assert.*;
 @Config(sdk=34)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class BloomTest {
-    @Test public void softKneeAndIndependentControls(){
+    @Test public void filtersArbitraryLightPixelsAndDoesNotBleedFromBlack(){
         Vfx.Effect fx=new Vfx().bloom;
-        assertEquals(0,Bloom.response(fx,1),0);
+        Bitmap frame=Bitmap.createBitmap(100,48,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(frame);
+        Bloom bloom=new Bloom();
+        assertSame(c,bloom.begin(c,fx,0,0,100,48,5));
         fx.on=true;
-        assertEquals(0,Bloom.response(fx,.1f),0);
-        float mid=Bloom.response(fx,.6f);
-        assertTrue(mid>0&&mid<Bloom.response(fx,1));
-        fx.sense=1.6f;
-        assertTrue(Bloom.response(fx,.6f)>mid);
-        fx.gain=.6f;
-        assertEquals(.6f,Bloom.response(fx,1),.0001f);
+        Paint p=new Paint();
+        Canvas light=bloom.begin(c,fx,0,0,100,48,5);
+        p.setColor(Color.BLACK);light.drawRect(10,14,21,25,p);
+        p.setColor(Color.WHITE);light.drawRect(60,14,71,25,p);
+        bloom.end(c,light);
+        assertEquals(0,frame.getPixel(23,19));
+        assertTrue(Color.alpha(frame.getPixel(73,19))>0);
+        assertEquals(Color.WHITE,frame.getPixel(65,19));
+        frame.eraseColor(0);
+        light=bloom.begin(c,fx,0,0,100,48,5);
+        bloom.end(c,light);
+        assertEquals(0,frame.getPixel(73,19));
+    }
+    @Test public void gpuFilterRecordsOnlyLocalContent(){
+        RenderNode node=new RenderNode("test");
+        Canvas c=node.beginRecording(200,200);
+        try{
+            Bloom bloom=new Bloom();
+            Vfx.Effect fx=new Vfx().bloom;fx.on=true;
+            for(float width:new float[]{1,1.5f}){
+                fx.width=width;
+                Canvas layer=bloom.begin(c,fx,7,12,120,50,4);
+                assertEquals(120,layer.getWidth());assertEquals(50,layer.getHeight());
+                layer.drawColor(Color.CYAN);
+                bloom.end(c,layer);
+            }
+        }finally{node.endRecording();}
+        assertTrue(node.hasDisplayList());
     }
     @Test public void islandSpreadsOnlyFromLitSideAndClears(){
         Vfx cfg=new Vfx();cfg.aura.on=true;
@@ -57,18 +81,19 @@ public class BloomTest {
     }
     @Test public void sideRespondsToWidthWithoutLightingSilentChannel(){
         Vfx cfg=new Vfx();cfg.bloom.on=true;
-        VfxPainter painter=new VfxPainter();
+        EdgeRenderer painter=new EdgeRenderer();
+        painter.colors(Color.GREEN,Color.RED);
         Bitmap frame=Bitmap.createBitmap(80,640,Bitmap.Config.ARGB_8888);
         Canvas c=new Canvas(frame);
         int narrow=0;
         for(float width:new float[]{.25f,1.5f}){
             cfg.bloom.width=width;frame.eraseColor(0);
-            painter.edge(c,80,640,Color.GREEN,Color.RED,cfg,100,false,1,0,true,-1,1);
+            painter.draw(c,80,640,cfg,100,false,1,0,true,-1,false,1);
             int alpha=Color.alpha(frame.getPixel(25,320));
             if(width<1)narrow=alpha;else assertTrue(alpha>narrow);
         }
         frame.eraseColor(0);
-        painter.edge(c,80,640,Color.GREEN,Color.RED,cfg,120,true,0,0,true,-1,0);
+        painter.draw(c,80,640,cfg,120,true,0,0,true,-1,false,0);
         assertTrue(frame.sameAs(Bitmap.createBitmap(80,640,Bitmap.Config.ARGB_8888)));
     }
 }
