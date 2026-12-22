@@ -4,6 +4,8 @@ import android.graphics.*;
 
 /** The surface normal controls both the refracted ray and the narrow specular highlight. */
 final class WaterSurface {
+    final ChevronRun arrows=new ChevronRun();
+    boolean chevrons;
     final WaterField field=new WaterField();
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path line=new Path(),body=new Path(),caustic=new Path(),glints=new Path();
@@ -26,6 +28,7 @@ final class WaterSurface {
     static float heightAt(float v){return v*(1.32f-.32f*v);}
     void draw(Canvas c,float width,float depth,int first,int second,float opacity){
         if(opacity<=.002f||width<=0||depth<=0||field.energy<=0)return;
+        if(chevrons){arrows.draw(c,field,width,depth,first,second,Math.min(1,opacity));return;}
         palette(first,second);
         float dx=width/WaterField.END,amp=depth*.98f;
         float weight=Math.max(.65f,Math.min(depth*.087f,width/128));
@@ -63,7 +66,7 @@ final class WaterSurface {
     }
     void island(Canvas c,float x,float y,float width,float half,int a,int b){
         c.save();c.clipRect(x,y-half,x+width,y+half);
-        c.translate(x,y+half*.16f);
+        c.translate(x,chevrons?y:y+half*.16f);
         draw(c,width,half,a,b,(float)Math.sqrt(field.energy));
         c.restore();
     }

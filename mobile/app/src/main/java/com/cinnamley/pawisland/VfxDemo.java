@@ -53,6 +53,7 @@ final class VfxDemo extends View {
     }
     void update(){
         config.read(settings);
+        water.chevrons=bottom.chevrons=config.chevrons;
         water.refraction=bottom.refraction=config.refraction;
         showWords=focus<0&&settings.getBoolean("bottomLyrics",true);
         showWater=focus<0&&settings.getBoolean("bottomWater",true);
@@ -144,8 +145,9 @@ final class VfxDemo extends View {
         if(showWater){
             bottom.field.sensitivity=config.waterGain;
             bottom.field.advance(now,Math.max(left,rightLow),0,1,0,1);
-            c.save();c.translate(0,h-11*d);
-            bottom.draw(c,w,11*d,a,b,(float)Math.sqrt(bottom.field.energy));c.restore();
+            float depth=(config.chevrons?12:11)*d;
+            c.save();c.translate(0,h-depth);
+            bottom.draw(c,w,depth,a,b,(float)Math.sqrt(bottom.field.energy));c.restore();
         }
         c.translate(w/2f,6*d);c.scale(d,d);
         pen.setColor(0xff010307);

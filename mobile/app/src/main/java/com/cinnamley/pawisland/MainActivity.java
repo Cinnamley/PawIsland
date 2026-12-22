@@ -258,7 +258,7 @@ public final class MainActivity extends Activity {
         panel=group(root,"Bộ lọc ánh sáng");
         choice(panel,"filter",SoundScene.FILTERS,1);
         panel=group(root,"Wave 2D");
-        preference(panel,"water","Sóng nước trên đảo","Bass tạo sóng lan. Tắt để dùng kiểu Wave 2D bên dưới.",true);
+        preference(panel,"water","Nhịp bass trên đảo","Dùng kiểu đã chọn trong Hiệu ứng. Tắt để dùng Wave 2D.",true);
         choice(panel,"waveStyle",Wave2D.STYLES,0);
         hint(panel,"Bật Sóng nhạc trong Hiệu ứng để xem dạng sóng.");
     }
@@ -374,8 +374,10 @@ public final class MainActivity extends Activity {
         preference(panel,"dockProgress","Tiến độ bài hát","",true);
         slider(panel,"Cỡ chữ lời hát","dockFont",14,22,18);
         slider(panel,"Nâng lời lên","dockLift",0,88,0);
-        preference(panel,"bottomWater","Sóng đáy theo bass","Bật Sóng nhạc hoặc Glitch 2 để nhận nhịp.",true);
-        preference(panel,"refraction","Khúc xạ ánh sáng","Glitch 2 dùng ảnh màn hình trong dải nước ở đáy khi đang chia sẻ.",true);
+        section(panel,"Kiểu chuyển động theo bass");
+        choice(panel,"bassShape",new String[]{">>>  Lướt","Sóng nước"},0);
+        preference(panel,"bottomWater","Nhịp ở đáy","Bật Sóng nhạc hoặc Glitch 2 để nhận nhịp.",true);
+        preference(panel,"refraction","Khúc xạ ánh sáng","Áp dụng cho Sóng nước. Glitch 2 dùng hình ảnh đã chia sẻ ở đáy.",true);
         preference(panel,"bottomAuto","Ẩn khi toàn màn hình","Tự ẩn khi Android báo cả hai thanh hệ thống đã ẩn.",true);
         panel=group(root,"Âm thanh");
         spectrum=option(panel,"Sóng nhạc","Wave 2D cần quyền micrô để đọc âm thanh đầu ra. Không lưu bản ghi.",
@@ -404,7 +406,7 @@ public final class MainActivity extends Activity {
         Ui.fill(modes,glitchButton=Ui.button(this,"Glitch 2",this::startStereo));
         Ui.gap(panel,8);
         stereoStatus=hint(panel,"");
-        slider(panel,"Độ nhạy sóng nước","waterGain",50,300,160);
+        slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
         preference(panel,"trails","Vệt sáng theo bass","Dọc hai cạnh và quanh camera.",true);
         panel=group(root,"Glitch 2");
@@ -572,6 +574,10 @@ public final class MainActivity extends Activity {
             TextView item=Ui.button(this,names[i],()->{
                 island.edit().putInt(key,id).apply();
                 markChoice(key,id);if(!key.startsWith("aod"))preview.styleChanged();
+                if(key.equals("bassShape")){
+                    if(demo!=null)demo.update();
+                    IslandService.syncEffects();
+                }
             });
             item.setPadding(dp(2),dp(7),dp(2),dp(7));item.setSingleLine();
             item.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -705,6 +711,7 @@ public final class MainActivity extends Activity {
         for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")));
         markChoice("theme",island.getInt("theme",3));markChoice("filter",island.getInt("filter",1));
         markChoice("skin",island.getInt("skin",0));
+        markChoice("bassShape",island.getInt("bassShape",0));
         markChoice("waveStyle",island.getInt("waveStyle",0));
         String state=OutputSpectrum.status;
         audioStatus.setVisibility(spectrum.isChecked()?View.VISIBLE:View.GONE);

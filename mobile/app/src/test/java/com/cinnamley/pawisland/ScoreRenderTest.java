@@ -45,7 +45,7 @@ public class ScoreRenderTest {
         Canvas c=new Canvas(b);
         Paint background=new Paint();
         background.setShader(new LinearGradient(0,0,780,384,0xff1e303b,0xff0b1017,Shader.TileMode.CLAMP));
-        DockScore score=new DockScore();WaterSurface water=new WaterSurface();
+        DockScore score=new DockScore();WaterSurface water=new WaterSurface();water.chevrons=true;
         String[] text={"Mưa trên mái hiên","Ngoài kia đèn vừa lên","Em bước qua phố nhỏ",""};
         for(int i=0;i<180;i++){
             long t=Math.round(i*1000/30f);
@@ -57,8 +57,8 @@ public class ScoreRenderTest {
                 .36f+t/192000f,0xff82ebd0,18,12,true);
             c.restore();
             water.field.advance(t,bass,0,1,0,1);
-            c.save();c.translate(0,362);
-            water.draw(c,780,22,0xff82ebd0,0xff6e9fd9,(float)Math.sqrt(water.field.energy));
+            c.save();c.translate(0,360);
+            water.draw(c,780,24,0xff82ebd0,0xff6e9fd9,(float)Math.sqrt(water.field.energy));
             c.restore();
             try(FileOutputStream out=new FileOutputStream(new File(folder,String.format(Locale.ROOT,"%03d.png",i)))){
                 assertTrue(b.compress(Bitmap.CompressFormat.PNG,100,out));

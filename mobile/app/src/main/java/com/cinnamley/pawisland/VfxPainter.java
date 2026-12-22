@@ -43,18 +43,24 @@ final class VfxPainter {
         float center=.5f-.19f*pan*drive;
         light(c,h*center,h*(.115f+.27f*bass),w*Math.min(1,.22f+.52f*bass+.19f*drive*cfg.flow.width),
             right?b:a,bass);
-        if(cfg.shock.on||cfg.bands.on||cfg.dust.on){
-            float broad=cfg.shock.value(sub),fine=cfg.bands.value(sub),drops=cfg.dust.value(sub);
+        if(cfg.shock.on||cfg.bands.on||(!cfg.chevrons&&cfg.dust.on)){
+            float broad=cfg.shock.value(sub),fine=cfg.bands.value(sub),drops=cfg.chevrons?0:cfg.dust.value(sub);
             Vfx.Effect main=cfg.shock.on?cfg.shock:cfg.bands.on?cfg.bands:cfg.dust;
+            water.chevrons=cfg.chevrons;
             water.refraction=cfg.refraction;
             water.field.sensitivity=cfg.waterGain;
             water.field.advance(now,Math.max(broad,Math.max(fine*.68f,drops)),0,
                 main.speed,drops,cfg.dust.width);
             if(water.field.energy>0){
                 float depth=w*Math.min(.49f,(cfg.shock.on?.365f:.17f)*main.width);
-                c.save();c.translate(depth,0);c.rotate(90);
+                c.save();
+                if(cfg.chevrons){
+                    c.translate(w*.5f,h);c.rotate(-90);
+                }else{
+                    c.translate(depth,0);c.rotate(90);
+                }
                 water.draw(c,h,depth,a,b,(float)Math.sqrt(water.field.energy));
-                if(fine>0&&cfg.shock.on){
+                if(!cfg.chevrons&&fine>0&&cfg.shock.on){
                     c.translate(0,depth*.37f);
                     c.scale(1,.38f*cfg.bands.width);
                     water.draw(c,h,depth,b,a,fine*.52f);

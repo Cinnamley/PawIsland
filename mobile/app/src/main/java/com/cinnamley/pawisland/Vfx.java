@@ -5,12 +5,12 @@ import android.content.SharedPreferences;
 /** A preset changes only styling. It never starts capture or changes the glitch gate. */
 final class Vfx {
     static final int FLOW=0,SHATTER=1,AURA=2,SHOCK=3,BANDS=4,DUST=5,ALBUM=6,CHARGE=7;
-    static final String[] NAMES={"Stereo Flow","Pixel Shatter","Dynamic Aura","Sóng nước",
+    static final String[] NAMES={"Stereo Flow","Pixel Shatter","Dynamic Aura","Nhịp ở mép",
         "Gợn bass","Giọt nước","Album Sync","Charging Flow"};
     static final String[] INFO={"Ánh sáng theo hướng âm thanh trái và phải trong Glitch 2.",
         "Chia dải hình thành mảnh nhỏ và dịch nguyên pixel khi Glitch 2 vượt ngưỡng.",
-        "Viền sáng ôm theo camera và đảo nổi.","Bass tạo sóng lan và giao nhau dọc hai mép.",
-        "Một gợn nhẹ theo mỗi cú bass.","Giọt bắn theo cú bass mạnh.",
+        "Viền sáng ôm theo camera và đảo nổi.","Mỗi cú bass tạo một lượt chạy dọc hai mép.",
+        "Vệt mảnh theo nhịp bass.","Bắn giọt theo bass mạnh khi chọn Sóng nước.",
         "Lấy màu từ bìa bài hát. Dùng màu đã chọn khi thiếu bìa.",
         "Lướt sáng từ dưới lên khi cắm sạc, kể cả lúc không nghe nhạc."};
     static final String[] PRESETS={"Chill","Cyber","Glitch","Overdrive"};
@@ -59,13 +59,14 @@ final class Vfx {
         shock=new Effect(SHOCK),bands=new Effect(BANDS),dust=new Effect(DUST);
     boolean following=true,progress=true;
     int font=18,lift;
-    boolean refraction=true;
+    boolean chevrons=true,refraction=true;
     float waterGain=1.6f;
     void read(SharedPreferences prefs){
         following=prefs.getBoolean("dockNext",true);
         progress=prefs.getBoolean("dockProgress",true);
         font=Math.max(14,Math.min(22,prefs.getInt("dockFont",18)));
         lift=Math.max(0,Math.min(88,prefs.getInt("dockLift",0)));
+        chevrons=prefs.getInt("bassShape",0)==0;
         refraction=prefs.getBoolean("refraction",true);
         waterGain=prefs.getInt("waterGain",160)*.01f;
         flow.read(prefs,true);shatter.read(prefs,true);aura.read(prefs,true);

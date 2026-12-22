@@ -17,6 +17,7 @@ final class WaterField {
     void clear(){
         hits.clear();Arrays.fill(height,0);Arrays.fill(alive,false);last=-1;energy=0;
     }
+    float travel(int index){return (last-hits.times[index])*rates[index]/560f;}
     static float profile(float z){
         if(z<=-1||z>=1)return 0;
         float a=1-z*z;
@@ -44,7 +45,7 @@ final class WaterField {
         }
         energy=0;Arrays.fill(height,0);
         for(int j=0;j<hits.count;j++){
-            float t=(now-hits.times[j])*rates[j]/560f;
+            float t=travel(j);
             if(t>=1)continue;
             float level=hits.levels[j]*(1-t*t)*(1-.28f*t);
             float distance=49*t*(1.10f-.10f*t);

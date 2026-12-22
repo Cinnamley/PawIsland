@@ -48,7 +48,8 @@ final class BottomDock extends View {
         waves=prefs.getBoolean("bottomWater",true)&&!prefs.getBoolean("reduced",false)
             &&android.animation.ValueAnimator.areAnimatorsEnabled()
             &&(placement.getBoolean("spectrum",false)||stereo);
-        optics=prefs.getBoolean("refraction",true);
+        water.chevrons=style.chevrons;
+        optics=style.refraction;
         gain=prefs.getInt("strength",100)*.01f;
         brightness=prefs.getInt("glow",100)*.01f;
         threshold=prefs.getInt("glitchThreshold",65);
@@ -117,13 +118,13 @@ final class BottomDock extends View {
     private void drawWater(Canvas c,long now){
         MusicInput input=MusicInput.read(now);
         Bitmap frame=null;
-        if(input.stereo&&Build.VERSION.SDK_INT>=29&&StereoService.feed!=null)
+        if(!style.chevrons&&input.stereo&&Build.VERSION.SDK_INT>=29&&StereoService.feed!=null)
             frame=StereoService.feed.current();
         water.field.advance(now,input.peak()*gain,0,1,0,1);
         tear.update(now,input.left,input.right,gain*brightness,input.stereo?threshold:100);
         float e=water.field.energy;
         if(e<=0||brightness<=0)return;
-        float depth=dp(11);
+        float depth=dp(style.chevrons?12:11);
         c.save();c.translate(0,getHeight()-depth);
         if(frame!=null&&!frame.isRecycled()&&getDisplay()!=null){
             getDisplay().getRealSize(screen);getLocationOnScreen(xy);
