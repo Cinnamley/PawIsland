@@ -166,7 +166,8 @@ final class IslandView extends FrameLayout {
         scene.dance=dance;
         waterEnabled=settings.getBoolean("water",true);
         scene.wave.style=settings.getInt("waveStyle",0);
-        waveEnabled=placement.getBoolean("spectrum",false);
+        waveEnabled=placement.getBoolean("spectrum",false)||
+            (waterEnabled&&android.os.Build.VERSION.SDK_INT>=29&&StereoService.active&&StereoService.selected);
         speed=settings.getInt("speed",100);pill=settings.getBoolean("pill",true);
     }
     boolean atCamera(){return dock!=null&&!open;}
@@ -1260,7 +1261,7 @@ final class IslandView extends FrameLayout {
         pan+=(target-pan)*(1-(float)Math.exp(-dt*vfx.flow.speed*16));
         if(stereoLive)scene.light=Math.max(leftLight,rightLight);
         if(animate&&waveEnabled&&waterEnabled){
-            float bass=stereoLive?scene.light:scene.bass;
+            float bass=stereoLive?scene.light:Math.max(scene.bass,scene.kick);
             float voice=scene.voice,air=scene.air;
             if(stereoLive&&android.os.Build.VERSION.SDK_INT>=29){
                 StereoBass.Levels pair=StereoService.latest;
@@ -1270,6 +1271,7 @@ final class IslandView extends FrameLayout {
                     air=Math.max(pair.highL,pair.highR)*pair.fade(elapsed)*gain;
                 }
             }
+            water.field.sensitivity=vfx.waterGain;
             water.field.advance(elapsed,bass,voice,air,pan,1,bass,1);
         }
         halo.step(scene,dt,glow,animate);

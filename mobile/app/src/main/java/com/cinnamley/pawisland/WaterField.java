@@ -13,9 +13,21 @@ final class WaterField {
     private long last=-1;
     private float pending,low,mid,high;
     float energy;
+    float sensitivity=1.6f;
+    private float phase,upperPhase;
+    private float drive(float level){
+        float x=Math.max(0,level-.006f)*sensitivity;
+        return x/(.24f+x);
+    }
+    // Local forcing sustains traveling waves during a long note. No input, no force.
+    private void force(int center,float value){
+        velocity[center]+=value;
+        velocity[center-1]+=value*.72f;velocity[center+1]+=value*.72f;
+        velocity[center-2]+=value*.28f;velocity[center+2]+=value*.28f;
+    }
     void clear(){
         Arrays.fill(height,0);Arrays.fill(velocity,0);Arrays.fill(alive,false);
-        low=mid=high=pending=energy=0;last=-1;
+        low=mid=high=pending=energy=phase=upperPhase=0;last=-1;
     }
     private static float unit(float v){return Math.max(0,Math.min(1,v));}
     private void impulse(int center,int radius,float power){
@@ -31,13 +43,26 @@ final class WaterField {
         int elapsed=last<0?0:(int)(now-last);
         last=now;
         pending+=Math.min(100,elapsed)*.12f*Math.max(.25f,Math.min(1.75f,speed));
-        while(pending>=1){step();pending--;}
+
         bass=unit(bass);voice=unit(voice);treble=unit(treble);
         int center=40+Math.round(18*Math.max(-1,Math.min(1,pan)));
-        float kick=Math.max(0,bass-low);
+        float sustain=drive(bass),middle=drive(voice),air=drive(treble);
+        while(pending>=1){
+            if(sustain>0){
+                phase=(phase+.172f+.104f*bass)%6.2831855f;
+                force(center,(.053f+.039f*bass)*sustain*(float)Math.sin(phase));
+            }
+            if(middle+air>0){
+                upperPhase=(upperPhase+.346f+.1f*treble)%6.2831855f;
+                force(25,.036f*middle*(float)Math.sin(upperPhase));
+                force(57,.026f*air*(float)Math.cos(upperPhase));
+            }
+            step();pending--;
+        }
+        float kick=unit(Math.max(0,bass-low)*sensitivity*2.2f);
         impulse(center,8,kick*.95f);
-        impulse(25,4,Math.max(0,voice-mid)*.52f);
-        impulse(57,3,Math.max(0,treble-high)*.38f);
+        impulse(25,4,unit(Math.max(0,voice-mid)*sensitivity*2)*.58f);
+        impulse(57,3,unit(Math.max(0,treble-high)*sensitivity*2)*.43f);
         if(kick>.12f&&spray>0){
             int count=Math.min(8,1+(int)(7*spray*kick));
             for(int i=0;i<count;i++){
@@ -50,7 +75,7 @@ final class WaterField {
             }
         }
         low=bass;mid=voice;high=treble;
-        energy=Math.max(energy,Math.max(bass,Math.max(voice,treble)));
+        energy=Math.max(energy,Math.max(sustain,Math.max(middle,air)));
     }
     private void step(){
         // Courant number .64 keeps propagation stable even at the fastest preset.

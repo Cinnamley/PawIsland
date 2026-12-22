@@ -131,6 +131,7 @@ final class VfxDemo extends View {
             mode==1?mono.middle*sensitivity:bass*.85f;
         float treble=mode==2?Math.max(pair.band(now,false,2),pair.band(now,true,2))*gain*sensitivity:
             mode==1?mono.high*sensitivity:bass*.68f;
+        water.field.sensitivity=config.waterGain;
         water.field.advance(now,bass,voice,treble,pan,1,bass,1);
         water.island(c,-55,23,110,16,a,b);
         c.restore();

@@ -40,4 +40,29 @@ public class WaterFieldTest {
         f.advance(31000,0,0,0,0,1,0,1);
         for(float h:f.height)assertEquals(0,h,0f);
     }
+    private float span(float input,float sensitivity){
+        WaterField f=new WaterField();f.sensitivity=sensitivity;
+        float sum=0;int n=0;
+        for(int t=0;t<6000;t+=16){
+            f.advance(t,input,0,0,0,1,0,1);
+            if(t<2000)continue;
+            float lo=1,hi=-1;
+            for(float h:f.height){lo=Math.min(lo,h);hi=Math.max(hi,h);}
+            sum+=hi-lo;n++;
+        }
+        return sum/n;
+    }
+    @Test public void quietAndSustainedBassRemainVisible(){
+        assertTrue(span(.04f,1.6f)>.15f);
+        assertTrue(span(.4f,1.6f)>.5f);
+        assertTrue(span(.85f,1.6f)>.65f);
+        assertEquals(0,span(0,3),0f);
+    }
+    @Test public void sensitivityAndRelease(){
+        assertTrue(span(.08f,3)>span(.08f,.5f)*1.5f);
+        WaterField f=new WaterField();
+        for(int t=0;t<8000;t+=16)f.advance(t,t<2000?.6f:0,0,0,0,1,0,1);
+        for(float h:f.height)assertTrue(Math.abs(h)<.01f);
+        assertEquals(0,f.energy,0f);
+    }
 }

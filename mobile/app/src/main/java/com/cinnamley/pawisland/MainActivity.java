@@ -395,6 +395,7 @@ public final class MainActivity extends Activity {
         Ui.fill(modes,glitchButton=Ui.button(this,"Glitch 2",this::startStereo));
         Ui.gap(panel,8);
         stereoStatus=hint(panel,"");
+        slider(panel,"Độ nhạy sóng nước","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
         preference(panel,"trails","Vệt sáng theo bass","Dọc hai cạnh và quanh camera.",true);
         panel=group(root,"Glitch 2");
@@ -614,7 +615,7 @@ public final class MainActivity extends Activity {
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
         boolean surface=key.equals("transparency"),delay=key.equals("foldSeconds");
-        SharedPreferences prefs=key.equals("glow")||key.equals("glitchThreshold")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
+        SharedPreferences prefs=key.equals("waterGain")||key.equals("glow")||key.equals("glitchThreshold")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
         String unit=delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
@@ -631,7 +632,7 @@ public final class MainActivity extends Activity {
                 label.setText((min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
                 if(demo!=null&&prefs==island)demo.update();
-                if(key.equals("edgeWidth"))IslandService.syncEffects();
+                if(key.equals("edgeWidth")||key.equals("waterGain"))IslandService.syncEffects();
                 if(surface)preview.backgroundChanged();
                 if(key.equals("glow"))preview.glowChanged();
                 if(calibration&&preview.isShown())preview.placementChanged();
