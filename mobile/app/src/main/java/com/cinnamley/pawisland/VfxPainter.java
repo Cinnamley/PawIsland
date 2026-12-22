@@ -18,6 +18,10 @@ final class VfxPainter {
     }
     void edge(Canvas c,float w,float h,int a,int b,Vfx cfg,long now,boolean right,
               float bass,float mid,float high,float balance,boolean stereo,float charge){
+        edge(c,w,h,a,b,cfg,now,right,bass,mid,high,balance,stereo,charge,bass,balance);
+    }
+    void edge(Canvas c,float w,float h,int a,int b,Vfx cfg,long now,boolean right,
+              float bass,float mid,float high,float balance,boolean stereo,float charge,float sub,float direction){
         if(last<0||now<last||now-last>350)pan=balance;
         float dt=Math.max(0,Math.min(100,now-last));
         last=now;
@@ -39,16 +43,15 @@ final class VfxPainter {
             }
         }
         if(cfg.shock.on||cfg.bands.on||cfg.dust.on){
-            float hit=cfg.shock.value(bass),spray=cfg.dust.value(bass);
-            float lows=Math.max(hit,Math.max(spray,cfg.bands.value(bass)*.65f));
+            float hit=cfg.shock.value(sub),spray=cfg.dust.value(sub);
+            float lows=Math.max(hit,Math.max(spray,cfg.bands.value(sub)*.65f));
             int active=(cfg.shock.on?1:0)+(cfg.bands.on?1:0)+(cfg.dust.on?1:0);
             float width=((cfg.shock.on?cfg.shock.width:0)+(cfg.bands.on?cfg.bands.width:0)
                 +(cfg.dust.on?cfg.dust.width:0))/active;
             float speed=((cfg.shock.on?cfg.shock.speed:0)+(cfg.bands.on?cfg.bands.speed:0)
                 +(cfg.dust.on?cfg.dust.speed:0))/active;
             water.field.sensitivity=cfg.waterGain;
-            water.field.advance(now,lows,cfg.bands.value(mid),cfg.bands.value(high),
-                stereo?pan:0,speed,spray,cfg.dust.width);
+            water.field.advance(now,lows,stereo?direction:0,speed,spray,cfg.dust.width);
             float depth=w*Math.min(.49f,.445f*width);
             c.save();c.translate(depth,0);c.rotate(90);
             water.draw(c,h,depth,a,b,(float)Math.sqrt(water.field.energy));

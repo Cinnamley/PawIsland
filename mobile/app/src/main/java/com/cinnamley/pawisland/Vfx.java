@@ -6,11 +6,11 @@ import android.content.SharedPreferences;
 final class Vfx {
     static final int FLOW=0,SHATTER=1,AURA=2,SHOCK=3,BANDS=4,DUST=5,ALBUM=6,CHARGE=7;
     static final String[] NAMES={"Stereo Flow","Pixel Shatter","Dynamic Aura","Sóng nước",
-        "Gợn âm","Giọt nước","Album Sync","Charging Flow"};
+        "Gợn bass","Giọt nước","Album Sync","Charging Flow"};
     static final String[] INFO={"Ánh sáng theo hướng âm thanh trái và phải trong Glitch 2.",
         "Chia dải hình thành mảnh nhỏ và dịch nguyên pixel khi Glitch 2 vượt ngưỡng.",
         "Viền sáng ôm theo camera và đảo nổi.","Bass tạo sóng lan và giao nhau dọc hai mép.",
-        "Âm trung và cao tạo gợn nhỏ trên mặt nước.","Giọt bắn theo bass, tạo gợn khi rơi xuống.",
+        "Một gợn nhẹ theo mỗi cú bass.","Giọt bắn theo cú bass mạnh.",
         "Lấy màu từ bìa bài hát. Dùng màu đã chọn khi thiếu bìa.",
         "Lướt sáng từ dưới lên khi cắm sạc, kể cả lúc không nghe nhạc."};
     static final String[] PRESETS={"Chill","Cyber","Glitch","Overdrive"};

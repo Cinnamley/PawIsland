@@ -23,7 +23,7 @@ final class EdgeRenderer {
     }
     boolean ready(){return low!=null;}
     void draw(Canvas c,int w,int h,Vfx config,long now,boolean right,float light,
-              float mid,float air,float pan,boolean stereo,float charge,boolean trails){
+              float mid,float air,float pan,boolean stereo,float charge,boolean trails,float sub,float direction){
         if(light>0){
             c.save();
             if(right){c.translate(w,0);c.scale(-1,1);}
@@ -36,7 +36,7 @@ final class EdgeRenderer {
         c.save();
         if(right){c.translate(w,0);c.scale(-1,1);}
         painter.edge(c,w,h,first,second,config,now,right,light,mid,air,
-            pan,stereo,charge);
+            pan,stereo,charge,sub,direction);
         c.restore();
         if(trails){
             c.save();

@@ -103,6 +103,9 @@ final class VfxDemo extends View {
         c.save();c.translate((getWidth()-w*scale)/2,0);c.scale(scale,scale);
         mask.rewind();mask.addRoundRect(0,0,w,h,23*d,23*d,Path.Direction.CW);c.clipPath(mask);
         c.drawColor(0xff101727);
+        float direction=mode==2?pair.waterPan():balance;
+        float left=mode==2?pair.water(now,false)*sensitivity:mode==1?mono.bass*sensitivity:motion.glow(0);
+        float rightLow=mode==2?pair.water(now,true)*sensitivity:mode==1?mono.bass*sensitivity:motion.glow(1);
         int strip=Ui.dp(getContext(),GlitchMotion.edgeWidth(stereo,edge));
         for(int i=0;i<2;i++){
             boolean right=i==1;
@@ -118,7 +121,7 @@ final class VfxDemo extends View {
             c.saveLayerAlpha(0,0,strip,h,148);
             sides[i].colors(a,b);
             sides[i].draw(c,strip,h,config,now,right,bass,mid,air,balance,stereo,
-                mode==0&&charging&&gain>0?(t+1980)%4600/960f:-1,trails);
+                mode==0&&charging&&gain>0?(t+1980)%4600/960f:-1,trails,right?rightLow:left,direction);
             if(showTear&&motion.strength(i)>0)tear.preview(c,strip,h,motion,i,texture);
             c.restore();c.restore();
         }
@@ -126,13 +129,8 @@ final class VfxDemo extends View {
         pen.setColor(0xff010307);
         c.drawRoundRect(-72,0,72,46,16,16,pen);
         rim.aura(c,-72,0,144,46,16,a,b,config,motion.glow(0),motion.glow(1),pan,stereo,now);
-        float bass=Math.max(motion.glow(0),motion.glow(1));
-        float voice=mode==2?Math.max(pair.band(now,false,1),pair.band(now,true,1))*gain*sensitivity:
-            mode==1?mono.middle*sensitivity:bass*.85f;
-        float treble=mode==2?Math.max(pair.band(now,false,2),pair.band(now,true,2))*gain*sensitivity:
-            mode==1?mono.high*sensitivity:bass*.68f;
         water.field.sensitivity=config.waterGain;
-        water.field.advance(now,bass,voice,treble,pan,1,bass,1);
+        water.field.advance(now,Math.max(left,rightLow),direction,1,0,1);
         water.island(c,-55,23,110,16,a,b);
         c.restore();
     }

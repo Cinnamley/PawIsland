@@ -1261,18 +1261,15 @@ final class IslandView extends FrameLayout {
         pan+=(target-pan)*(1-(float)Math.exp(-dt*vfx.flow.speed*16));
         if(stereoLive)scene.light=Math.max(leftLight,rightLight);
         if(animate&&waveEnabled&&waterEnabled){
-            float bass=stereoLive?scene.light:Math.max(scene.bass,scene.kick);
-            float voice=scene.voice,air=scene.air;
+            float bass=data==null?0:data.bass*strength*.01f;
+            float direction=0;
             if(stereoLive&&android.os.Build.VERSION.SDK_INT>=29){
                 StereoBass.Levels pair=StereoService.latest;
-                if(pair!=null){
-                    float gain=strength*glow/10000f;
-                    voice=Math.max(pair.midL,pair.midR)*pair.fade(elapsed)*gain;
-                    air=Math.max(pair.highL,pair.highR)*pair.fade(elapsed)*gain;
-                }
+                bass=pair==null?0:Math.max(pair.waterL,pair.waterR)*pair.fade(elapsed)*strength*.01f;
+                direction=pair==null?0:pair.waterPan();
             }
             water.field.sensitivity=vfx.waterGain;
-            water.field.advance(elapsed,bass,voice,air,pan,1,bass,1);
+            water.field.advance(elapsed,bass,direction,1,0,1);
         }
         halo.step(scene,dt,glow,animate);
         if(atCamera()){

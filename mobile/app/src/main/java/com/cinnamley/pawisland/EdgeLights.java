@@ -116,11 +116,12 @@ final class EdgeLights {
             if(!renderer.ready())return;
             GlitchMotion fx=owner.sample(now);
             int w=getWidth(),h=getHeight(),side=right?1:0;
-            float light=0,mid=0,air=0;
+            float light=0,mid=0,air=0,sub=0,direction=0;
             if(fx!=null){
                 light=fx.glow(side);
                 StereoBass.Levels levels=StereoService.latest;
                 if(levels!=null){
+                    sub=levels.water(now,right)*gain;direction=levels.waterPan();
                     mid=levels.band(now,right,1)*gain*brightness;
                     air=levels.band(now,right,2)*gain*brightness;
                 }
@@ -128,12 +129,13 @@ final class EdgeLights {
                 Rhythm.Frame f=OutputSpectrum.latest;
                 if(f!=null&&f.fresh(now)){
                     light=Math.min(1,f.light(now,gain)*brightness);
+                    sub=f.bass*gain;
                     mid=f.middle*gain*brightness;air=f.high*gain*brightness;
                 }
             }
             float charge=(now-owner.chargeStart)/960f;
             renderer.draw(c,w,h,owner.config,now,right,light,mid,air,fx==null?0:fx.pan,
-                fx!=null,charge,trails);
+                fx!=null,charge,trails,sub,direction);
             if(fx!=null&&fx.strength(side)>0&&StereoService.feed!=null)
                 glitch.draw(c,this,fx,side,StereoService.feed.current());
             // Follow the analyser, with no repeating sweep or beat lockout.

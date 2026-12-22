@@ -6,9 +6,17 @@ final class StereoBass {
     private final Channel left=new Channel(), right=new Channel();
     static final class Levels {
         final long time;
-        final float left,right,midL,midR,highL,highR;
+        final float left,right,midL,midR,highL,highR,waterL,waterR;
         Levels(long t,float l,float r,float ml,float mr,float hl,float hr){
+            this(t,l,r,ml,mr,hl,hr,l,r);
+        }
+        Levels(long t,float l,float r,float ml,float mr,float hl,float hr,float wl,float wr){
+            waterL=wl;waterR=wr;
             time=t;left=l;right=r;midL=ml;midR=mr;highL=hl;highR=hr;
+        }
+        float water(long now,boolean right){return (right?waterR:waterL)*fade(now);}
+        float waterPan(){
+            return waterL+waterR<.035f?0:(waterR-waterL)/(waterL+waterR);
         }
         float pan(){
             float a=left+.8f*midL+.55f*highL,b=right+.8f*midR+.55f*highR;
@@ -27,9 +35,24 @@ final class StereoBass {
         }
     }
     Levels sample(short[] pcm,long now){
-        return new Levels(now,left.read(pcm,0),right.read(pcm,1),left.mid,right.mid,left.high,right.high);
+        return new Levels(now,left.read(pcm,0),right.read(pcm,1),left.mid,right.mid,left.high,right.high,left.water,right.water);
+    }
+    // Two low-pass sections dedicated to the water. Preserve the original glow and glitch levels.
+    private static final class LowPass {
+        private static final double K=Math.tan(Math.PI*130/RATE);
+        private final double a,b,c;
+        private double z1,z2;
+        LowPass(double q){
+            double norm=1/(1+K/q+K*K);
+            a=K*K*norm;b=2*(K*K-1)*norm;c=(1-K/q+K*K)*norm;
+        }
+        double apply(double x){
+            double y=a*x+z1;z1=2*a*x-b*y+z2;z2=a*x-c*y;return y;
+        }
     }
     private static final class Channel {
+        private final LowPass first=new LowPass(.5411961),second=new LowPass(1.306563);
+        private float water;
         private double dc,low,low2,envelope,split;
         private float mid,high;
         private static final double CROSS=1-Math.exp(-2*Math.PI*2400/RATE);
@@ -40,10 +63,12 @@ final class StereoBass {
         private static final double HP=1-Math.exp(-2*Math.PI*35/RATE);
         private static final double LP=1-Math.exp(-2*Math.PI*230/RATE);
         float read(short[] pcm,int start){
-            double sum=0,m=0,h=0;
+            double sum=0,m=0,h=0,sub=0;
             for(int i=start;i<pcm.length;i+=2){
                 double x=pcm[i]/32768.;
                 dc+=HP*(x-dc);
+                double sample=second.apply(first.apply(x-dc));
+                sub+=sample*sample;
                 low+=LP*(x-dc-low);
                 low2+=LP*(low-low2);
                 sum+=low2*low2;
@@ -52,6 +77,7 @@ final class StereoBass {
                 m+=middle*middle;h+=air*air;
             }
             double rms=Math.sqrt(sum/FRAMES);
+            water=bandLevel(sub,water);
             mid=bandLevel(m,mid);high=bandLevel(h,high);
             double target=Math.log1p(18*Math.max(0,rms-.001))/Math.log(14);
             envelope=Math.max(target,envelope*.75);

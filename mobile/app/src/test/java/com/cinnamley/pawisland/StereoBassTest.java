@@ -47,4 +47,11 @@ public class StereoBassTest {
         StereoBass.Levels f=play(bass,80,0,0);
         assertTrue(f.left==0&&f.right==0);
     }
+    @Test public void waterIsIndependentOfMidAndTreble(){
+        assertTrue(play(new StereoBass(),80,.4,0).waterL>.4f);
+        assertTrue(play(new StereoBass(),80,.4,0).waterR==0);
+        assertTrue(play(new StereoBass(),500,1,0).waterL<.04f);
+        assertTrue(play(new StereoBass(),1000,1,1).waterR<.01f);
+        assertTrue(play(new StereoBass(),7000,1,1).waterL<.01f);
+    }
 }
