@@ -43,7 +43,8 @@ final class GlitchMotion {
                 }
 
                 float hit=1f-Math.min(1,(now-onset[i])/(float)period());
-                power[i]=initial[i]*hit*hit;
+                float amount=(float)Math.sqrt((v-gate)/(1-gate));
+                power[i]=fragments()?initial[i]*hit*hit:(.16f+.84f*amount)*(.7f+.3f*hit);
             }
             light[i]=v;
         }

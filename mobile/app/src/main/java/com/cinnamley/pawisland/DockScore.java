@@ -25,7 +25,7 @@ final class DockScore {
     DockScore(){
         face.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));
         note.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
-        face.setShadowLayer(3,0,1,Color.BLACK);note.setShadowLayer(2,0,1,Color.BLACK);
+        face.setShadowLayer(1.15f,0,1,0xdd000000);note.setShadowLayer(1,0,1,0xde000000);
         note.setTextSize(12.5f);note.setColor(0xffc2ccdc);
         p.setStrokeCap(Paint.Cap.ROUND);
     }
