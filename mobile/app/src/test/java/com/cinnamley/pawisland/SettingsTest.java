@@ -30,6 +30,10 @@ public class SettingsTest {
         }
         return null;
     }
+    private static View findScroll(View v){
+        while(!(v instanceof ScrollView))v=(View)v.getParent();
+        return v;
+    }
     private static void idle(){Shadows.shadowOf(Looper.getMainLooper()).idleFor(80,TimeUnit.MILLISECONDS);}
     private static void tap(View root,String s){
         View v=find(root,s);assertNotNull(s,v);
@@ -57,6 +61,17 @@ public class SettingsTest {
             ((DeviceState)battery.get(preview.get(a))).update(82,100,true,true,false);
             capture(root,"position");
             tap(root,"Hiệu ứng");capture(root,"effects");
+            VfxDemo phone=(VfxDemo)find(root,"Mô phỏng hiệu ứng trái và phải");
+            assertNotNull(phone);
+            int compact=phone.getLayoutParams().height;
+            var renderers=VfxDemo.class.getDeclaredField("sides");renderers.setAccessible(true);
+            Object before=renderers.get(phone);
+            phone.performClick();idle();
+            assertTrue(phone.getLayoutParams().height>compact);
+            assertSame(before,renderers.get(phone));
+            phone.performClick();idle();
+            assertEquals(compact,phone.getLayoutParams().height);
+            assertSame(before,renderers.get(phone));
             assertNull(find(root,"Thông báo ứng dụng"));
             assertNotNull(find(root,"Ngưỡng glitch"));
             tap(root,"Thiết bị");tap(root,"Xem thử thông báo");capture(root,"device");
@@ -111,6 +126,35 @@ public class SettingsTest {
             assertEquals(75,ui.getInt("transparency",-1));
             assertTrue(find(root,"Nhạc & lời").isSelected());assertNotNull(find(root,"Lastwave"));
         }finally{controller.pause().stop().destroy();}
+    }
+    @Test public void effectsCanBeCombinedAndTuned()throws Exception{
+        var ctl=Robolectric.buildActivity(MainActivity.class).setup();
+        try{
+            var activity=ctl.get();
+            var settings=activity.getSharedPreferences("island",0);
+            View root=activity.findViewById(android.R.id.content);
+            tap(root,"Hiệu ứng");tap(root,"Overdrive");
+            assertTrue(Vfx.enabled(settings,Vfx.DUST));assertTrue(Vfx.enabled(settings,Vfx.FLOW));
+            capture(root,"vfx-overdrive");
+            View layer=find(root,"Chỉnh Dynamic Aura");
+            layer.requestRectangleOnScreen(new Rect(0,0,layer.getWidth(),layer.getHeight()),true);
+            ((ScrollView)findScroll(layer)).fullScroll(View.FOCUS_DOWN);idle();
+            capture(root,"vfx-layers");
+            tap(root,"Chỉnh Dynamic Aura");
+            var dialog=org.robolectric.shadows.ShadowAlertDialog.getLatestAlertDialog();
+            View panel=dialog.getWindow().getDecorView();
+            SeekBar speed=panel.findViewWithTag("slider:"+Vfx.key(Vfx.AURA,1));
+            speed.setProgress(90);idle();
+            assertEquals(115,settings.getInt(Vfx.key(Vfx.AURA,1),-1));
+            capture(panel,"vfx-controls");
+            dialog.dismiss();idle();
+            assertFalse(find(root,"Overdrive").isSelected());
+            tap(root,"Chill");
+            assertFalse(Vfx.enabled(settings,Vfx.DUST));assertTrue(Vfx.enabled(settings,Vfx.AURA));
+            tap(root,"Album Sync");
+            assertFalse(Vfx.enabled(settings,Vfx.ALBUM));
+            assertFalse(StereoService.active);
+        }finally{ctl.pause().stop().destroy();}
     }
     @Config(qualifiers="w320dp-h680dp-xhdpi")
     @Test public void narrowPhone()throws Exception{

@@ -258,6 +258,7 @@ public final class MainActivity extends Activity {
         panel=group(root,"Bộ lọc ánh sáng");
         choice(panel,"filter",SoundScene.FILTERS,1);
         panel=group(root,"Wave 2D");
+        preference(panel,"water","Nhịp bass trên đảo","Dùng kiểu đã chọn trong Hiệu ứng. Tắt để dùng Wave 2D.",true);
         choice(panel,"waveStyle",Wave2D.STYLES,0);
         hint(panel,"Bật Sóng nhạc trong Hiệu ứng để xem dạng sóng.");
     }
@@ -281,8 +282,104 @@ public final class MainActivity extends Activity {
         importStatus=hint(panel,"Mỗi bài giữ một tệp UTF-8, tối đa 1,5 MB.");
         action(panel,"Thư viện LRC",Glyph.Mark.WORDS,this::library);
     }
+    private VfxDemo demo;
+    private final Switch[] layers=new Switch[Vfx.NAMES.length];
+    private final TextView[] styles=new TextView[Vfx.PRESETS.length];
+    private boolean changingStyle;
+    private void updateStyle(){
+        int index=island.getInt("vfxStyle",-1);
+        for(int i=0;i<styles.length;i++)modeState(styles[i],index==i);
+        demo.update();
+        preview.styleChanged();
+        IslandService.syncEffects();
+    }
+    private void vfxPanel(LinearLayout root){
+        LinearLayout panel=group(root,"Phối hiệu ứng");
+        Ui.gap(panel,10);
+        demo=new VfxDemo(this,preview,-1);panel.addView(demo,-1,dp(268));
+        Ui.gap(panel,6);
+        LinearLayout row=Ui.row(this);panel.addView(row);
+        for(int i=0;i<styles.length;i++){
+            int n=i;
+            TextView button=Ui.button(this,Vfx.PRESETS[i],()->{
+                Vfx.preset(island,n);changingStyle=true;
+                for(int j=0;j<layers.length;j++)layers[j].setChecked(Vfx.enabled(island,j));
+                changingStyle=false;
+                updateStyle();
+            });
+            button.setSingleLine();button.setPadding(dp(2),0,dp(2),0);
+            button.setAutoSizeTextTypeUniformWithConfiguration(10,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            if(i>0)Ui.gap(row,3);
+            row.addView(styles[i]=button,new LinearLayout.LayoutParams(0,dp(48),1));
+        }
+        Ui.gap(panel,6);
+        hint(panel,"Chạm màn hình mẫu để phóng to hoặc thu nhỏ. Glitch 2 dùng âm thanh stereo.");
+        updateStyle();
+    }
+    private void layersPanel(LinearLayout root){
+        LinearLayout panel=group(root,"Từng hiệu ứng");
+        for(int i=0;i<layers.length;i++){
+            int n=i;
+            if(i!=0)Ui.rule(panel);
+            if(i<Vfx.ALBUM){
+                LinearLayout row=Ui.row(this);panel.addView(row);
+                TextView name=Ui.button(this,Vfx.NAMES[i],()->tuneEffect(n));
+                name.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                name.setPadding(0,0,dp(6),0);
+                name.setCompoundDrawables(null,null,new Glyph(Glyph.Mark.MIX,Ui.ACCENT,dp(18)),null);
+                name.setContentDescription("Chỉnh "+Vfx.NAMES[i]);
+                Ui.fill(row,name);Ui.gap(row,8);
+                Switch toggle=option(row,"","",Vfx.enabled(island,i));toggle.setContentDescription(Vfx.NAMES[i]);
+                toggle.setMinWidth(dp(48));toggle.setGravity(Gravity.CENTER_VERTICAL|Gravity.END);
+                layers[i]=toggle;
+            }else layers[i]=option(panel,Vfx.NAMES[i],Vfx.INFO[i],Vfx.enabled(island,i));
+            layers[i].setOnCheckedChangeListener((v,on)->{
+                if(changingStyle)return;
+                island.edit().putBoolean(Vfx.key(n),on).remove("vfxStyle").apply();
+                updateStyle();
+            });
+        }
+        hint(panel,"Chạm tên để tinh chỉnh. Stereo Flow và Pixel Shatter dùng Glitch 2.");
+    }
+    private void tuneEffect(int n){
+        ScrollView scroll=new ScrollView(this);
+        LinearLayout box=Ui.column(this);scroll.addView(box);
+        box.setPadding(dp(20),0,dp(20),dp(8));
+        hint(box,Vfx.INFO[n]);
+        VfxDemo sample=new VfxDemo(this,preview,n);
+        box.addView(sample,-1,dp(224));
+        hint(box,layers[n].isChecked()?"Hiệu ứng đang bật.":"Hiệu ứng đang tắt. Bật trong danh sách để dùng.");
+        for(int j=0;j<Vfx.PARAMS.length;j++){
+            String key=Vfx.key(n,j);
+            SeekBar bar=slider(box,Vfx.PARAMS[j],key,25,175,100);
+            bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener(){
+                public void onProgressChanged(SeekBar view,int value,boolean user){
+                    island.edit().putInt(key,value+25).remove("vfxStyle").apply();
+                    ((TextView)box.findViewWithTag("value:"+key)).setText((value+25)+"%");
+                    sample.update();
+                }
+                public void onStartTrackingTouch(SeekBar b){}
+                public void onStopTrackingTouch(SeekBar b){}
+            });
+        }
+        new AlertDialog.Builder(this,android.R.style.Theme_Material_Dialog_Alert)
+            .setTitle(Vfx.NAMES[n]).setView(scroll).setPositiveButton("Xong",null)
+            .setOnDismissListener(d->updateStyle()).show();
+    }
     private void effectsPanel(LinearLayout root){
-        LinearLayout panel=group(root,"Âm thanh");
+        vfxPanel(root);
+        LinearLayout panel=group(root,"Dưới màn hình");
+        preference(panel,"bottomLyrics","Lời ở đáy","Theo từng từ nếu có mốc thời gian. Hiện bìa và tên bài khi chưa có lời.",true);
+        preference(panel,"dockNext","Câu tiếp theo","Khi chưa có lời, hiện tên nghệ sĩ.",true);
+        preference(panel,"dockProgress","Tiến độ bài hát","",true);
+        slider(panel,"Cỡ chữ lời hát","dockFont",14,22,18);
+        slider(panel,"Nâng lời lên","dockLift",0,88,0);
+        section(panel,"Kiểu chuyển động theo bass");
+        choice(panel,"bassShape",new String[]{">>>  Lướt","Sóng nước"},0);
+        preference(panel,"bottomWater","Nhịp ở đáy","Bật Sóng nhạc hoặc Glitch 2 để nhận nhịp.",true);
+        preference(panel,"refraction","Khúc xạ ánh sáng","Áp dụng cho Sóng nước. Glitch 2 dùng hình ảnh đã chia sẻ ở đáy.",true);
+        preference(panel,"bottomAuto","Ẩn khi toàn màn hình","Tự ẩn khi Android báo cả hai thanh hệ thống đã ẩn.",true);
+        panel=group(root,"Âm thanh");
         spectrum=option(panel,"Sóng nhạc","Wave 2D cần quyền micrô để đọc âm thanh đầu ra. Không lưu bản ghi.",
             placement.getBoolean("spectrum",false)&&hasAudio());
         spectrum.setOnCheckedChangeListener((button,on)->{
@@ -309,6 +406,7 @@ public final class MainActivity extends Activity {
         Ui.fill(modes,glitchButton=Ui.button(this,"Glitch 2",this::startStereo));
         Ui.gap(panel,8);
         stereoStatus=hint(panel,"");
+        slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
         preference(panel,"trails","Vệt sáng theo bass","Dọc hai cạnh và quanh camera.",true);
         panel=group(root,"Glitch 2");
@@ -316,6 +414,7 @@ public final class MainActivity extends Activity {
             GlitchMotion.MAX_EDGE_DP,GlitchMotion.DEFAULT_EDGE_DP);
         slider(panel,"Ngưỡng glitch","glitchThreshold",0,100,GlitchMotion.DEFAULT_THRESHOLD);
         hint(panel,"Chỉ dịch pixel khi độ sáng vượt ngưỡng. 100% giữ nguyên glow.");
+        layersPanel(root);
         panel=group(root,"Chuyển động");
         preference(panel,"reduced","Giảm chuyển động","Dừng hiệu ứng động, giữ lời đồng bộ.",false);
     }
@@ -475,6 +574,10 @@ public final class MainActivity extends Activity {
             TextView item=Ui.button(this,names[i],()->{
                 island.edit().putInt(key,id).apply();
                 markChoice(key,id);if(!key.startsWith("aod"))preview.styleChanged();
+                if(key.equals("bassShape")){
+                    if(demo!=null)demo.update();
+                    IslandService.syncEffects();
+                }
             });
             item.setPadding(dp(2),dp(7),dp(2),dp(7));item.setSingleLine();
             item.setAutoSizeTextTypeUniformWithConfiguration(10,14,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -522,19 +625,20 @@ public final class MainActivity extends Activity {
         control.setOnCheckedChangeListener((button,on)->{
             if(island.getBoolean(key,fallback)==on)return;
             island.edit().putBoolean(key,on).apply();preview.styleChanged();
+            if(demo!=null)demo.update();
         });
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
         boolean surface=key.equals("transparency"),delay=key.equals("foldSeconds");
-        SharedPreferences prefs=key.equals("glow")||key.equals("glitchThreshold")||key.equals("edgeWidth")||surface?island:placement;
+        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("glitchThreshold")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
-        String unit=delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
+        String unit=key.startsWith("dock")?" dp":delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
         Ui.gap(panel,10);
         LinearLayout title=Ui.row(this);panel.addView(title);
         Ui.fill(title,Ui.text(this,name,15,Ui.INK,false));
         TextView label=Ui.text(this,value+unit,15,Ui.ACCENT,true);
-        label.setFontFeatureSettings("tnum");title.addView(label);
+        label.setFontFeatureSettings("tnum");label.setTag("value:"+key);title.addView(label);
         SeekBar bar=new SeekBar(this);
         bar.setTag("slider:"+key);
         bar.setContentDescription(name);bar.setMax(max-min);bar.setProgress(value-min);
@@ -542,13 +646,14 @@ public final class MainActivity extends Activity {
             public void onProgressChanged(SeekBar b,int progress,boolean user){
                 label.setText((min+progress)+unit);
                 prefs.edit().putInt(key,min+progress).apply();
-                if(key.equals("edgeWidth"))IslandService.syncEffects();
+                if(demo!=null&&prefs==island)demo.update();
+                if(key.equals("edgeWidth")||key.equals("waterGain"))IslandService.syncEffects();
                 if(surface)preview.backgroundChanged();
                 if(key.equals("glow"))preview.glowChanged();
                 if(calibration&&preview.isShown())preview.placementChanged();
             }
             public void onStartTrackingTouch(SeekBar b){
-                if(surface||delay)return;
+                if(surface||delay||key.startsWith("dock"))return;
                 handler.removeCallbacks(hideGuide);
                 if(IslandService.running){
                     preview.setVisibility(View.INVISIBLE);
@@ -557,7 +662,7 @@ public final class MainActivity extends Activity {
                 }
             }
             public void onStopTrackingTouch(SeekBar b){
-                if(surface||delay)return;
+                if(surface||delay||key.startsWith("dock"))return;
                 IslandService.settingsVisible(true);preview.setVisibility(View.VISIBLE);preview.placementChanged();
             }
         });
@@ -606,6 +711,7 @@ public final class MainActivity extends Activity {
         for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")));
         markChoice("theme",island.getInt("theme",3));markChoice("filter",island.getInt("filter",1));
         markChoice("skin",island.getInt("skin",0));
+        markChoice("bassShape",island.getInt("bassShape",0));
         markChoice("waveStyle",island.getInt("waveStyle",0));
         String state=OutputSpectrum.status;
         audioStatus.setVisibility(spectrum.isChecked()?View.VISIBLE:View.GONE);

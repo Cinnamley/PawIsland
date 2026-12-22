@@ -55,7 +55,7 @@ public class WaveReplayTest {
     private static void prepare(IslandView v,boolean open)throws Exception{
         field(v,"open",open);field(v,"actions",0xffffL);
         field(v,"title","Paper Moon");field(v,"artist","PawIsland");
-        field(v,"playing",true);field(v,"rate",1f);field(v,"position",0L);field(v,"duration",42000L);
+        field(v,"playing",true);field(v,"rate",1f);field(v,"position",0L);clock(v,0,false);field(v,"duration",42000L);
         var field=IslandView.class.getDeclaredField("lyrics");field.setAccessible(true);
         TrackLyrics lyrics=(TrackLyrics)field.get(v);
         lyrics.lines=Lrc.parse("[00:00.00]<00:00.00>Gấp <00:00.42>một <00:00.96>vầng <00:01.41>trăng <00:02.16>bằng <00:02.72>giấy\n[00:03.75]Thả lên trời đêm nay\n[00:07.50]Mây trôi ngang ô cửa");
@@ -111,8 +111,7 @@ public class WaveReplayTest {
             File images=new File("build/island-previews");images.mkdirs();
             float brightest=0,dimmest=1;
             int previous=0;
-            long anchor=SystemClock.elapsedRealtime();
-            field(full,"anchor",anchor);field(mini,"anchor",anchor);
+            clock(full,0,true);clock(mini,0,true);
             var sceneField=IslandView.class.getDeclaredField("scene");sceneField.setAccessible(true);
             SoundScene compact=(SoundScene)sceneField.get(mini),player=(SoundScene)sceneField.get(full);
             for(int i=0;i<count;i++){
@@ -158,5 +157,11 @@ public class WaveReplayTest {
             OutputSpectrum.latest=null;paint(c,mini,0,0);
             assertEquals(0,compact.light,0);assertEquals(0,compact.wave.motion.level,0);
         }finally{OutputSpectrum.latest=null;full.destroy();mini.destroy();}
+    }
+    private static void clock(IslandView view,long position,boolean running)throws Exception{
+        var f=IslandView.class.getDeclaredField("playback");
+        f.setAccessible(true);
+        long now=android.os.SystemClock.elapsedRealtime();
+        ((PlaybackClock)f.get(view)).update(true,position,now,1f,running,now,0);
     }
 }

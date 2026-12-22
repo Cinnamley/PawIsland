@@ -13,6 +13,7 @@ public final class IslandService extends Service {
     private IslandView island;
     private OutputSpectrum spectrum;
     private EdgeLights edges;
+    private BottomDock bottom;
     static boolean running;
     private static boolean inSettings;
     private static IslandService current;
@@ -41,8 +42,14 @@ public final class IslandService extends Service {
         if(current==null||current.edges==null||!current.interactive||hidden())return null;
         return current.edges.sample(SystemClock.elapsedRealtime());
     }
+    static void chargePulse(){
+        if(acceptingNotices()&&current.edges!=null)current.edges.charge();
+    }
     static void syncEffects(){
-        if(current!=null&&current.edges!=null)current.edges.sync(current.interactive&&!hidden());
+        if(current!=null&&current.edges!=null){
+            current.edges.palette(current.island.primary(),current.island.secondary());
+            current.edges.sync(current.interactive&&!hidden());
+        }
     }
     static void alignCamera(){
         if(current!=null&&current.island!=null)current.island.alignCamera();
@@ -56,6 +63,7 @@ public final class IslandService extends Service {
         if(island==null)return;
         if(!interactive||hidden()){
             island.onPause();island.setVisibility(View.GONE);
+            if(bottom!=null)bottom.close();
             if(edges!=null)edges.close();
         }else{
             island.setVisibility(View.VISIBLE);island.onResume();
@@ -74,7 +82,8 @@ public final class IslandService extends Service {
             if(interactive&&!ambientActive()&&Updates.enabled(IslandService.this))Updates.check(IslandService.this,false);
             if(island!=null&&((interactive&&!ambientActive())||SleepTimer.armed()))island.refresh();
             if(spectrum!=null)spectrum.sync();
-            if(edges!=null)edges.sync(interactive&&!hidden());
+            if(bottom!=null)bottom.sync(interactive&&!hidden());
+            if(edges!=null){edges.palette(island.primary(),island.secondary());edges.sync(interactive&&!hidden());}
             if(interactive&&!hidden()&&island!=null&&Build.VERSION.SDK_INT>=29&&StereoService.active)
                 island.postInvalidateOnAnimation();
             long delay=interactive&&!ambientActive()?500:10000;
@@ -116,7 +125,8 @@ public final class IslandService extends Service {
             else registerReceiver(display,screenEvents);
             registered=true;interactive=getSystemService(PowerManager.class).isInteractive();
             current=this;visibility();
-            edges=new EdgeLights(this);
+            bottom=new BottomDock(this,island);
+            edges=new EdgeLights(this);edges.palette(island.primary(),island.secondary());
             spectrum=new OutputSpectrum(this,()->{
                 if(current!=this||!interactive||hidden())return;
                 edges.sync(true);
@@ -145,6 +155,7 @@ public final class IslandService extends Service {
         if(current==this){current=null;Ambient.endSession();SleepTimer.cancel();}
         if(Build.VERSION.SDK_INT>=29)stopService(new Intent(this,StereoService.class));
         if(edges!=null)edges.close();
+        if(bottom!=null)bottom.close();
         if(spectrum!=null)spectrum.close();
         if (island != null && wm != null) { try { wm.removeView(island); } catch (IllegalArgumentException ignored) {} }
         if (island != null) island.destroy(); island = null; running = false;

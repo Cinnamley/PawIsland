@@ -42,6 +42,7 @@ public class IslandTest {
     private static void field(IslandView view,String name,Object value) throws Exception {
         java.lang.reflect.Field f=IslandView.class.getDeclaredField(name);
         f.setAccessible(true);f.set(view,value);
+        if("position".equals(name))clock(view,(Long)value,false);
     }
     @Test public void nativePanels() throws Exception {
         Activity activity=Robolectric.buildActivity(Activity.class).setup().get();
@@ -155,6 +156,26 @@ public class IslandTest {
         MotionEvent e=MotionEvent.obtain(t,t,action,x*v.getWidth(),y*v.getHeight(),0);
         v.dispatchTouchEvent(e);e.recycle();
     }
+    @Test public void dockUsesSameLyricsAndFallsBackToSong()throws Exception{
+        Activity a=Robolectric.buildActivity(Activity.class).setup().get();
+        IslandView v=new IslandView(a,true,null);
+        a.setContentView(v);
+        try{
+            Shadows.shadowOf(Looper.getMainLooper()).idle();
+            field(v,"title","PawIsland");field(v,"position",2000L);
+            field(v,"duration",36000L);field(v,"playing",true);
+            var f=IslandView.class.getDeclaredField("lyrics");f.setAccessible(true);
+            TrackLyrics lyrics=(TrackLyrics)f.get(v);
+            KaraokeText text=new KaraokeText(a,0xffffffff,4,true);
+            lyrics.lines=Lrc.parse("[00:01]Một\n[00:04]Hai\n[00:07]Ba");
+            v.bindDock(text);assertEquals("Một",text.getText().toString());
+            field(v,"position",5000L);v.bindDock(text);
+            assertEquals("Hai",text.getText().toString());
+            lyrics.plain=true;v.bindDock(text);
+            assertEquals("PawIsland",text.getText().toString());
+            field(v,"playing",false);assertFalse(v.dockPlaying());
+        }finally{v.destroy();}
+    }
     @Test public void manualReadingStaysOnChosenLine()throws Exception{
         Activity a=Robolectric.buildActivity(Activity.class).setup().get();
         IslandView v=new IslandView(a,true,null);
@@ -256,5 +277,11 @@ public class IslandTest {
         assertEquals("",TrackLyrics.best(lrc,"Gió","An",185001));
         assertEquals("[00:01]A",TrackLyrics.best(lrc,"Gió","An",185000));
         assertEquals("",TrackLyrics.best(lrc,"Gió (Remix)","An",180000));
+    }
+    private static void clock(IslandView view,long position,boolean running)throws Exception{
+        var f=IslandView.class.getDeclaredField("playback");
+        f.setAccessible(true);
+        long now=android.os.SystemClock.elapsedRealtime();
+        ((PlaybackClock)f.get(view)).update(true,position,now,1f,running,now,0);
     }
 }
