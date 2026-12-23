@@ -33,6 +33,15 @@ import { AiActivityView } from "./components/AiActivityView";
 import { AiSourceIcon } from "./components/AiSourceIcon";
 import { SanctuaryView } from "./components/SanctuaryView";
 import { PreviewScene } from "./components/PreviewScene";
+import { MobileIslandPreview } from "./components/MobileIslandPreview";
+import { PcEdgesOverlay } from "./components/PcEdgesOverlay";
+import {
+  DEFAULT_MOBILE_PREFS,
+  type MobileIslandState,
+  type MobilePrefs,
+  type PreviewMode,
+  computePreviewModeLayout,
+} from "./utils/mobilePreview";
 import { THEMES, readPrefs, writePrefs, type Prefs } from "./utils/prefs";
 import { formatClock, resolvePetMood } from "./utils/petMood";
 import {
@@ -100,6 +109,7 @@ import "./cinema.css";
 import "./ai-activity.css";
 import "./sanctuary.css";
 import "./desktop.css";
+import "./preview-studio.css";
 
 const native = isTauri();
 
@@ -149,6 +159,9 @@ function App() {
   const [open, expand] = useState(true);
   const [view, setView] = useState<PanelView>("lyrics");
   const [prefs, setPrefs] = useState<Prefs>(readPrefs);
+  const [previewMode, setPreviewMode] = useState<PreviewMode>("split");
+  const [mobileState, setMobileState] = useState<MobileIslandState>("expanded");
+  const [mobilePrefs, setMobilePrefs] = useState<MobilePrefs>(DEFAULT_MOBILE_PREFS);
   const aiProviderRef = useRef<AiActivityProvider | null>(null);
   if (!aiProviderRef.current) {
     aiProviderRef.current = createAiActivityProvider(prefs.aiPinnedSource);
@@ -1236,81 +1249,9 @@ function App() {
     "--speed": speed,
   } as React.CSSProperties;
 
-  return (
-    <MotionConfig reducedMotion="user">
-      <main
-        ref={mainRef}
-        className={
-          (native ? "native" : "preview") + (dragging ? " dragging" : "")
-        }
-        style={vars}
-        onDragEnter={(e) => {
-          if (native) return;
-          e.preventDefault();
-          dragDepthRef.current++;
-          setDragging(true);
-        }}
-        onDragOver={(e) => {
-          if (native) return;
-          e.preventDefault();
-        }}
-        onDragLeave={(e) => {
-          if (native) return;
-          e.preventDefault();
-          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-          if (dragDepthRef.current === 0) setDragging(false);
-        }}
-        onDrop={(e) => {
-          if (native) return;
-          e.preventDefault();
-          dragDepthRef.current = 0;
-          setDragging(false);
-          const dropped = Array.from(e.dataTransfer.files || []);
-          loadAudioFiles(dropped);
-        }}
-      >
-        {!native && (
-          <>
-            <PreviewScene stars={prefs.stars} calm={prefs.calm} />
-            {dragging && (
-              <div className="drop-hint" role="status">
-                Thả tệp âm thanh để phát trên PawIsland
-              </div>
-            )}
-            <footer className="preview-footer">
-              <button type="button" onClick={() => inputRef.current?.click()}>
-                <FolderOpen />
-                Chọn hoặc kéo thả nhạc
-              </button>
-              {!usingSample && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    activateSampleTrack(true, 0);
-                    expand(true);
-                  }}
-                >
-                  <Music />
-                  Bài mẫu
-                </button>
-              )}
-              <input
-                ref={inputRef}
-                hidden
-                type="file"
-                multiple
-                accept="audio/*"
-                onChange={(e) => {
-                  const list = Array.from(e.target.files || []);
-                  loadAudioFiles(list);
-                  e.target.value = "";
-                }}
-              />
-            </footer>
-          </>
-        )}
-
-        <motion.section
+  const { showPc, showMobile } = computePreviewModeLayout(previewMode);
+  const pcIsland = (
+    <motion.section
           onPointerEnter={() => hover(true)}
           onPointerLeave={() => hover(false)}
           onWheel={(e) => {
@@ -1907,6 +1848,224 @@ function App() {
             </AnimatePresence>
           </div>
         </motion.section>
+  );
+
+  return (
+    <MotionConfig reducedMotion="user">
+      <main
+        ref={mainRef}
+        className={
+          (native ? "native" : "preview") + (dragging ? " dragging" : "")
+        }
+        style={vars}
+        onDragEnter={(e) => {
+          if (native) return;
+          e.preventDefault();
+          dragDepthRef.current++;
+          setDragging(true);
+        }}
+        onDragOver={(e) => {
+          if (native) return;
+          e.preventDefault();
+        }}
+        onDragLeave={(e) => {
+          if (native) return;
+          e.preventDefault();
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) setDragging(false);
+        }}
+        onDrop={(e) => {
+          if (native) return;
+          e.preventDefault();
+          dragDepthRef.current = 0;
+          setDragging(false);
+          const dropped = Array.from(e.dataTransfer.files || []);
+          loadAudioFiles(dropped);
+        }}
+      >
+        {native ? (
+          pcIsland
+        ) : (
+          <>
+            <PreviewScene stars={prefs.stars} calm={prefs.calm} />
+            {dragging && (
+              <div className="drop-hint" role="status">
+                Thả tệp âm thanh để phát trên PawIsland
+              </div>
+            )}
+            <input
+              ref={inputRef}
+              hidden
+              type="file"
+              multiple
+              accept="audio/*"
+              onChange={(e) => {
+                const list = Array.from(e.target.files || []);
+                loadAudioFiles(list);
+                e.target.value = "";
+              }}
+            />
+
+            <div className="studio-shell">
+              <div className="studio-topbar" role="toolbar" aria-label="Chế độ xem trước PawIsland">
+                <span className="studio-brand">PawIsland</span>
+
+                <div className="studio-modes" role="group" aria-label="Chọn thiết bị">
+                  <button
+                    type="button"
+                    className={previewMode === "split" ? "active" : ""}
+                    onClick={() => setPreviewMode("split")}
+                  >
+                    Song song 1:1
+                  </button>
+                  <button
+                    type="button"
+                    className={previewMode === "pc" ? "active" : ""}
+                    onClick={() => setPreviewMode("pc")}
+                  >
+                    PC
+                  </button>
+                  <button
+                    type="button"
+                    className={previewMode === "mobile" ? "active" : ""}
+                    onClick={() => setPreviewMode("mobile")}
+                  >
+                    Mobile
+                  </button>
+                </div>
+
+                <div className="studio-actions">
+                  {!usingSample && (
+                    <button
+                      type="button"
+                      className="studio-action-btn"
+                      aria-label="Phát bài mẫu"
+                      onClick={() => {
+                        activateSampleTrack(true, 0);
+                        expand(true);
+                      }}
+                    >
+                      <Music size={14} />
+                      <span className="studio-action-label">Bài mẫu</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="studio-action-btn"
+                    aria-label="Chọn nhạc"
+                    onClick={() => inputRef.current?.click()}
+                  >
+                    <FolderOpen size={14} />
+                    <span className="studio-action-label">Chọn nhạc</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className={`studio-stage mode-${previewMode}`}>
+                {showPc && (
+                  <div className="device-column pc-column" data-testid="pc-preview">
+                    <div className="pc-frame" role="region" aria-label="Xem trước PC Windows">
+                      <div className="pc-wallpaper" aria-hidden="true">
+                        <div className="pc-wall-moon" />
+                        <svg viewBox="0 0 1200 300" preserveAspectRatio="none" className="pc-wall-hills">
+                          <path
+                            d="M0,165 C220,95 450,205 690,145 C920,88 1080,140 1200,118 L1200,300 L0,300 Z"
+                            fill={theme.hillFar}
+                            opacity="0.62"
+                          />
+                          <path
+                            d="M0,192 C280,138 560,224 830,174 C1010,142 1120,168 1200,158 L1200,300 L0,300 Z"
+                            fill={theme.hillMid}
+                            opacity="0.82"
+                          />
+                          <path
+                            d="M0,225 C260,205 580,255 910,210 C1060,190 1140,215 1200,206 L1200,300 L0,300 Z"
+                            fill={theme.hillNear}
+                          />
+                        </svg>
+                      </div>
+
+                      <PcEdgesOverlay
+                        enabled={prefs.stereoEdges}
+                        playing={song.playing}
+                        width={prefs.edgeWidth}
+                        gain={prefs.edgeGain}
+                        accent={theme.accent}
+                        trails={prefs.edgeTrails}
+                        bass={bass}
+                      />
+
+                      <div className="pc-island-host" data-floating={prefs.gap > 0}>
+                        {pcIsland}
+                      </div>
+
+                      <div className="pc-taskbar" aria-hidden="true">
+                        <div className="pc-taskbar-icons">
+                          <span className="pc-taskbar-dot accent" />
+                          <span className="pc-taskbar-dot" />
+                          <span className="pc-taskbar-dot" />
+                          <span className="pc-taskbar-dot" />
+                        </div>
+                        <div className="pc-taskbar-tray">
+                          <span>{song.playing ? "Đang phát" : "Sẵn sàng"}</span>
+                          <span>{time}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="device-caption">
+                      <span>PC</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Windows 10/11</span>
+                    </div>
+                  </div>
+                )}
+
+                {showMobile && (
+                  <MobileIslandPreview
+                    islandState={mobileState}
+                    onChangeState={setMobileState}
+                    mobilePrefs={mobilePrefs}
+                    onChangeMobilePrefs={setMobilePrefs}
+                    prefs={prefs}
+                    onSavePrefs={savePrefs}
+                    song={song}
+                    playbackTime={playbackTime}
+                    lyrics={lyrics}
+                    lyricShift={lyricShift}
+                    onShiftLyrics={library.adjust}
+                    lyricsStatus={lyricsStatus}
+                    focus={focus}
+                    onSelectFocusPreset={(m) => {
+                      savePrefs({ ...prefs, focusMinutes: m });
+                      setFocus(selectFocusPreset(m));
+                    }}
+                    onToggleFocus={() => setFocus((prev) => toggleFocus(prev))}
+                    onResetFocus={() => setFocus((prev) => resetFocus(prev))}
+                    soundscape={soundscape}
+                    onToggleSoundscape={handleToggleSoundscape}
+                    onSelectSoundscapePreset={handleSelectSoundscapePreset}
+                    onChangeSoundscapeLayer={handleChangeSoundscapeLayer}
+                    onChangeSoundscapeMaster={handleChangeSoundscapeMaster}
+                    remaining={remaining}
+                    onSetSleep={setSleep}
+                    time={time}
+                    mood={mood}
+                    happy={happy}
+                    onPetClick={() => triggerHappy(1200)}
+                    celebrateTick={celebrateTick}
+                    gaze={gaze}
+                    bass={bass}
+                    getAnalyser={getAnalyser}
+                    onMedia={handleMedia}
+                    onSeekTime={handleSeekTime}
+                    onOpenFilePicker={() => inputRef.current?.click()}
+                  />
+                )}
+              </div>
+            </div>
+          </>
+        )}
       </main>
     </MotionConfig>
   );

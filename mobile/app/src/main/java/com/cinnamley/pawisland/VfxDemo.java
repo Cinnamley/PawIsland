@@ -156,9 +156,12 @@ final class VfxDemo extends View {
         if(showWater){
             bottom.field.sensitivity=config.waterGain;
             bottom.field.advance(now,Math.max(left,rightLow),0,1,0,1);
-            float depth=(config.chevrons?12:11)*d;
+            float depth=(config.chevrons?48:11)*d;
             c.save();c.translate(0,base-depth);
-            bottom.draw(c,w,depth,a,b,Math.min(1,gain*(float)Math.sqrt(bottom.field.energy)));c.restore();
+            float alpha=Math.min(1,gain*(float)Math.sqrt(bottom.field.energy));
+            if(config.chevrons)bottom.drawUpward(c,w,depth,a,b,alpha);
+            else bottom.draw(c,w,depth,a,b,alpha);
+            c.restore();
         }
         c.translate(w/2f,6*d);c.scale(d,d);
         pen.setColor(0xff010307);

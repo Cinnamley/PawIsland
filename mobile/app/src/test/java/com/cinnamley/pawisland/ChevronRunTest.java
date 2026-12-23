@@ -42,6 +42,26 @@ public class ChevronRunTest {
         b.eraseColor(0);s.draw(c,390,12,Color.CYAN,Color.BLUE,1);
         assertTrue(b.sameAs(Bitmap.createBitmap(390,32,Bitmap.Config.ARGB_8888)));
     }
+    @Test public void upwardThreeMarksAlongCenterThenSilence(){
+        WaterSurface s=new WaterSurface();s.chevrons=true;
+        Bitmap b=Bitmap.createBitmap(390,64,Bitmap.Config.ARGB_8888);
+        Canvas c=new Canvas(b);
+        s.field.advance(0,1,0,1,0,1);s.field.advance(230,.96f,0,1,0,1);
+        s.drawUpward(c,390,64,Color.CYAN,Color.BLUE,1);
+        int marks=0;
+        boolean lit=false;
+        for(int y=0;y<64;y++){
+            boolean next=Color.alpha(b.getPixel(195,y))>60;
+            if(next&&!lit)marks++;
+            lit=next;
+            assertEquals(0,b.getPixel(0,y));
+            assertEquals(0,b.getPixel(389,y));
+        }
+        assertEquals(3,marks);
+        s.field.advance(600,.96f,0,1,0,1);
+        b.eraseColor(0);s.drawUpward(c,390,64,Color.CYAN,Color.BLUE,1);
+        assertTrue(b.sameAs(Bitmap.createBitmap(390,64,Bitmap.Config.ARGB_8888)));
+    }
     @Test public void canSwitchBackToWater(){
         var p=RuntimeEnvironment.getApplication().getSharedPreferences("chevron-test",0);
         Vfx cfg=new Vfx();cfg.read(p);assertTrue(cfg.chevrons);

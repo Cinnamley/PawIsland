@@ -47,4 +47,43 @@ final class ChevronRun {
         }
         c.restore();
     }
+    void drawUpward(Canvas c,WaterField field,float width,float height,int first,int second,float opacity,
+                    Bloom halo,Vfx.Effect bloom){
+        if(width<8||height<6||opacity<=0)return;
+        c.save();c.clipRect(0,0,width,height);
+        float cx=width*.5f;
+        float span=Math.max(4,height*.9f);
+        for(int j=field.hits.count-1;j>=0;j--){
+            float t=field.travel(j);
+            if(t<0||t>=1)continue;
+            float power=field.hits.levels[j];
+            float size=Math.min(Math.min(width*.08f,height*.28f),height*(.16f+.08f*power));
+            float travel=tip(t,span,size);
+            float headY=height-size*.4f-travel;
+            float fade=Math.min(1,Math.min(t*14,(1-t)*4.5f));
+            float stroke=Math.max(1f,size*.22f);
+            for(int n=2;n>=0;n--){
+                float y=headY+n*size*.96f;
+                if(y>height+size||y<-size*2)continue;
+                float alpha=opacity*fade*(.72f+.28f*power)*(1-n*.22f);
+                v.rewind();
+                v.moveTo(cx-size*1.18f,y+size*.72f);
+                v.lineTo(cx,y);
+                v.lineTo(cx+size*1.18f,y+size*.72f);
+                int tint=n==2?second:first;
+                halo.stroke(c,v,bloom,tint,alpha,stroke,size*.58f);
+                ink.setColor(tint);
+                ink.setStrokeWidth(stroke*2.2f);ink.setAlpha(Math.round(46*alpha));
+                c.drawPath(v,ink);
+                ink.setStrokeWidth(stroke);ink.setAlpha(Math.round(255*alpha));
+                c.drawPath(v,ink);
+                if(n==0){
+                    ink.setColor(Color.WHITE);ink.setStrokeWidth(stroke*.54f);
+                    ink.setAlpha(Math.round(230*alpha));
+                    c.drawPath(v,ink);
+                }
+            }
+        }
+        c.restore();
+    }
 }

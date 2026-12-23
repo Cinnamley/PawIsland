@@ -61,7 +61,7 @@ final class BottomDock extends View {
         // Reserve room for the optional text lift without moving the wave or changing
         // the overlay size on every navigation bar visibility animation.
         int reserve=lyrics&&style.dockMode==DockPlacement.READABLE?dp(88):0;
-        int height=dp(lyrics?104+style.lift:28)+reserve;
+        int height=dp(lyrics?104+style.lift:(style.chevrons?62:28))+reserve;
         float alpha=placement.getBoolean("edgeLight",false)?.51f:.78f;
         if(!attached){
             if(SystemClock.elapsedRealtime()<retry)return;
@@ -131,7 +131,7 @@ final class BottomDock extends View {
         tear.update(now,input.left,input.right,gain*brightness,input.stereo?threshold:100);
         float e=water.field.energy;
         if(e<=0||brightness<=0)return;
-        float depth=dp(style.chevrons?12:11);
+        float depth=dp(style.chevrons?56:11);
         c.save();c.translate(0,getHeight()-depth);
         if(frame!=null&&!frame.isRecycled()&&getDisplay()!=null){
             getDisplay().getRealSize(screen);getLocationOnScreen(xy);
@@ -139,7 +139,9 @@ final class BottomDock extends View {
                 refract(c,frame,depth);
         }
         water.refraction=optics;
-        water.draw(c,getWidth(),depth,island.primary(),island.secondary(),Math.min(1,brightness*(float)Math.sqrt(e)));
+        float alpha=Math.min(1,brightness*(float)Math.sqrt(e));
+        if(style.chevrons)water.drawUpward(c,getWidth(),depth,island.primary(),island.secondary(),alpha);
+        else water.draw(c,getWidth(),depth,island.primary(),island.secondary(),alpha);
         c.restore();
     }
     private void refract(Canvas c,Bitmap frame,float depth){

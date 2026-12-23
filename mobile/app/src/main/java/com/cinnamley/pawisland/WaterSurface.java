@@ -67,6 +67,10 @@ final class WaterSurface {
         for(int i=0;i<field.alive.length;i++)if(field.alive[i])
             c.drawCircle(field.x[i]*dx,-amp*field.y[i],weight*(.71f+.12f*(i%3)),p);
     }
+    void drawUpward(Canvas c,float width,float height,int first,int second,float opacity){
+        if(opacity<=.002f||width<=0||height<=0||field.energy<=0)return;
+        arrows.drawUpward(c,field,width,height,first,second,Math.min(1,opacity),halo,bloom);
+    }
     void island(Canvas c,float x,float y,float width,float half,int a,int b){
         c.save();c.clipRect(x,y-half,x+width,y+half);
         c.translate(x,chevrons?y:y+half*.16f);

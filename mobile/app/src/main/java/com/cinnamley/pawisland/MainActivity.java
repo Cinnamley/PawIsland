@@ -342,6 +342,8 @@ public final class MainActivity extends Activity {
             });
         }
         hint(panel,"Chạm tên để tinh chỉnh. Stereo Flow và Pixel Shatter dùng Glitch 2.");
+        Ui.gap(panel,8);
+        panel.addView(Ui.button(this,"Thử nhịp sạc",IslandService::chargePulse));
     }
     private void tuneEffect(int n){
         ScrollView scroll=new ScrollView(this);
@@ -384,7 +386,7 @@ public final class MainActivity extends Activity {
         slider(panel,"Cỡ chữ lời hát","dockFont",14,22,18);
         slider(panel,"Nâng lời lên","dockLift",0,88,0);
         section(panel,"Kiểu chuyển động theo bass");
-        choice(panel,"bassShape",new String[]{">>>  Lướt","Sóng nước"},0);
+        choice(panel,"bassShape",new String[]{"^^^  Lên","Sóng nước"},0);
         preference(panel,"bottomWater","Nhịp ở đáy","Bật Sóng nhạc hoặc Glitch 2 để nhận nhịp.",true);
         preference(panel,"refraction","Khúc xạ ánh sáng","Áp dụng cho Sóng nước. Glitch 2 dùng hình ảnh đã chia sẻ ở đáy.",true);
         preference(panel,"bottomAuto","Ẩn khi toàn màn hình","Tự ẩn khi Android báo cả hai thanh hệ thống đã ẩn.",true);
