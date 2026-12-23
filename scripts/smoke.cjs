@@ -8,7 +8,8 @@ const assert = require("node:assert/strict");
 
 let previewLayout;
 async function run(browser, desktop) {
-  const page = await browser.newPage({viewport: desktop ? {width:500,height:414} : {width:920,height:600}});
+  // Compare with the native window at 1:1 before the studio scales the PC preview.
+  const page = await browser.newPage({viewport: desktop ? {width:500,height:414} : {width:1280,height:800}});
   const errors = [], requests = [];
   page.setDefaultTimeout(6000);
   page.on("pageerror", err => errors.push(err.message));
@@ -45,13 +46,14 @@ async function run(browser, desktop) {
     };
   });
   const pause = (ms=550) => page.waitForTimeout(ms);
-  const label = name => page.getByLabel(name,{exact:true});
+  const island = page.getByTestId("island");
+  const label = name => island.getByLabel(name,{exact:true});
   const click = async name => { await label(name).click(); await pause(); };
-  const tab = async name => { await page.getByRole("tab",{name,exact:true}).click(); await pause(250); };
+  const tab = async name => { await island.getByRole("tab",{name,exact:true}).click(); await pause(250); };
   const shot = async name => {
     await pause(200);
-    const clip = await page.getByTestId("island").boundingBox();
-    const clear = await page.locator("header").evaluate(header => {
+    const clip = await island.boundingBox();
+    const clear = await island.locator("header").evaluate(header => {
       const wave = header.querySelector(".wave-canvas").getBoundingClientRect();
       const next = header.querySelector(".toggle").nextElementSibling.getBoundingClientRect();
       return wave.right <= next.left + 0.5;
@@ -63,7 +65,6 @@ async function run(browser, desktop) {
   try {
     await page.goto(pathToFileURL(resolve(desktop ? "dist/index.html" : "demo-build/index.html")).href);
     await pause(900);
-    const island = page.getByTestId("island");
     assert.equal(await island.getAttribute("data-view"), "lyrics");
     const layout = await island.evaluate(el => {
       const panel = el.getBoundingClientRect();
@@ -75,8 +76,15 @@ async function run(browser, desktop) {
     if (desktop) assert.deepEqual(layout, previewLayout);
     else previewLayout = layout;
     if (!desktop) {
+      await page.setViewportSize({width:920,height:600});
+      const frame = await page.getByRole("region",{name:"Xem trước PC Windows"}).boundingBox();
+      const compact = await island.boundingBox();
+      assert.ok(compact.width > 0 && compact.width < layout[0][2], "Compact PC preview should scale down");
+      assert.ok(compact.x >= frame.x && compact.x + compact.width <= frame.x + frame.width &&
+        compact.y >= frame.y && compact.y + compact.height <= frame.y + frame.height,
+        "Compact PC island is clipped by its frame");
       await shot("lyrics");
-      await page.locator('input[accept=".lrc"]').setInputFiles({
+      await island.locator('input[accept=".lrc"]').setInputFiles({
         name:"test.lrc",mimeType:"text/plain",buffer:Buffer.from("[00:00.00]Test intro\n[00:05.00]Verse test 2\n[00:22.56]Last test"),
       });
       await page.getByText("Đã lưu lời vào thư viện").first().waitFor();
@@ -91,12 +99,14 @@ async function run(browser, desktop) {
       assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("paw.timing"))[0][1]),5000);
       await click("Mở tuỳ chỉnh");
       await shot("settings");
-      const skins = page.getByRole("group",{name:"Skin nhân vật"});
-      const pet = page.getByTestId("pet-canvas");
+      const skins = island.getByRole("group",{name:"Skin nhân vật"});
+      const pcPet = island.getByTestId("pet-canvas");
+      const mobilePet = page.getByTestId("mobile-preview").getByTestId("pet-canvas");
       for (const [name,id] of [["Bông","layered"],["Cá mập","shark"]]) {
         await skins.getByRole("button",{name,exact:true}).click();
         await pause();
-        assert.equal(await pet.getAttribute("data-skin"),id);
+        assert.equal(await pcPet.getAttribute("data-skin"),id);
+        assert.equal(await mobilePet.getAttribute("data-skin"),id);
         assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("pawIsland")).skin),id);
         await shot("skin-"+id);
       }
@@ -104,7 +114,8 @@ async function run(browser, desktop) {
       await label("Tìm lời trên LRCLIB").uncheck();
       await page.locator('input[accept="audio/*"]').setInputFiles(resolve("demo/PaperMoon.mp3"));
       await pause(800);
-      await page.locator("footer").getByText("Bài mẫu").click();
+      await page.getByRole("toolbar",{name:"Chế độ xem trước PawIsland"})
+        .getByRole("button",{name:"Phát bài mẫu",exact:true}).click();
       await pause();
       await click("Mở lời bài hát");
       await click(library);
@@ -119,7 +130,7 @@ async function run(browser, desktop) {
       await label("Trong suốt").press("End");
       await shot("clear");
       assert.equal(await label("Trong suốt").inputValue(),"100");
-      await page.getByRole("button",{name:"Mặc định",exact:true}).click();
+      await island.getByRole("button",{name:"Mặc định",exact:true}).click();
       await click("Đóng tuỳ chỉnh");
       await shot("player");
     } else {
