@@ -7,6 +7,7 @@ export interface Prefs {
   horizontal: number;
   gap: number;
   player: string;
+  discord?: import('./discord').Options;
   onlineLyrics: boolean;
   skin: "shark" | "layered";
   theme: number;
@@ -130,6 +131,7 @@ export function normalizePrefs(raw: unknown): Prefs {
     horizontal: clampNumber(obj.horizontal, DEFAULT_PREFS.horizontal, 0, 100),
     gap: clampNumber(obj.gap, DEFAULT_PREFS.gap, 0, 160),
     player: typeof obj.player === "string" ? obj.player.slice(0, 512) : "",
+    discord: obj.discord as Prefs['discord'],
     onlineLyrics: obj.onlineLyrics !== false,
     skin: obj.skin === "layered" ? "layered" : "shark",
     theme: clampNumber(obj.theme, DEFAULT_PREFS.theme, 0, THEMES.length - 1),

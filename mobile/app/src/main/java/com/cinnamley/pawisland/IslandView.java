@@ -437,9 +437,15 @@ final class IslandView extends FrameLayout {
         removeCallbacks(textTick);textPending=false;
     }
     void onResume(){paused=false;prefs();post(this::rebuild);invalidate();scheduleText();}
-    void destroy(){dead=true;removeCallbacks(textTick);animate().cancel();clearMini();watch(null);worker.shutdownNow();lyrics.destroy();}
+    private final DiscordRelay discordRelay=new DiscordRelay();
+    void destroy(){discordRelay.close();dead=true;removeCallbacks(textTick);animate().cancel();clearMini();watch(null);worker.shutdownNow();lyrics.destroy();}
     void refresh(){
         if(dead)return;
+        if(!preview && playing && controller!=null && !title.isEmpty() && placement.getBoolean("discordOn",false)){
+            long pos=current();
+            Lrc.Line line=pos<0?null:dockCue(pos+placement.getInt("discordOffset",3150));
+            discordRelay.send(placement,controller.getPackageName(),title,artist,line==null?"":line.text,pos,duration);
+        }
         if(cardTitle!=null&&(!allowCard()||appCard&&(
             !settings.getBoolean("notices",false)||
             getContext().getSystemService(android.app.NotificationManager.class).getCurrentInterruptionFilter()

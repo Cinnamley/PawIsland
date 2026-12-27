@@ -93,6 +93,7 @@ import {
   writeFocusTasks,
 } from "./utils/focusTasks";
 import { isAudioFile, readAudioFileMeta } from "./utils/audioMeta";
+import { useDiscord } from './utils/discord';
 import { useSongLyrics } from "./components/useSongLyrics";
 import { WEB_PREVIEW_SAMPLE, loadSampleTrackMeta } from "./utils/sampleTrack";
 import "./style.css";
@@ -629,7 +630,7 @@ function App() {
     if (
       !song.playing ||
       (native && !song.duration) ||
-      (!showTimed && !(open && (view === "lyrics" || view === "media")))
+      (!prefs.discord?.on && !showTimed && !(open && (view === "lyrics" || view === "media")))
     ) {
       setPlaybackTime(song.position || 0);
       return;
@@ -660,6 +661,7 @@ function App() {
     rafId = requestAnimationFrame(step);
     return () => cancelAnimationFrame(rafId);
   }, [
+    prefs.discord?.on,
     showTimed,
     open,
     view,
@@ -781,6 +783,7 @@ function App() {
           38,
       );
   const lyricTime = playbackTime + lyricShift / 1000;
+  useDiscord(native, prefs.discord, song, lyricTime, lyrics?.lines);
   const caption =
     showTimed && song.playing && (!song.duration || playbackTime < song.duration) ? currentCaption(lyrics, lyricTime) : null;
   const hitWidth = caption ? pillWidth : 0;

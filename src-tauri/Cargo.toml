@@ -8,6 +8,9 @@ rust-version = "1.94"
 tauri-build = "2"
 
 [dependencies]
+tokio = { version = "1", features = ["net","time","sync","io-util"] }
+ring = "0.17"
+reqwest = {version="0.13", default-features=false, features=["rustls","query"]}
 serde_json = "1"
 tauri-plugin-updater = "2"
 windows-core="0.61"
@@ -35,3 +38,4 @@ strip = true
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
+

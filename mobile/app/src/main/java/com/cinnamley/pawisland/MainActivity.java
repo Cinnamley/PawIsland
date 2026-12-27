@@ -278,6 +278,31 @@ public final class MainActivity extends Activity {
         words.setOnCheckedChangeListener((button,on)->placement.edit().putBoolean("lastwave",on).apply());
         Switch online=option(panel,"LRCLIB","Tìm lời theo dòng. Gửi tên bài và nghệ sĩ đến lrclib.net.",placement.getBoolean("lrclib",false));
         online.setOnCheckedChangeListener((button,on)->placement.edit().putBoolean("lrclib",on).apply());
+        panel=group(root,"Discord · PawIsland Windows");
+        Switch relay=option(panel,"Chia sẻ qua Wi-Fi","Gửi tên bài, nghệ sĩ và thời gian đến PC đã ghép để hiện trên Discord. Cần mở PawIsland và Discord trên PC.",placement.getBoolean("discordOn",false));
+        Switch discordWords=option(panel,"Gửi cả lời bài hát","Dùng nguồn lời đã chọn trên điện thoại.",placement.getBoolean("discordWords",false));
+        EditText host=input(panel,"IPv4 của PC",placement.getString("discordHost",""));
+        EditText code=input(panel,"Mã ghép 32 ký tự",placement.getString("discordCode",""));
+        code.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        EditText app=input(panel,"Gói ứng dụng (trống = mọi trình phát)",placement.getString("discordApp",""));
+        EditText lead=input(panel,"Bù lời (ms)",String.valueOf(placement.getInt("discordOffset",3150)));
+        relay.setOnCheckedChangeListener((button,on)->{
+            if(!on)placement.edit().putBoolean("discordOn",false).apply();
+            else toast("Nhấn Lưu kết nối để bật.");
+        });
+        discordWords.setOnCheckedChangeListener((button,on)->placement.edit().putBoolean("discordWords",on).apply());
+        action(panel,"Lưu kết nối",Glyph.Mark.NOTE,()->{
+            String ip=host.getText().toString().trim(),secret=code.getText().toString().trim();
+            if(!android.util.Patterns.IP_ADDRESS.matcher(ip).matches()||!secret.matches("[a-fA-F0-9]{32}")){
+                toast("Kiểm tra IPv4 và mã ghép.");return;
+            }
+            int offset;
+            try{offset=Integer.parseInt(lead.getText().toString());}catch(NumberFormatException e){toast("Nhập số mili giây.");return;}
+            placement.edit().putString("discordHost",ip).putString("discordCode",secret)
+                .putString("discordApp",app.getText().toString().trim()).putBoolean("discordOn",relay.isChecked())
+                .putInt("discordOffset",Math.max(-10000,Math.min(10000,offset))).apply();
+            toast("Đã lưu kết nối Discord.");
+        });
         panel=group(root,"Thư viện");
         action(panel,"Sửa tên để tìm lời",Glyph.Mark.NOTE,this::correctSong);
         action(panel,"Nạp LRC cho bài hiện tại",Glyph.Mark.IMPORT,this::pickLyrics);

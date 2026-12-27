@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod audio;
+mod discord;
 mod edges;
 mod players;
 mod desktop;
@@ -509,6 +510,7 @@ fn main() {
         .manage(layout.clone())
         .manage(hide_fullscreen.clone())
         .invoke_handler(tauri::generate_handler![
+            discord::discord_update, discord::discord_cover, discord::discord_phone,
             audio::spectrum,
             edges::set_edges,
             files::shelf_list,

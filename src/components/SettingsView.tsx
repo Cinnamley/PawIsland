@@ -1,3 +1,4 @@
+import { DiscordSettings } from './DiscordSettings';
 import { UpdateControls } from "./Updates";
 import { useState } from "react";
 import { motion } from "motion/react";
@@ -149,6 +150,7 @@ export function SettingsView({
             <small title={activePlayer}>{activePlayer ? "Đang theo · " + playerName(activePlayer) : "Mở trình phát để chọn nguồn"}</small>
           </>}
           <label className="check-row"><input type="checkbox" checked={prefs.pill} onChange={e => onSave({...prefs, pill: e.target.checked})}/>Lời nổi khi thu gọn</label>
+          <DiscordSettings value={prefs.discord} save={discord=>onSave({...prefs,discord})}/>
           <label className="check-row"><input type="checkbox" checked={prefs.onlineLyrics} onChange={e => onSave({...prefs, onlineLyrics: e.target.checked})}/>Tìm lời trên LRCLIB</label>
           <small>Ưu tiên LRC trên máy. Khi thiếu tệp, gửi tên bài và nghệ sĩ đến LRCLIB nếu bật.</small>
         </div>
