@@ -38,4 +38,3 @@ strip = true
 
 [features]
 custom-protocol = ["tauri/custom-protocol"]
-

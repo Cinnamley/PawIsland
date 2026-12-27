@@ -14,7 +14,7 @@ export function DiscordSettings({value,save}:{value?:Options,save:(v:Options)=>v
  return <div style={{display:"grid",gap:8,fontSize:12,overflowWrap:"anywhere"}}>
  {flag("on","Discord Rich Presence")}
  {o.on&&<>
- <small>{status||"Đang chờ"} · Chia sẻ tên bài, nghệ sĩ và nội dung đã chọn lên Discord. Tắt Cin.ps1 trước khi dùng.</small>
+ <small>{status||"Chờ cập nhật tiếp theo"} · Chia sẻ tên bài, nghệ sĩ và nội dung đã chọn lên Discord. Tắt Cin.ps1 trước khi dùng.</small>
  {(["id","source","idle"] as const).map((k,i)=><label key={k}>{["Application ID","Ứng dụng Windows (để trống cho tất cả)","Khi dừng nhạc (để trống để ẩn)"][i]}
  <input style={{width:"95%"}} value={o[k]} onChange={e=>save({...o,[k]:e.target.value})}/></label>)}
  {flag("cover","Tìm bìa qua iTunes (gửi tên bài và nghệ sĩ)")}

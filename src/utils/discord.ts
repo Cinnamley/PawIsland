@@ -27,13 +27,18 @@ export function useDiscord(native:boolean,options:Options|undefined,song:Track,t
  useEffect(()=>{
  if(!native||options?.on!==true)return;
  let stopped=false,busy=false,signature="",last=0,seen=0,phone:Phone|null=null,art="",key="",nextPoll=0;
- const report=(text:string)=>window.dispatchEvent(new CustomEvent("paw-discord",{detail:text}));
+  let lastReport="";
+ const report=(text:string)=>{
+   if(text===lastReport)return;
+   lastReport=text;
+   window.dispatchEvent(new CustomEvent("paw-discord",{detail:text}));
+ };
  async function tick(){
  if(busy||stopped)return;
  busy=true;
  try{
  const {song,time,lines,options:o}=live.current;
- if(!o?.on)return;
+ if(o?.on!==true)return;
  const now=Date.now();
  if(o.code && now>=nextPoll){
  nextPoll=now+500;
@@ -63,13 +68,13 @@ export function useDiscord(native:boolean,options:Options|undefined,song:Track,t
  const start=Math.floor(now/1000-track.position);
  const timestamps=active&&track.duration>0&&track.position>=0?{start,end:start+Math.round(track.duration)}:undefined;
  const sig=JSON.stringify([details,state,assets,!!mobile]);
- if(sig===signature||now-last<4200)return;
+ if((sig===signature && now-last<30000)||now-last<4200)return;
  last=now;
  await invoke("discord_update",{id:o.id,activity:{details,...(state?{state}:{}),assets,timestamps}});
  signature=sig;report(mobile?"Đã kết nối Android":"Đã kết nối Discord");
  }catch(e){report(String(e));last=Date.now()}finally{busy=false}
  }
- const timer=setInterval(tick,200);
+ const timer=setInterval(tick,100);
  return ()=>{stopped=true;clearInterval(timer);void invoke("discord_update",{id:options.id,activity:null});void invoke("discord_phone",{code:""})}
  },[native,options?.on,options?.id,options?.code]);
 }
