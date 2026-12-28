@@ -4,6 +4,7 @@ import android.graphics.*;
 /** Two tapered horizontal cuts. Only the moving cut reveals inverted pixels. */
 final class SlashPainter {
     private final Path mask=new Path();
+    private final Matrix tilt=new Matrix();
     private final RectF band=new RectF();
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Paint rim=new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -29,6 +30,12 @@ final class SlashPainter {
         mask.lineTo(mid,y+dy*.53f);mask.close();
         mask.moveTo(tail,y+dy*1.38f);mask.lineTo(mid,y+dy*.72f);
         mask.lineTo(head,y+dy*.27f);mask.lineTo(mid,y+dy*1.12f);mask.close();
+        float slope=hit.slope*h/w;
+        if(slope!=0){
+            mask.moveTo(tail,y-dy*1.7f);mask.lineTo(mid,y-dy*1.55f);
+            mask.lineTo(head,y-dy*1.2f);mask.lineTo(mid,y-dy*1.23f);mask.close();
+            tilt.setSkew(0,slope,w*.5f,y);mask.transform(tilt);
+        }
         int save=c.save();
         c.clipPath(mask);
         ink.setAlpha((int)(255*Math.min(1,(1-t)*2)));
@@ -36,6 +43,6 @@ final class SlashPainter {
         c.restoreToCount(save);
         rim.setColor(0xffffdda2);rim.setAlpha((int)(200*(1-t)));
         rim.setStrokeWidth(Math.max(1,dy*.065f));
-        c.drawLine(mid,y-dy*.86f,head+dir*dy*.15f,y-dy*.68f,rim);
+        c.drawLine(mid,y-dy*.86f+slope*(mid-w*.5f),head+dir*dy*.15f,y-dy*.68f+slope*(head-w*.5f),rim);
     }
 }

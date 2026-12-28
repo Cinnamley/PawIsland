@@ -16,6 +16,9 @@ final class CenterLyric extends View {
     private final Vfx vfx=new Vfx();
     private final SlashPainter slash=new SlashPainter();
     private final Embers embers=new Embers();
+    private final DropPulse drops=new DropPulse();
+    private final StageStats stats=new StageStats();
+    private boolean v2,detect,depth,exit,hud;
     private final Bitmap fallback=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);
     private WallScene scene;
     private Lrc.Line line;
@@ -60,6 +63,9 @@ final class CenterLyric extends View {
         if(next!=null&&(prefs.getBoolean("reduced",false)||!android.animation.ValueAnimator.areAnimatorsEnabled()
             ||getContext().getSystemService(KeyguardManager.class).isKeyguardLocked()))next=null;
         if(next!=null){
+            v2=prefs.getBoolean("slashV2",true);detect=prefs.getBoolean("stageDrop",true);
+            depth=prefs.getBoolean("stage3D",true);exit=prefs.getBoolean("stageExit",true);
+            hud=prefs.getBoolean("stageHud",false);
             showLyrics=prefs.getBoolean("centerInvert",true);
             fire=prefs.getBoolean("embers",true);
             autoTempo=prefs.getBoolean("autoTempo",true);
@@ -106,18 +112,23 @@ final class CenterLyric extends View {
         if(w<32||h<32)return;
         long now=SystemClock.elapsedRealtime();
         MusicInput music=MusicInput.read(now);
+        StereoBass.Levels levels=StereoService.latest;
+        float low=levels==null?0:Math.max(levels.value(now,false),levels.value(now,true));
+        float mid=levels==null?0:Math.max(levels.band(now,false,1),levels.band(now,true,1));
+        float high=levels==null?0:Math.max(levels.band(now,false,2),levels.band(now,true,2));
+        float drop=detect?drops.update(now,low,mid,high):0;
         cue(showLyrics?player.spotlight():null);
         for(int i=0;i<2;i++){
             int save=c.save();
             if(i==1)c.translate(w-edge,0);
             c.clipRect(0,0,edge,h);
-            float light=Math.min(1,(i==1?music.lightR:music.lightL)*strength*brightness);
+            float light=Math.min(1,(i==1?music.lightR:music.lightL)*strength*brightness*(1+.65f*drop+.16f*high));
             sides[i].draw(c,edge,h,vfx,now,i==1,light,music.pan,music.stereo,2,trails,
                 (i==1?music.right:music.left)*strength);
             c.restoreToCount(save);
         }
-        if(fire)embers.draw(c,w,h,now,music.pan);
-        SlashCapture.Frame stroke=source.tick(now,bpm,autoTempo);
+        SlashCapture.Frame stroke=source.tick(now,bpm,autoTempo,music.pan,v2);
+        if(fire)embers.draw(c,w,h,now,music.pan,source.current(),drop);
         slash.draw(c,stroke,w,h,now);
         boolean letters=line!=null&&(snapshot!=null||now-requested>=160);
         float elapsed=letters?player.lyricClock()-line.time:0;
@@ -126,11 +137,16 @@ final class CenterLyric extends View {
             if(scene==null)scene=new WallScene(line,snapshot==null?fallback:snapshot,w,stageH);
             int save=c.save();
             c.translate(0,(h-stageH)*.5f);
-            scene.draw(c,elapsed,music.peak());
+            scene.draw(c,elapsed,Math.min(1,music.peak()+drop),depth,exit,drop,source.current(),now);
             c.restoreToCount(save);
         }
         sample(w,h,now,letters,elapsed,stroke!=null);
         dock.drawEmbedded(c,w,h,getRootWindowInsets());
+        if(hud){
+            TempoTracker.Pulse tempo=StereoService.tempo;
+            int rate=autoTempo&&tempo!=null&&tempo.fresh(now)?tempo.bpm():bpm;
+            stats.draw(c,w,h,now,rate,source.captureDelay,music.lightL,music.lightR,drop);
+        }
         postInvalidateOnAnimation();
     }
 }

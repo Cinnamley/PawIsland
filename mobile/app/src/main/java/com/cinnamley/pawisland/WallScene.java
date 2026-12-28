@@ -20,7 +20,13 @@ final class WallScene {
     private final float duration;
     private final int width,height,accent,style;
     private final boolean chorus;
-    private final Matrix local=new Matrix();
+    private final Matrix local=new Matrix(),perspective=new Matrix();
+    private final Camera camera=new Camera();
+    private boolean depth,exitFx;
+    private float drop,cut;
+    private int splitDir;
+    private final Rect shard=new Rect();
+    private final RectF target=new RectF();
     private static ByteBuffer buffer(int count){
         return ByteBuffer.allocateDirect(32*count).order(ByteOrder.nativeOrder());
     }
@@ -71,7 +77,7 @@ final class WallScene {
                 start=end;
             }
         }
-        output=buffer(boxes.size());
+        output=buffer(boxes.size()*2);
         glow.setStrokeCap(Paint.Cap.ROUND);
     }
     void setBackground(Bitmap bg){
@@ -86,7 +92,15 @@ final class WallScene {
     static long duration(Lrc.Line l){
         return Math.max(1,l.hideAt-l.time);
     }
-    void draw(Canvas c,float elapsed,float bass){
+    void draw(Canvas c,float elapsed,float bass,boolean depth,boolean exitFx,float drop,SlashBeat.Hit hit,long now){
+        this.depth=depth;this.exitFx=exitFx;this.drop=drop;
+        cut=0;splitDir=1;
+        if(exitFx&&hit!=null&&Math.abs(hit.center-.5f)<.125f&&
+            (elapsed>duration-460||drop>.2f)){
+            float phase=Math.min(1,(now-hit.time)/(float)hit.life);
+            cut=(float)Math.sin(Math.PI*phase);
+            splitDir=hit.reverse?-1:1;
+        }
         frame(input,output,boxes.size(),elapsed,duration,bass);
         drawWords(c,elapsed,false);
         // Build one glyph-only layer. Sample the background once in screen space,
@@ -108,6 +122,20 @@ final class WallScene {
             int save=c.save();
             float bounce=output.getFloat(p+20);
             local.setTranslate(-box.exactCenterX(),-box.exactCenterY());
+            int q=boxes.size()*32+p;
+            float exit=exitFx?output.getFloat(q+16):0;
+            float direction=output.getFloat(q+20);
+            if(depth){
+                camera.save();
+                camera.setLocation(0,0,-Math.max(8,width/90f));
+                camera.rotateX(output.getFloat(q+4));
+                camera.rotateY(output.getFloat(q));
+                camera.rotateZ(output.getFloat(q+8));
+                camera.getMatrix(perspective);
+                camera.restore();
+                local.postConcat(perspective);
+                z*=output.getFloat(q+12)*(1+.045f*drop);
+            }
             local.postScale(z,z);
             local.postRotate(style==1?6.55f:style==2?(float)Math.sin(i+elapsed*.002)*2.6f:0);
             local.postTranslate(x,y);
@@ -116,10 +144,34 @@ final class WallScene {
             if(maskPass){
                 paint.setColor(Color.WHITE);
                 paint.setAlpha(Math.round(255*Math.min(1f,alpha)));
-                c.drawBitmap(mask,box,rect,paint);
+                if(exit>.01f||cut>.01f){
+                    int pieces=exit>.01f?6:2;
+                    for(int j=0;j<pieces;j++){
+                        int top=box.top+j*box.height()/pieces;
+                        int end=box.top+(j+1)*box.height()/pieces;
+                        if(top==end)continue;
+                        shard.set(box.left,top,box.right,end);
+                        target.set(shard);
+                        float sign=j<pieces/2?-1:1;
+                        target.offset(box.height()*(sign*.17f*cut*splitDir+direction*exit*(j-2.5f)*.20f),
+                            box.height()*(sign*.09f*cut-exit*exit*(.3f+.1f*j)));
+                        c.drawBitmap(mask,shard,target,paint);
+                    }
+                }else c.drawBitmap(mask,box,rect,paint);
                 c.restoreToCount(save);
                 continue;
             }
+            if(exit>.01f||cut>.01f){
+                float burst=Math.max(exit,cut);
+                glow.setColor(accent);
+                glow.setAlpha((int)(210*burst*(1-exit)));
+                for(int k=0;k<10;k++){
+                    float r=(k*37+i*17)%97/97f;
+                    c.drawCircle(box.left+r*box.width()+direction*(r-.5f)*burst*box.height(),
+                        box.centerY()-box.height()*burst*(.17f+r),Math.max(1,box.height()*.017f*(1-r)),glow);
+                }
+            }
+            if(exit>.03f||cut>.04f){c.restoreToCount(save);continue;}
             paint.setColor(Color.BLACK);
             paint.setAlpha((int)(190*alpha));
             float shadow=box.height()*.036f;

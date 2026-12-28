@@ -430,6 +430,19 @@ final class IslandView extends FrameLayout {
         @Override public void onMetadataChanged(MediaMetadata metadata){requestRead();}
         @Override public void onSessionDestroyed(){requestRead();}
     };
+    private final TrackTransition transition=new TrackTransition();
+    private final Runnable retryMedia=this::requestRead;
+    private final android.media.session.MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged=list->requestRead();
+    private boolean listening;
+    private void listen(boolean enable){
+        if(listening==enable)return;
+        try{
+            var manager=getContext().getSystemService(android.media.session.MediaSessionManager.class);
+            if(enable)manager.addOnActiveSessionsChangedListener(sessionsChanged,new ComponentName(getContext(),MediaAccess.class));
+            else manager.removeOnActiveSessionsChangedListener(sessionsChanged);
+            listening=enable;
+        }catch(RuntimeException unavailable){listening=false;}
+    }
     private MediaController watched;
     private boolean reread;
     private void requestRead(){
@@ -438,16 +451,16 @@ final class IslandView extends FrameLayout {
     }
     private void watch(MediaController next){
         if(watched==next||watched!=null&&next!=null&&watched.getSessionToken().equals(next.getSessionToken()))return;
-        if(watched!=null)watched.unregisterCallback(sessionEvents);
+        if(watched!=null)try{watched.unregisterCallback(sessionEvents);}catch(RuntimeException ignored){}
         watched=next;
-        if(next!=null)next.registerCallback(sessionEvents);
+        if(next!=null)try{next.registerCallback(sessionEvents);}catch(RuntimeException gone){watched=null;}
     }
     void onPause(){
-        dismissCard();paused=true;watch(null);
+        dismissCard();paused=true;listen(false);removeCallbacks(retryMedia);watch(null);
         removeCallbacks(textTick);textPending=false;
     }
-    void onResume(){paused=false;prefs();post(this::rebuild);invalidate();scheduleText();}
-    void destroy(){dead=true;removeCallbacks(textTick);animate().cancel();clearMini();watch(null);worker.shutdownNow();lyrics.destroy();}
+    void onResume(){paused=false;listen(true);requestRead();prefs();post(this::rebuild);invalidate();scheduleText();}
+    void destroy(){dead=true;listen(false);removeCallbacks(retryMedia);removeCallbacks(textTick);animate().cancel();clearMini();watch(null);worker.shutdownNow();lyrics.destroy();}
     void refresh(){
         if(dead)return;
         if(cardTitle!=null&&(!allowCard()||appCard&&(
@@ -465,6 +478,7 @@ final class IslandView extends FrameLayout {
             timer=focus.label();layoutPanel();
         }
         if(paused||getVisibility()!=VISIBLE||reading)return;
+        listen(true);
         reading=true;
         worker.execute(()->{
             try{
@@ -474,7 +488,7 @@ final class IslandView extends FrameLayout {
                 String name=Media.value(meta,MediaMetadata.METADATA_KEY_TITLE);
                 String by=Media.value(meta,MediaMetadata.METADATA_KEY_ARTIST),id=Media.key(mc,meta);
                 PlaybackState state=current.state;
-                long len=meta==null?0:Math.max(0,meta.getLong(MediaMetadata.METADATA_KEY_DURATION));
+                long reportedLength=meta==null?0:Math.max(0,meta.getLong(MediaMetadata.METADATA_KEY_DURATION));
                 long pos=state==null?-1:state.getPosition();
                 long stamp=state==null?0:state.getLastPositionUpdateTime();
                 boolean running=state!=null&&state.getState()==PlaybackState.STATE_PLAYING;
@@ -486,15 +500,23 @@ final class IslandView extends FrameLayout {
                 String time=android.text.format.DateFormat.format("HH:mm",System.currentTimeMillis()).toString();
                 post(()->{
                     if(dead||paused||getVisibility()!=VISIBLE)return;
-                    boolean reset=!id.equals(key)||controller==null||mc==null||
-                        !mc.getSessionToken().equals(controller.getSessionToken());
+                    long now=SystemClock.elapsedRealtime();
+                    boolean same=controller!=null&&mc!=null&&mc.getSessionToken().equals(controller.getSessionToken());
+                    removeCallbacks(retryMedia);
+                    if(transition.waitForPair(!key.isEmpty(),id.isEmpty(),state==null,
+                            state==null?PlaybackState.STATE_NONE:state.getState(),now)){
+                        postDelayed(retryMedia,160);return;
+                    }
                     float incoming=state==null?1:state.getPlaybackSpeed();
                     boolean previouslyUnknown=position<0;
-                    if(!playback.update(reset,pos,stamp,incoming,running,SystemClock.elapsedRealtime(),len)){
+                    boolean accepted=transition.apply(playback,id,same,pos,stamp,incoming,running,now,reportedLength);
+                    long len=transition.duration();
+                    if(!accepted){
                         if(running!=playing)return;
                     }else{
-                        position=pos;rate=incoming;
+                        position=transition.estimated()?0:pos;rate=incoming;
                     }
+                    if(!id.equals(key)&&mc!=null)postDelayed(retryMedia,150);
                     watch(mc);
                     long controls=state==null?0:state.getActions();
                     boolean changed=!name.equals(title)||!by.equals(artist)||controls!=actions||previouslyUnknown!=(position<0)||!id.equals(key)||running!=playing||duration!=len;
@@ -1134,7 +1156,7 @@ final class IslandView extends FrameLayout {
         }
         long pos=displayTime();
         if(trackTime!=null){
-            text(trackTime,time(pos));
+            text(trackTime,(transition.estimated()?"≈":"")+time(pos));
             if(!dragging)progress.setProgress(duration>0&&pos>0?(int)Math.min(1000,pos*1000/duration):0);
         }
         boolean known=pos>=0&&(duration==0||pos<duration);
@@ -1194,6 +1216,7 @@ final class IslandView extends FrameLayout {
         }
     };
     @Override protected void onDetachedFromWindow(){
+        listen(false);removeCallbacks(retryMedia);
         if(watchingBattery){getContext().unregisterReceiver(batteryEvents);watchingBattery=false;}
         clearCard();clearMini();removeCallbacks(textTick);textPending=false;super.onDetachedFromWindow();
     }

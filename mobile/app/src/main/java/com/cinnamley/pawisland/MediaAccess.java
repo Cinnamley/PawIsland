@@ -24,5 +24,7 @@ public final class MediaAccess extends NotificationListenerService {
         int count=burst.accept(pkg,SystemClock.elapsedRealtime());
         if(count>0)IslandService.reportNotice(pkg,count);
     }
-    @Override public void onListenerDisconnected(){burst.clear();IslandService.hideNotice();}
+    @Override public void onListenerDisconnected(){burst.clear();IslandService.hideNotice();
+        try{requestRebind(new android.content.ComponentName(this,MediaAccess.class));}
+        catch(RuntimeException ignored){}}
 }

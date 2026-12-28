@@ -421,6 +421,11 @@ public final class MainActivity extends Activity {
         preference(panel,"autoTempo","Tự dò BPM","Theo nhịp nhạc từ 60 đến 500 BPM. Dùng nhịp dự phòng khi chưa bắt được nhịp.",true);
         slider(panel,"BPM thủ công / dự phòng","slashBpm",60,500,140);
         preference(panel,"embers","Hạt lửa","Tàn lửa bay lên từ đáy màn hình trong Slash.",true);
+        preference(panel,"slashV2","Slash V2","Xen kẽ vệt ngang và chéo, đổi hướng theo stereo.",true);
+        preference(panel,"stage3D","Chữ 3D","Camera xoay và tiến gần từ đang hát.",true);
+        preference(panel,"stageExit","Tan chữ","Chữ tách thành mảnh và tàn lửa cuối câu.",true);
+        preference(panel,"stageDrop","Nhận diện drop","Tăng ánh sáng và lực hạt sau đoạn nhạc lắng.",true);
+        preference(panel,"stageHud","FPS và nhịp","FPS lớp phủ, BPM, độ trễ xử lý ảnh gần nhất và mức L/R.",false);
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
@@ -733,7 +738,7 @@ public final class MainActivity extends Activity {
         modeState(stereoButton,stereo&&StereoService.slash==null);
         modeState(slashButton,stereo&&StereoService.slash!=null);
         if(!hasAudio())spectrum.setChecked(false);
-        for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")));
+        for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")&&!key.equals("stageHud")));
         markChoice("theme",island.getInt("theme",3));markChoice("filter",island.getInt("filter",1));
         markChoice("skin",island.getInt("skin",0));
         markChoice("bassShape",island.getInt("bassShape",0));

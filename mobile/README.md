@@ -93,10 +93,21 @@ gh secret set PAW_ANDROID_PASSWORD -R Cinnamley/PawIsland
 
 Nhập cùng mật khẩu khi được hỏi. Không commit hoặc gửi khóa qua chat. Chạy lại workflow Android mới nhất trên mobile. Khi thiếu keystore, chỉ có artifact thử nghiệm. Giữ tên workflow và bộ đếm run_number tăng dần để versionCode không bị lùi.
 
-## Pulse 0.9.20 · Rust lyric scene
+## Pulse 0.10.0 · Rust lyric scene
 
 Bật Slash và Lời giữa màn hình để xem từng từ chuyển động theo đồng hồ phát. Mọi câu đồng bộ đều có chuyển động. Đặt ★ ngay sau mốc LRC để nhấn mạnh câu hát. Khi không có dấu, các câu lặp cách nhau ít nhất 8 giây được tự động nhấn mạnh. LRC có mốc từng từ cho kết quả sát giọng hát hơn.
 
 Phần giữa màn hình chuyển cách tính dải sáng và camera từ [wallpaper-cin](https://github.com/Cinnamley/wallpaper-cin/blob/6d6ca6df35dc6708699e1f1d9894bdf726c515e6/index.html) sang Rust. Android dựng mặt chữ một lần và dùng Canvas để vẽ theo dữ liệu Rust trả về qua JNI. Không tải HTML, JavaScript hoặc WebView.
 
 Để build trên Linux x64 hoặc macOS, cài Rust stable, đặt ANDROID_NDK_HOME tới NDK 27.2.12479018 và chạy `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android`. Gradle tự gọi native/build.sh trước khi đóng gói.
+
+## Chuyển bài và hiệu ứng 0.10.0
+
+Khi trình phát tự đổi bài, đảo giữ giao diện tối đa 1,6 giây trong lúc Android cập nhật phiên. Ký hiệu ≈ cho biết thời gian đang được ước tính từ lúc nhận tên bài mới trên cùng phiên. Khi vị trí thật đến, đồng hồ đồng bộ lại. Nếu chưa có độ dài, không thể tua theo phần trăm.
+
+Trong Hiệu ứng, bật Slash để dùng các tùy chọn sau.
+
+- Slash V2 xen kẽ vệt ngang và chéo theo BPM, chọn hướng theo stereo. Tắt để chỉ dùng vệt ngang.
+- Chữ 3D dùng góc camera tính trong Rust. Tan chữ tách các phần mặt chữ và tạo hạt ở cuối câu. Vệt chém đi qua vùng giữa lúc kết câu hoặc drop cũng tạo hiệu ứng cắt.
+- Hạt lửa chịu lực từ hướng chém và vị trí âm thanh. Nhận diện drop dựa trên chênh lệch năng lượng ba dải sau đoạn lắng. Bloom dùng hai bán kính mờ trên Android 12 trở lên khi có gia tốc phần cứng.
+- FPS và nhịp mặc định tắt. Số ms là thời gian từ yêu cầu lấy mẫu nền tới khi khung ảnh trở về luồng giao diện. FPS đo riêng lớp phủ.

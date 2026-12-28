@@ -10,15 +10,20 @@ final class SlashBeat {
         final long time;
         final int life;
         final float center;
+        final float slope;
         final boolean reverse,captionOnly;
         Hit(long time,long index){
             this(time,index,LIFE);
         }
         Hit(long time,long index,int life){
+            this(time,index,life,0,false);
+        }
+        Hit(long time,long index,int life,float pan,boolean angled){
             this.life=life;
+            slope=angled&&index%3!=0?((index&1)==0?.16f:-.16f):0;
             this.time=time;captionOnly=index<0;
             center=.17f+((index*37)%67)*.01f;
-            reverse=(index&1)==1;
+            reverse=angled&&Math.abs(pan)>.18f?pan<0:(index&1)==1;
         }
     }
     private double due;

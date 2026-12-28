@@ -34,6 +34,9 @@ final class SlashCapture {
     private final Runnable failure;
     private final SlashBeat beat=new SlashBeat();
     private SlashBeat.Hit active;
+    private long strokeIndex;
+    long captureDelay=-1;
+    SlashBeat.Hit current(){return active;}
     private volatile LiveInvert wanted;
     private final LiveInvert.Samples samples=new LiveInvert.Samples();
     private LiveInvert previous;
@@ -57,10 +60,13 @@ final class SlashCapture {
     void caption(Lrc.Line cue,java.util.function.Consumer<Bitmap> listener){
         line=cue;caption=listener;
     }
-    Frame tick(long now,int bpm,boolean auto){
+    Frame tick(long now,int bpm,boolean auto,float pan,boolean v2){
         if(closed)return null;
         SlashBeat.Hit next=auto?beat.follow(now,bpm,StereoService.tempo):beat.poll(now,bpm);
-        if(next!=null){active=next;frame=null;}
+        if(next!=null){
+            active=v2?new SlashBeat.Hit(now,strokeIndex++,next.life,pan,true):next;
+            frame=null;
+        }
         if(active!=null&&now-active.time>=active.life){active=null;frame=null;}
         return frame;
     }
@@ -167,14 +173,16 @@ final class SlashCapture {
             Bitmap band=map.line==null?null:samples.band(data,stride,w,h,h/3,h-h/3,map,prior);
             Frame stroke=null;
             if(map.hit!=null&&now-map.hit.time<map.hit.life){
-                int top=Math.max(0,(int)((map.hit.center-.05f)*h));
-                int bottom=Math.min(h,(int)Math.ceil((map.hit.center+.05f)*h));
+                float half=.05f+Math.abs(map.hit.slope)*.5f;
+                int top=Math.max(0,(int)((map.hit.center-half)*h));
+                int bottom=Math.min(h,(int)Math.ceil((map.hit.center+half)*h));
                 Bitmap row=samples.band(data,stride,w,h,top,bottom,map,prior);
                 stroke=new Frame(row,map.hit,top/(float)h,bottom/(float)h);
             }
             Frame next=stroke;
             ui.post(()->{
                 if(closed||id!=generation||SystemClock.elapsedRealtime()-map.time>LiveInvert.MAX_AGE)return;
+                captureDelay=SystemClock.elapsedRealtime()-map.time;
                 if(band!=null&&line==map.line&&caption!=null)caption.accept(band);
                 if(next!=null&&map.hit==active)frame=next;
             });

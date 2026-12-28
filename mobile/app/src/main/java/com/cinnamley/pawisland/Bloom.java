@@ -68,7 +68,9 @@ final class Bloom {
         void configure(ColorFilter bright,ColorFilter gain,float radius){
             RenderEffect highlights=RenderEffect.createColorFilterEffect(bright);
             RenderEffect blur=RenderEffect.createBlurEffect(radius,radius,highlights,Shader.TileMode.DECAL);
-            RenderEffect halo=RenderEffect.createColorFilterEffect(gain,blur);
+            RenderEffect wide=RenderEffect.createBlurEffect(radius*1.95f,radius*1.95f,highlights,Shader.TileMode.DECAL);
+            RenderEffect combined=RenderEffect.createBlendModeEffect(wide,blur,BlendMode.SCREEN);
+            RenderEffect halo=RenderEffect.createColorFilterEffect(gain,combined);
             RenderEffect source=RenderEffect.createOffsetEffect(0,0);
             node.setRenderEffect(RenderEffect.createBlendModeEffect(source,halo,BlendMode.SCREEN));
         }

@@ -49,11 +49,37 @@ fn render(input:&[f32],out:&mut [f32],t:f32,duration:f32,bass:f32) {
         dst.copy_from_slice(&[x,y,sweep,tail,active,bounce,scale,opacity]);
     }
 }
+// A second block of eight floats per word holds the camera pose and exit cue.
+fn poses(src:&[f32],out:&mut [f32],t:f32,d:f32,energy:f32){
+    let count=src.len()/STEP;
+    let style=src[6] as i32;
+    let hero=src[7];
+    let u=unit(t/d.max(1.));
+    let shot=if count<=2 {0} else if hero>0. {2} else {style};
+    let tempo=(d/2100.).clamp(0.24,1.);
+    for (i,p) in out.chunks_exact_mut(STEP).enumerate(){
+        let w=&src[i*STEP..];
+        let rank=(i as f32+0.5)/count as f32;
+        let dir=if i%2==0 {1.}else{-1.};
+        let open=1.-ease(t/(330.*tempo)-0.24*rank);
+        let exit=ease(1.-(d-t)/((290.+rank*135.)*tempo));
+        let attack=1.-ease((t-w[0]).abs()/(270.*tempo));
+        let roll=(u*std::f32::consts::PI).sin();
+        let yaw=match shot {0=>-24.*open+8.*roll,1=>dir*17.*open,2=>12.*(2.*u-1.),_=>6.*dir*roll};
+        let pitch=dir*(15.*open+5.*attack-19.*exit);
+        let z=1.-0.19*open+0.045*attack+0.035*hero*energy;
+        let sweep=if shot==0 {0.14*exit} else {0.};
+        p.copy_from_slice(&[yaw,pitch,dir*exit*9.,z+sweep,exit,dir,attack,shot as f32]);
+    }
+}
 /// Called by bridge.c with two distinct, aligned direct buffers of n records.
 #[no_mangle]
 pub unsafe extern "C" fn paw_scene(src:*const f32,dst:*mut f32,n:usize,t:f32,d:f32,b:f32){
     if n==0 || n>4096 || src.is_null() || dst.is_null(){return;}
-    render(std::slice::from_raw_parts(src,n*STEP),std::slice::from_raw_parts_mut(dst,n*STEP),t,d,b);
+    let input=std::slice::from_raw_parts(src,n*STEP);
+    let (motion,camera)=std::slice::from_raw_parts_mut(dst,n*STEP*2).split_at_mut(n*STEP);
+    render(input,motion,t,d,b);
+    poses(input,camera,t,d,b);
 }
 #[test]
 fn timing_and_seek(){
@@ -78,4 +104,16 @@ fn layouts_have_distinct_motion_and_finite_rapid_cues(){
     assert!(out.iter().all(|x|x.is_finite()));
     render(&a,&mut out,180.,180.,1.);
     assert!(out[7]<0.001);
+}
+
+#[test]
+fn director_seeks_and_exits(){
+    let src=[0.,500.,0.,0.,30.,20.,1.,1.];
+    let mut pose=[0.;8];
+    poses(&src,&mut pose,0.,700.,0.);
+    assert!(pose[0].abs()>10. && pose[4]==0.);
+    poses(&src,&mut pose,700.,700.,1.);
+    assert_eq!(pose[4],1.);
+    poses(&src,&mut pose,100.,700.,0.);
+    assert_eq!(pose[4],0.);
 }
