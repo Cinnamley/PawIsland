@@ -19,22 +19,17 @@ public class SlashTest {
         assertFalse(manual.get(1).special);assertTrue(manual.get(2).special);
         assertEquals("Shine",manual.get(2).text);
     }
-    private static StereoBass.Levels sample(long at,float l,float r){
-        return new StereoBass.Levels(at,l,r,0,0,0,0);
-    }
-    @Test public void onlyFreshAttacksTriggerAndBothWindowsShareTheBeat(){
+    @Test public void clockIsIndependentOfSoundAndSkipsDroppedFrames(){
         SlashBeat beat=new SlashBeat();
-        assertNull(beat.poll(sample(1,1,1),150,1));
-        assertNull(beat.poll(sample(180,0,0),180,1));
-        SlashBeat.Hit first=beat.poll(sample(200,.7f,.05f),200,1);
-        assertTrue(first.left>0);assertEquals(0,first.right,0);
-        assertNull(beat.poll(sample(200,.7f,.05f),201,1));
-        assertNull(beat.poll(sample(220,.7f,.9f),220,1));
-        for(long t=240;t<800;t+=20)assertNull(beat.poll(sample(t,.7f,.9f),t,1));
-        assertNull(beat.poll(sample(800,0,0),800,1));
-        SlashBeat.Hit next=beat.poll(sample(820,0,.23f),820,1.5f);
-        assertEquals(0,next.left,0);assertTrue(next.right>0);
-        assertNotEquals(first.upward,next.upward);
+        assertFalse(beat.poll(0,120).reverse);
+        assertNull(beat.poll(499,120));
+        assertTrue(beat.poll(500,120).reverse);
+        assertNotNull(beat.poll(5400,120));
+        assertNull(beat.poll(5401,120));
+        assertNotNull(beat.poll(5500,120));
+        assertNotNull(beat.poll(5550,240));
+        assertNull(beat.poll(5799,240));
+        assertNotNull(beat.poll(5800,240));
     }
     @Test public void cropIgnoresPaddingAndPreservesSourcePosition(){
         ByteBuffer input=ByteBuffer.allocate(30);
@@ -45,26 +40,27 @@ public class SlashTest {
         assertEquals(2,input.position());
     }
     @Test public void negativeIsClippedMirroredAndExpires(){
-        int w=80,h=600,bg=0xff204060;
+        int w=600,h=400,bg=0xff204060;
         Bitmap src=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
         src.eraseColor(bg);
         SlashPainter painter=new SlashPainter();
-        SlashBeat.Hit hit=new SlashBeat.Hit(0,1,1,0);
+
         RectF bounds=new RectF(0,0,w,h);
         for(boolean right:new boolean[]{false,true}){
+            SlashBeat.Hit hit=new SlashBeat.Hit(0,right?1:0);
             Bitmap out=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
             Canvas c=new Canvas(out);
-            painter.paint(c,src,bounds,w,h,right,hit,.25f);
+            painter.paint(c,src,bounds,w,h,hit,.42f);
             int changed=0;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){
                 if(out.getPixel(x,y)==0xffdfbf9f)changed++;
             }
             assertTrue(changed>100&&changed<w*h/8);
             assertEquals(0,out.getPixel(w/2,h-1));
-            assertEquals(0xffdfbf9f,out.getPixel(right?51:28,157));
+            assertEquals(0xffdfbf9f,out.getPixel(w/2,Math.round(h*hit.center)));
             out.eraseColor(Color.TRANSPARENT);
-            painter.paint(c,src,bounds,w,h,right,hit,1);
-            assertEquals(0,out.getPixel(right?51:28,157));
+            painter.paint(c,src,bounds,w,h,hit,1);
+            assertEquals(0,out.getPixel(w/2,Math.round(h*hit.center)));
         }
     }
 }

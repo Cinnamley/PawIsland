@@ -5,7 +5,7 @@ import android.graphics.*;
 import android.os.*;
 import android.view.*;
 
-/** Both modes use only two narrow, touch-through edge windows. */
+/** Ordinary stereo and Bass use two strips. Slash draws both edges in its own overlay. */
 final class EdgeLights {
     private final Context context;
     private final WindowManager wm;
@@ -17,7 +17,7 @@ final class EdgeLights {
     void palette(int a,int b){primary=a;secondary=b;}
     private long chargeStart=-2000;
     private boolean audio=true;
-    private float slashSense;
+
     void charge(){
         chargeStart=SystemClock.elapsedRealtime();sync(true);
     }
@@ -36,7 +36,7 @@ final class EdgeLights {
         int glow=settings.getInt("glow",100);
         audio=available&&placement.getBoolean("edgeLight",false);
         boolean charging=SystemClock.elapsedRealtime()-chargeStart<960&&Vfx.enabled(settings,Vfx.CHARGE);
-        if(!visible||glow==0||
+        if((stereo&&StereoService.slash!=null)||!visible||glow==0||
             settings.getBoolean("reduced",false)||
             !android.animation.ValueAnimator.areAnimatorsEnabled()||
             (!audio&&!charging)){
@@ -44,8 +44,8 @@ final class EdgeLights {
         }
         if(SystemClock.uptimeMillis()<retry)return;
         config.read(settings);
-        slashSense=settings.getInt("slashSense",100)*.01f;
-        float opacity=stereo&&StereoService.slash!=null?.78f:.58f;
+
+        float opacity=.58f;
         float gain=settings.getInt("strength",100)*.01f;
 
         int width=Ui.dp(context,Vfx.edgeWidth(stereo,
@@ -84,7 +84,7 @@ final class EdgeLights {
         }
     }
     void close(){
-        if(Build.VERSION.SDK_INT>=29&&StereoService.slash!=null&&strips[0]!=null)StereoService.slash.hide();
+
         chargeStart=-2000;audio=false;
         for(int i=0;i<2;i++)if(strips[i]!=null){
             try{wm.removeView(strips[i]);}catch(IllegalArgumentException ignored){}
@@ -95,7 +95,7 @@ final class EdgeLights {
         final boolean right;
         private final EdgeLights owner;
         private boolean trails;
-        private final SlashPainter slash=new SlashPainter();
+
         private final EdgeRenderer renderer=new EdgeRenderer();
         float gain=1,brightness=1;
         Strip(Context context,boolean right,EdgeLights owner){
@@ -112,9 +112,6 @@ final class EdgeLights {
             float light=owner.audio?Math.min(1,(right?input.lightR:input.lightL)*gain*brightness):0;
             float charge=(now-owner.chargeStart)/960f;
             renderer.draw(c,w,h,owner.config,now,right,light,input.pan,input.stereo,charge,trails,sub);
-            if(owner.audio&&input.stereo&&StereoService.slash!=null){
-                slash.draw(this,c,StereoService.slash.tick(now,w,owner.slashSense),now);
-            }
             // Follow the analyser, with no repeating sweep or beat lockout.
             if(owner.audio||charge<1)postInvalidateOnAnimation();
         }

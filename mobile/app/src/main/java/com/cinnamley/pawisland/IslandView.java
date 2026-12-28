@@ -344,7 +344,7 @@ final class IslandView extends FrameLayout {
         int i=Lrc.indexAt(lyrics.lines,t);
         if(i<0)return null;
         Lrc.Line line=lyrics.lines.get(i);
-        return line.special&&Lrc.visible(line,t)&&t-line.time<WallScene.duration(line)?line:null;
+        return Lrc.visible(line,t)&&t-line.time<WallScene.duration(line)?line:null;
     }
     private Lrc.Line dockCue(long pos){
         if(pos<0||lyrics.plain||(duration>0&&pos>=duration))return null;

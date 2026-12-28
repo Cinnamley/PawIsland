@@ -19,8 +19,8 @@ public final class IslandService extends Service {
         public void run(){
             if(center==null)return;
             boolean live=interactive&&!hidden()&&Build.VERSION.SDK_INT>=29&&StereoService.slash!=null;
-            center.sync(live?island.spotlight():null);
-            handler.postDelayed(this,live?50:400);
+            center.sync(live?StereoService.slash:null);
+            handler.postDelayed(this,live?250:400);
         }
     };
     static boolean running;

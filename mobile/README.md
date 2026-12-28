@@ -2,13 +2,11 @@
 
 Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói hai bộ 15 lớp từ `src/shark.json` và `src/layered.json`. Vào **Giao diện → Skin nhân vật** để chọn **Cá mập** (mặc định) hoặc **Bông**. Ứng dụng lưu lựa chọn trên máy. Bản **PawIsland Skins** cài song song với Wave. Tắt đảo cũ và cấp quyền riêng cho bản mới.
 
-## Pulse 0.9.14 · Slash
+## Slash và hạt lửa
 
-Bật đảo rồi vào **Hiệu ứng → Hai cạnh màn hình → Slash · Đảo màu nền** trên Android 10 trở lên. Xác nhận chia sẻ màn hình và âm thanh, chọn toàn màn hình nếu được hỏi. Chuyển sang ứng dụng khác và phát nhạc cho phép thu âm thanh đầu ra. Khi bass tăng đột ngột, mép trái hoặc phải xuất hiện vệt chém theo kênh tương ứng. Chỉnh **Độ nhạy Slash** và **Độ rộng mép Audio 3D** để đổi ngưỡng và độ dài vệt.
+Bật đảo rồi vào **Hiệu ứng → Hai cạnh màn hình → Slash · Đảo màu nền** trên Android 10 trở lên. Chọn toàn màn hình. Chuyển sang ứng dụng khác để xem. Nhịp chém ngang chạy độc lập ở 60–240 BPM kể cả lúc im lặng. Audio 3D vẫn điều khiển ánh sáng hai bên. Có thể tắt hạt lửa và lời giữa màn hình riêng.
 
-Slash lấy ảnh thu nhỏ toàn màn hình theo nhịp, chỉ giữ tạm dải ảnh ở mép cần vẽ và áp dụng bộ lọc âm bản trong vệt chém. Vệt dùng ảnh tại thời điểm kích hoạt và hòa với nền qua lớp phủ xuyên chạm. Nội dung được bảo vệ có thể hiện màu đen trong ảnh nguồn. Khi xoay máy, ẩn đảo hoặc dừng phiên, ảnh chờ được bỏ. Không ghi ảnh hoặc âm thanh ra tệp và không truyền chúng qua mạng.
-
-Chạm thông báo hoặc **Dừng Slash** để kết thúc. Nút **Audio 3D** mở phiên chỉ phân tích âm thanh. Chuyển chế độ cần cấp quyền lại. Các preset không tự bật Slash.
+Slash nhận ảnh thu nhỏ màn hình theo nhịp chém và khi đổi lời. Ứng dụng giữ tạm vùng cần đảo màu trong RAM, không ghi tệp hoặc truyền hình ảnh qua mạng. Chạm thông báo để dừng phiên. Chọn Audio 3D nếu chỉ cần âm thanh.
 
 ## Cài bản thử song song
 
@@ -95,9 +93,9 @@ gh secret set PAW_ANDROID_PASSWORD -R Cinnamley/PawIsland
 
 Nhập cùng mật khẩu khi được hỏi. Không commit hoặc gửi khóa qua chat. Chạy lại workflow Android mới nhất trên mobile. Khi thiếu keystore, chỉ có artifact thử nghiệm. Giữ tên workflow và bộ đếm run_number tăng dần để versionCode không bị lùi.
 
-## Pulse 0.9.16 · Rust lyric scene
+## Pulse 0.9.17 · Rust lyric scene
 
-Bật Slash và Lời giữa màn hình để xem từng từ chuyển động theo đồng hồ phát. Câu đánh dấu bằng ★ ngay sau mốc LRC được ưu tiên. Nếu không có dấu, app chọn các câu lặp lại cách nhau ít nhất 8 giây. LRC có mốc từng từ cho kết quả sát giọng hát hơn.
+Bật Slash và Lời giữa màn hình để xem từng từ chuyển động theo đồng hồ phát. Mọi câu đồng bộ đều có chuyển động. Đặt ★ ngay sau mốc LRC để nhấn mạnh câu hát. Khi không có dấu, các câu lặp cách nhau ít nhất 8 giây được tự động nhấn mạnh. LRC có mốc từng từ cho kết quả sát giọng hát hơn.
 
 Phần giữa màn hình chuyển cách tính dải sáng và camera từ [wallpaper-cin](https://github.com/Cinnamley/wallpaper-cin/blob/6d6ca6df35dc6708699e1f1d9894bdf726c515e6/index.html) sang Rust. Android dựng mặt chữ một lần và dùng Canvas để vẽ theo dữ liệu Rust trả về qua JNI. Không tải HTML, JavaScript hoặc WebView.
 

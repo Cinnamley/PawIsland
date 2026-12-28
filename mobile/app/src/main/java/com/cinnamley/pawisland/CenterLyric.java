@@ -6,59 +6,96 @@ import android.graphics.*;
 import android.os.SystemClock;
 import android.view.*;
 
-/** A single touch-through window inset from both edge strips. */
+/** One touch-through surface for the whole Slash scene. The dock stays independent. */
 final class CenterLyric extends View {
     private final WindowManager windows;
     private final SharedPreferences prefs;
     private final IslandView player;
+    private final EdgeRenderer[] sides={new EdgeRenderer(),new EdgeRenderer()};
+    private final Vfx vfx=new Vfx();
+    private final SlashPainter slash=new SlashPainter();
+    private final Embers embers=new Embers();
+    private final Bitmap fallback=Bitmap.createBitmap(1,1,Bitmap.Config.ARGB_8888);
     private WallScene scene;
     private Lrc.Line line;
     private SlashCapture source;
     private Bitmap snapshot;
-    private boolean attached;
-    private final Runnable cancel=()->{if(source!=null)source.caption(null);};
+    private int bpm,edge;
+    private boolean showLyrics,fire,trails;
+    private float strength,brightness;
     CenterLyric(Context context,IslandView player){
         super(context);
         windows=context.getSystemService(WindowManager.class);
         prefs=context.getSharedPreferences("island",0);
         this.player=player;
+        fallback.eraseColor(Color.BLACK);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
-    void sync(Lrc.Line next){
-        if(next!=null&&(!prefs.getBoolean("centerInvert",true)||
-            !android.animation.ValueAnimator.areAnimatorsEnabled()||
-            getContext().getSystemService(KeyguardManager.class).isKeyguardLocked()))next=null;
-        if(next==line&&(next==null||source==StereoService.slash))return;
-        timer.removeCallbacks(cancel);cancel.run();
-        if(attached){try{windows.removeViewImmediate(this);}catch(IllegalArgumentException ignored){}attached=false;}
-        line=next;source=null;snapshot=null;scene=null;
+    void sync(SlashCapture next){
+        if(next!=null&&(prefs.getBoolean("reduced",false)||!android.animation.ValueAnimator.areAnimatorsEnabled()
+            ||getContext().getSystemService(KeyguardManager.class).isKeyguardLocked()))next=null;
+        if(next!=null){
+            showLyrics=prefs.getBoolean("centerInvert",true);
+            fire=prefs.getBoolean("embers",true);
+            bpm=prefs.getInt("slashBpm",140);
+            edge=Ui.dp(getContext(),Vfx.edgeWidth(true,prefs.getInt("edgeWidth",Vfx.DEFAULT_EDGE_DP)));
+            trails=prefs.getBoolean("trails",true);
+            strength=prefs.getInt("strength",100)*.01f;
+            brightness=prefs.getInt("glow",100)*.01f;
+            vfx.read(prefs);
+            for(EdgeRenderer side:sides)side.colors(player.primary(),player.secondary());
+        }
+        if(source==next)return;
+        if(source!=null){
+            source.hide();
+            try{windows.removeViewImmediate(this);}catch(IllegalArgumentException ignored){}
+        }
+        source=null;line=null;snapshot=null;scene=null;
         if(next==null)return;
-        source=StereoService.slash;
-        if(source==null)return;
-        source.caption(bitmap->{
-            timer.removeCallbacks(cancel);
-            snapshot=bitmap;
-            android.util.DisplayMetrics dm=getResources().getDisplayMetrics();
-            int width=dm.widthPixels-2*Ui.dp(getContext(),Vfx.MAX_EDGE_DP+6);
-            if(width<64)return;
-            int height=dm.heightPixels/4;
-            WindowManager.LayoutParams lp=new WindowManager.LayoutParams(width,height,
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|
-                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
-            OverlayWindow.fit(lp,true);lp.gravity=Gravity.CENTER;lp.alpha=.78f;
-
-            try{windows.addView(this,lp);attached=true;invalidate();}catch(RuntimeException ignored){snapshot=null;}
-        });
-        postTimeout();
+        WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,-1,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
+        OverlayWindow.fit(lp,true);lp.gravity=Gravity.CENTER;
+        // With the .51 dock, combined opacity is .7942.
+        lp.alpha=.58f;
+        try{windows.addView(this,lp);source=next;invalidate();}
+        catch(RuntimeException ignored){next.hide();}
     }
-    private final android.os.Handler timer=new android.os.Handler(android.os.Looper.getMainLooper());
-    private void postTimeout(){timer.postDelayed(cancel,200);}
+    private void cue(Lrc.Line next){
+        if(line==next)return;
+        line=next;scene=null;snapshot=null;
+        source.caption(null);
+        if(next!=null)source.caption(bitmap->{
+            if(next==line&&source!=null){snapshot=bitmap;scene=null;invalidate();}
+        });
+    }
     @Override protected void onDraw(Canvas c){
-        if(snapshot==null||line==null)return;
-        if(scene==null)scene=new WallScene(line,snapshot,getResources().getDisplayMetrics().widthPixels,getWidth(),getHeight());
-        MusicInput music=MusicInput.read(SystemClock.elapsedRealtime());
-        scene.draw(c,player.lyricClock()-line.time,music.peak());
+        if(source==null||source!=StereoService.slash)return;
+        int w=getWidth(),h=getHeight();
+        if(w<32||h<32)return;
+        long now=SystemClock.elapsedRealtime();
+        MusicInput music=MusicInput.read(now);
+        cue(showLyrics?player.spotlight():null);
+        for(int i=0;i<2;i++){
+            int save=c.save();
+            if(i==1)c.translate(w-edge,0);
+            c.clipRect(0,0,edge,h);
+            float light=Math.min(1,(i==1?music.lightR:music.lightL)*strength*brightness);
+            sides[i].draw(c,edge,h,vfx,now,i==1,light,music.pan,music.stereo,2,trails,
+                (i==1?music.right:music.left)*strength);
+            c.restoreToCount(save);
+        }
+        if(fire)embers.draw(c,w,h,now,music.pan);
+        slash.draw(c,source.tick(now,bpm),w,h,now);
+        if(line!=null){
+            int stageH=h/3;
+            if(scene==null)scene=new WallScene(line,snapshot==null?fallback:snapshot,w,w,stageH);
+            int save=c.save();
+            c.translate(0,(h-stageH)*.5f);
+            scene.draw(c,player.lyricClock()-line.time,music.peak());
+            c.restoreToCount(save);
+        }
         postInvalidateOnAnimation();
     }
 }

@@ -19,13 +19,12 @@ import java.nio.ByteBuffer;
 @android.annotation.TargetApi(29)
 final class SlashCapture {
     static final class Frame {
-        final Bitmap left,right;
+        final Bitmap pixels;
         final SlashBeat.Hit hit;
-        final int screenWidth,screenHeight;
-        final float span;
+        final float top,bottom;
         final long start=SystemClock.elapsedRealtime();
-        Frame(Bitmap left,Bitmap right,SlashBeat.Hit hit,int w,int h,float span){
-            this.left=left;this.right=right;this.hit=hit;screenWidth=w;screenHeight=h;this.span=span;
+        Frame(Bitmap pixels,SlashBeat.Hit hit,float top,float bottom){
+            this.pixels=pixels;this.hit=hit;this.top=top;this.bottom=bottom;
         }
     }
     private final WindowManager windows;
@@ -56,15 +55,15 @@ final class SlashCapture {
         int id=generation;
         worker.post(()->{
             if(pending==null&&caption==listener)
-                request(id,new SlashBeat.Hit(SystemClock.elapsedRealtime(),0,0,0),1);
+                request(id,new SlashBeat.Hit(SystemClock.elapsedRealtime(),-1));
         });
     }
-    Frame tick(long now,int edgeWidth,float sensitivity){
+    Frame tick(long now,int bpm){
         if(closed)return null;
-        SlashBeat.Hit next=beat.poll(StereoService.latest,now,sensitivity);
-        if(next!=null&&caption==null){
-            int ticket=++generation;
-            worker.post(()->request(ticket,next,edgeWidth));
+        SlashBeat.Hit next=beat.poll(now,bpm);
+        if(next!=null){
+            int ticket=generation;
+            worker.post(()->{if(pending==null||pending.captionOnly)request(ticket,next);});
         }
         return frame;
     }
@@ -89,12 +88,13 @@ final class SlashCapture {
     // Below this point only the capture worker touches the display and image queue.
     private VirtualDisplay display;
     private ImageReader reader;
-    private int screenW,screenH,edge,ticket;
+    private int screenW,screenH,ticket;
     private SlashBeat.Hit pending;
     private final Runnable timeout=this::detach;
-    private void request(int id,SlashBeat.Hit hit,int edgeWidth){
+    private void request(int id,SlashBeat.Hit hit){
         if(closed||id!=generation||SystemClock.elapsedRealtime()-hit.time>SlashBeat.WAIT)return;
         try{
+            if(pending!=null){pending=hit;return;}
             DisplayMetrics metrics=new DisplayMetrics();
             windows.getDefaultDisplay().getRealMetrics(metrics);
             int w=metrics.widthPixels,h=metrics.heightPixels;
@@ -119,7 +119,7 @@ final class SlashCapture {
             }
             // Discard any buffer queued while the previous surface was detaching.
             try(Image old=reader.acquireLatestImage()){}
-            pending=hit;ticket=id;edge=edgeWidth;
+            pending=hit;ticket=id;
             display.setSurface(reader.getSurface());
             worker.postDelayed(timeout,SlashBeat.WAIT);
         }catch(RuntimeException error){fail();}
@@ -143,7 +143,7 @@ final class SlashCapture {
             if(id!=generation||SystemClock.elapsedRealtime()-hit.time>SlashBeat.WAIT)return;
             Image.Plane plane=image.getPlanes()[0];
             int w=image.getWidth(),h=image.getHeight();
-            int columns=Math.min(w,Math.max(1,(int)Math.ceil(edge*(double)w/screenW)));
+            if(plane.getPixelStride()!=4)return;
             java.util.function.Consumer<Bitmap> listener=caption;
             if(listener!=null){
                 int top=h/3;
@@ -158,10 +158,14 @@ final class SlashCapture {
                     }
                 });
             }
-            if(hit.left==0&&hit.right==0)return;
-            Bitmap a=hit.left>0?strip(plane,0,columns,h):null;
-            Bitmap b=hit.right>0?strip(plane,w-columns,columns,h):null;
-            Frame result=new Frame(a,b,hit,screenW,screenH,columns*(float)screenW/w);
+            if(hit.captionOnly)return;
+            int top=Math.max(0,(int)((hit.center-.05f)*h));
+            int bottom=Math.min(h,(int)Math.ceil((hit.center+.05f)*h));
+            ByteBuffer pixels=plane.getBuffer().duplicate();
+            pixels.position(pixels.position()+top*plane.getRowStride());
+            Bitmap row=Bitmap.createBitmap(w,bottom-top,Bitmap.Config.ARGB_8888);
+            row.copyPixelsFromBuffer(crop(pixels,plane.getRowStride(),0,w,bottom-top));
+            Frame result=new Frame(row,hit,top/(float)h,bottom/(float)h);
             ui.post(()->{
                 if(closed||id!=generation||SystemClock.elapsedRealtime()-hit.time>SlashBeat.WAIT)return;
                 frame=result;
@@ -169,13 +173,6 @@ final class SlashCapture {
                 ui.postDelayed(expire,SlashBeat.LIFE);
             });
         }catch(RuntimeException error){fail();}
-    }
-    private static Bitmap strip(Image.Plane plane,int x,int width,int height){
-        if(plane.getPixelStride()!=4)throw new IllegalStateException();
-        ByteBuffer bytes=crop(plane.getBuffer(),plane.getRowStride(),x,width,height);
-        Bitmap slice=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
-        slice.copyPixelsFromBuffer(bytes);
-        return slice;
     }
     static ByteBuffer crop(ByteBuffer input,int rowStride,int x,int width,int height){
         ByteBuffer row=input.duplicate();

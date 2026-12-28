@@ -416,9 +416,10 @@ public final class MainActivity extends Activity {
         Ui.gap(panel,8);
         slashButton=Ui.button(this,"Slash · Đảo màu nền",()->startStereo(true));
         panel.addView(slashButton,-1,-2);
-        hint(panel,"Slash dùng Audio 3D và chia sẻ màn hình. Bass đánh bên nào, vệt chém đảo màu nền ở mép bên đó.");
-        preference(panel,"centerInvert","Lời giữa màn hình","Trong Slash, chữ đảo màu và vệt sáng chạy theo từng từ của điệp khúc. Đặt ★ sau mốc LRC để tự chọn câu.",true);
-        slider(panel,"Độ nhạy Slash","slashSense",50,200,100);
+        hint(panel,"Slash chém ngang theo nhịp riêng, kể cả khi không có bass. Audio 3D điều khiển hai viền.");
+        preference(panel,"centerInvert","Lời giữa màn hình","Mọi câu có mốc thời gian đều hiện trong Slash. Dấu ★ nhấn mạnh câu hát.",true);
+        slider(panel,"Nhịp chém ngang","slashBpm",60,240,140);
+        preference(panel,"embers","Hạt lửa","Tàn lửa bay lên từ đáy màn hình trong Slash.",true);
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
@@ -448,7 +449,7 @@ public final class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle(slash?"Slash · Màn hình và âm thanh":"Audio 3D · Chỉ âm thanh")
             .setMessage(slash?
-                "PawIsland phân tích nhạc stereo và lấy ảnh thu nhỏ toàn màn hình theo nhịp bass. Ảnh có thể chứa thông tin riêng tư. Khi bật lời giữa màn hình, app cũng lấy ảnh lúc câu đặc biệt bắt đầu. Chỉ giữ tạm vùng mép hoặc vùng giữa để đảo màu. Không lưu tệp hay gửi ảnh, âm thanh. Chọn toàn màn hình nếu Android hỏi. Chạm thông báo để dừng.":
+                "PawIsland phân tích nhạc stereo và lấy ảnh thu nhỏ toàn màn hình theo nhịp chém, kể cả khi im lặng. Ảnh có thể chứa thông tin riêng tư. Khi bật lời giữa màn hình, app cũng lấy ảnh mỗi khi đổi câu. Chỉ giữ tạm dải ngang và vùng chữ để đảo màu. Không lưu tệp hay gửi ảnh, âm thanh. Chọn toàn màn hình nếu Android hỏi. Chạm thông báo để dừng.":
                 "PawIsland phân tích hai kênh trái và phải của nhạc đang phát. Android sẽ hỏi quyền chia sẻ. PawIsland không thu hình, không dùng micrô và không lưu âm thanh. Một số trình phát có thể chặn thu âm. Chạm thông báo để dừng.")
             .setPositiveButton("Tiếp tục",(d,which)->{
                 if(StereoService.active)stopStereo();
@@ -648,10 +649,10 @@ public final class MainActivity extends Activity {
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
         boolean surface=key.equals("transparency"),delay=key.equals("foldSeconds");
-        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("edgeWidth")||key.equals("slashSense")||key.startsWith("fx.")||surface?island:placement;
+        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("edgeWidth")||key.equals("slashBpm")||key.startsWith("fx.")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
-        String unit=key.startsWith("dock")?" dp":delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
+        String unit=key.equals("slashBpm")?" BPM":key.startsWith("dock")?" dp":delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
         Ui.gap(panel,10);
         LinearLayout title=Ui.row(this);panel.addView(title);
         Ui.fill(title,Ui.text(this,name,15,Ui.INK,false));
