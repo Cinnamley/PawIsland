@@ -18,7 +18,7 @@ final class Lrc {
         final ArrayList<Integer> chars=new ArrayList<>();
         final ArrayList<Long> starts=new ArrayList<>();
         final ArrayList<Long> stops=new ArrayList<>();
-        boolean explicit;
+        boolean explicit,marked,special;
         long cutoff=-1;
         long end,hideAt;
         Line(long time,String text){this.time=time;this.text=text;}
@@ -71,12 +71,15 @@ final class Lrc {
         for(String row:source.split("\\R")){
             Matcher m=TAG.matcher(row);
             String body=m.replaceAll("").trim();
+            boolean marked=body.startsWith("★");
+            if(marked)body=body.substring(1).trim();
             String lyric=WORD.matcher(body).replaceAll("").trim();
             m.reset();long first=-1;
             while(m.find()){
                 long raw=stamp(m);
                 if(first<0)first=raw;
                 Line line=new Line(Math.max(0,raw+offset),lyric);
+                line.marked=marked;
                 Matcher words=WORD.matcher(body);
                 int removed=0;
                 while(words.find()){
@@ -100,6 +103,17 @@ final class Lrc {
 
     static void prepare(List<Line> lines){
         lines.sort(Comparator.comparingLong(line->line.time));
+        boolean manual=false;
+        for(Line line:lines)manual|=line.marked;
+        Map<String,Long> last=new HashMap<>();
+        long shown=-8000;
+        for(Line line:lines){
+            String key=line.text.trim().toLowerCase(Locale.ROOT);
+            Long previous=last.putIfAbsent(key,line.time);
+            line.special=manual?line.marked:previous!=null&&key.length()>=3&&
+                line.time-previous>=8000&&line.time-shown>=8000;
+            if(line.special)shown=line.time;
+        }
         for(int i=0;i<lines.size();i++){
             Line l=lines.get(i);
             long next=i+1<lines.size()?lines.get(i+1).time:Long.MAX_VALUE/4;

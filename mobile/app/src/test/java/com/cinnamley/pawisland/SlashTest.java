@@ -12,6 +12,13 @@ import static org.junit.Assert.*;
 @Config(sdk=34)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class SlashTest {
+    @Test public void chorusAndManualSelection(){
+        var auto=Lrc.parse("[00:01]Echo\n[00:11]Echo");
+        assertFalse(auto.get(0).special);assertTrue(auto.get(1).special);
+        var manual=Lrc.parse("[00:01]Echo\n[00:11]Echo\n[00:15]★ Shine");
+        assertFalse(manual.get(1).special);assertTrue(manual.get(2).special);
+        assertEquals("Shine",manual.get(2).text);
+    }
     private static StereoBass.Levels sample(long at,float l,float r){
         return new StereoBass.Levels(at,l,r,0,0,0,0);
     }

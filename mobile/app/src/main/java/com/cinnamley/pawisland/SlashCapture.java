@@ -49,16 +49,27 @@ final class SlashCapture {
         windows=context.getSystemService(WindowManager.class);
         thread.start();worker=new Handler(thread.getLooper());
     }
+    private volatile java.util.function.Consumer<Bitmap> caption;
+    void caption(java.util.function.Consumer<Bitmap> listener){
+        caption=listener;
+        if(listener==null||closed)return;
+        int id=generation;
+        worker.post(()->{
+            if(pending==null&&caption==listener)
+                request(id,new SlashBeat.Hit(SystemClock.elapsedRealtime(),0,0,0),1);
+        });
+    }
     Frame tick(long now,int edgeWidth,float sensitivity){
         if(closed)return null;
         SlashBeat.Hit next=beat.poll(StereoService.latest,now,sensitivity);
-        if(next!=null){
+        if(next!=null&&caption==null){
             int ticket=++generation;
             worker.post(()->request(ticket,next,edgeWidth));
         }
         return frame;
     }
     void hide(){
+        caption=null;
         generation++;
         ui.removeCallbacks(expire);
         frame=null;
@@ -133,6 +144,21 @@ final class SlashCapture {
             Image.Plane plane=image.getPlanes()[0];
             int w=image.getWidth(),h=image.getHeight();
             int columns=Math.min(w,Math.max(1,(int)Math.ceil(edge*(double)w/screenW)));
+            java.util.function.Consumer<Bitmap> listener=caption;
+            if(listener!=null){
+                int top=h/3;
+                ByteBuffer pixels=plane.getBuffer().duplicate();
+                pixels.position(pixels.position()+top*plane.getRowStride());
+                Bitmap band=Bitmap.createBitmap(w,h-2*top,Bitmap.Config.ARGB_8888);
+                band.copyPixelsFromBuffer(crop(pixels,plane.getRowStride(),0,w,h-2*top));
+                ui.post(()->{
+                    if(!closed&&id==generation&&caption==listener){
+                        caption=null;
+                        listener.accept(band);
+                    }
+                });
+            }
+            if(hit.left==0&&hit.right==0)return;
             Bitmap a=hit.left>0?strip(plane,0,columns,h):null;
             Bitmap b=hit.right>0?strip(plane,w-columns,columns,h):null;
             Frame result=new Frame(a,b,hit,screenW,screenH,columns*(float)screenW/w);

@@ -14,6 +14,15 @@ public final class IslandService extends Service {
     private OutputSpectrum spectrum;
     private EdgeLights edges;
     private BottomDock bottom;
+    private CenterLyric center;
+    private final Runnable lyricTick=new Runnable(){
+        public void run(){
+            if(center==null)return;
+            boolean live=interactive&&!hidden()&&Build.VERSION.SDK_INT>=29&&StereoService.slash!=null;
+            center.sync(live?island.spotlight():null);
+            handler.postDelayed(this,live?50:400);
+        }
+    };
     static boolean running;
     private static boolean inSettings;
     private static IslandService current;
@@ -58,6 +67,7 @@ public final class IslandService extends Service {
     private void visibility(){
         if(island==null)return;
         if(!interactive||hidden()){
+            if(center!=null)center.sync(null);
             island.onPause();island.setVisibility(View.GONE);
             if(bottom!=null)bottom.close();
             if(edges!=null)edges.close();
@@ -121,6 +131,7 @@ public final class IslandService extends Service {
             else registerReceiver(display,screenEvents);
             registered=true;interactive=getSystemService(PowerManager.class).isInteractive();
             current=this;visibility();
+            center=new CenterLyric(this);handler.post(lyricTick);
             bottom=new BottomDock(this,island);
             edges=new EdgeLights(this);edges.palette(island.primary(),island.secondary());
             spectrum=new OutputSpectrum(this,()->{
@@ -142,6 +153,7 @@ public final class IslandService extends Service {
     };
     @Override public void onConfigurationChanged(android.content.res.Configuration config){
         super.onConfigurationChanged(config);
+        if(center!=null)center.sync(null);
         if(island!=null)island.post(island::placementChanged);
     }
     @Override public void onDestroy() {
@@ -150,6 +162,7 @@ public final class IslandService extends Service {
         if(registered)unregisterReceiver(display);
         if(current==this){current=null;Ambient.endSession();SleepTimer.cancel();}
         if(Build.VERSION.SDK_INT>=29)stopService(new Intent(this,StereoService.class));
+        if(center!=null){center.sync(null);center=null;}
         if(edges!=null)edges.close();
         if(bottom!=null)bottom.close();
         if(spectrum!=null)spectrum.close();

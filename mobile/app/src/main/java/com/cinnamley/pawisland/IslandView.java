@@ -336,6 +336,15 @@ final class IslandView extends FrameLayout {
         dockOwnsCaption=owns;
         post(()->{if(!dead&&!paused&&!open)rebuild();});
     }
+    Lrc.Line spotlight(){
+        if(!dockPlaying()||lyrics.plain||reduced)return null;
+        long pos=current(),t=pos+lyrics.shift;
+        if(pos<0||(duration>0&&pos>=duration))return null;
+        int i=Lrc.indexAt(lyrics.lines,t);
+        if(i<0)return null;
+        Lrc.Line line=lyrics.lines.get(i);
+        return line.special&&Lrc.visible(line,t)&&t-line.time<2600?line:null;
+    }
     private Lrc.Line dockCue(long pos){
         if(pos<0||lyrics.plain||(duration>0&&pos>=duration))return null;
         long time=pos+lyrics.shift;

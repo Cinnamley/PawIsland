@@ -417,6 +417,7 @@ public final class MainActivity extends Activity {
         slashButton=Ui.button(this,"Slash · Đảo màu nền",()->startStereo(true));
         panel.addView(slashButton,-1,-2);
         hint(panel,"Slash dùng Audio 3D và chia sẻ màn hình. Bass đánh bên nào, vệt chém đảo màu nền ở mép bên đó.");
+        preference(panel,"centerInvert","Lời giữa màn hình","Trong Slash, đảo màu nền trong chữ khi điệp khúc lặp lại. Đặt ★ sau mốc LRC để tự chọn câu.",true);
         slider(panel,"Độ nhạy Slash","slashSense",50,200,100);
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
@@ -447,7 +448,7 @@ public final class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle(slash?"Slash · Màn hình và âm thanh":"Audio 3D · Chỉ âm thanh")
             .setMessage(slash?
-                "PawIsland phân tích nhạc stereo và lấy ảnh thu nhỏ toàn màn hình theo nhịp bass. Ảnh có thể chứa thông tin riêng tư. Chỉ phần mép cần để đảo màu được giữ tạm trong bộ nhớ. Không lưu tệp hay gửi ảnh, âm thanh. Chọn toàn màn hình nếu Android hỏi. Chạm thông báo để dừng.":
+                "PawIsland phân tích nhạc stereo và lấy ảnh thu nhỏ toàn màn hình theo nhịp bass. Ảnh có thể chứa thông tin riêng tư. Khi bật lời giữa màn hình, app cũng lấy ảnh lúc câu đặc biệt bắt đầu. Chỉ giữ tạm vùng mép hoặc vùng giữa để đảo màu. Không lưu tệp hay gửi ảnh, âm thanh. Chọn toàn màn hình nếu Android hỏi. Chạm thông báo để dừng.":
                 "PawIsland phân tích hai kênh trái và phải của nhạc đang phát. Android sẽ hỏi quyền chia sẻ. PawIsland không thu hình, không dùng micrô và không lưu âm thanh. Một số trình phát có thể chặn thu âm. Chạm thông báo để dừng.")
             .setPositiveButton("Tiếp tục",(d,which)->{
                 if(StereoService.active)stopStereo();
