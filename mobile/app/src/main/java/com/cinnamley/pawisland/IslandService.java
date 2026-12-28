@@ -131,7 +131,7 @@ public final class IslandService extends Service {
             else registerReceiver(display,screenEvents);
             registered=true;interactive=getSystemService(PowerManager.class).isInteractive();
             current=this;visibility();
-            center=new CenterLyric(this);handler.post(lyricTick);
+            center=new CenterLyric(this,island);handler.post(lyricTick);
             bottom=new BottomDock(this,island);
             edges=new EdgeLights(this);edges.palette(island.primary(),island.secondary());
             spectrum=new OutputSpectrum(this,()->{

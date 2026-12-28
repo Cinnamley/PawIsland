@@ -417,7 +417,7 @@ public final class MainActivity extends Activity {
         slashButton=Ui.button(this,"Slash · Đảo màu nền",()->startStereo(true));
         panel.addView(slashButton,-1,-2);
         hint(panel,"Slash dùng Audio 3D và chia sẻ màn hình. Bass đánh bên nào, vệt chém đảo màu nền ở mép bên đó.");
-        preference(panel,"centerInvert","Lời giữa màn hình","Trong Slash, đảo màu nền trong chữ khi điệp khúc lặp lại. Đặt ★ sau mốc LRC để tự chọn câu.",true);
+        preference(panel,"centerInvert","Lời giữa màn hình","Trong Slash, chữ đảo màu và vệt sáng chạy theo từng từ của điệp khúc. Đặt ★ sau mốc LRC để tự chọn câu.",true);
         slider(panel,"Độ nhạy Slash","slashSense",50,200,100);
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);

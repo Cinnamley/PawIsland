@@ -19,8 +19,8 @@ android {
         }
         pulse {
             initWith debug
-            applicationIdSuffix '.pulse0915'
-            manifestPlaceholders = [appLabel: 'PawIsland Pulse 0.9.15', mediaLabel: 'PawIsland Pulse 0.9.15 · Media']
+            applicationIdSuffix '.pulse0916'
+            manifestPlaceholders = [appLabel: 'PawIsland Pulse 0.9.16', mediaLabel: 'PawIsland Pulse 0.9.16 · Media']
         }
         skins {
             initWith debug
@@ -75,8 +75,16 @@ android.testOptions.unitTests.all {
 androidComponents {
     onVariants(selector().withBuildType('pulse')) { variant ->
         variant.outputs.each { output ->
-            output.versionCode.set(35)
-            output.versionName.set('0.9.15-pulse')
+            output.versionCode.set(36)
+            output.versionName.set('0.9.16-pulse')
         }
     }
 }
+
+def wallScene = tasks.register("buildWallScene", Exec) {
+    inputs.dir("../native")
+    outputs.dir(layout.buildDirectory.dir("generated/wallScene"))
+    commandLine "bash", "../native/build.sh"
+}
+android.sourceSets.main.jniLibs.srcDir(layout.buildDirectory.dir("generated/wallScene"))
+tasks.named("preBuild").configure { dependsOn wallScene }

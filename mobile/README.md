@@ -94,3 +94,11 @@ gh secret set PAW_ANDROID_PASSWORD -R Cinnamley/PawIsland
 ```
 
 Nhập cùng mật khẩu khi được hỏi. Không commit hoặc gửi khóa qua chat. Chạy lại workflow Android mới nhất trên mobile. Khi thiếu keystore, chỉ có artifact thử nghiệm. Giữ tên workflow và bộ đếm run_number tăng dần để versionCode không bị lùi.
+
+## Pulse 0.9.16 · Rust lyric scene
+
+Bật Slash và Lời giữa màn hình để xem từng từ chuyển động theo đồng hồ phát. Câu đánh dấu bằng ★ ngay sau mốc LRC được ưu tiên. Nếu không có dấu, app chọn các câu lặp lại cách nhau ít nhất 8 giây. LRC có mốc từng từ cho kết quả sát giọng hát hơn.
+
+Phần giữa màn hình chuyển cách tính dải sáng và camera từ [wallpaper-cin](https://github.com/Cinnamley/wallpaper-cin/blob/6d6ca6df35dc6708699e1f1d9894bdf726c515e6/index.html) sang Rust. Android dựng mặt chữ một lần và dùng Canvas để vẽ theo dữ liệu Rust trả về qua JNI. Không tải HTML, JavaScript hoặc WebView.
+
+Để build trên Linux x64 hoặc macOS, cài Rust stable, đặt ANDROID_NDK_HOME tới NDK 27.2.12479018 và chạy `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android`. Gradle tự gọi native/build.sh trước khi đóng gói.
