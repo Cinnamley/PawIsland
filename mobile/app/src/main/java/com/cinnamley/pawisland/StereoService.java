@@ -11,6 +11,7 @@ import android.os.*;
 @android.annotation.TargetApi(29)
 public final class StereoService extends Service {
     static volatile StereoBass.Levels latest;
+    static volatile TempoTracker.Pulse tempo;
     static boolean active;
     static SlashCapture slash;
     private void closeSlash(){
@@ -25,7 +26,7 @@ public final class StereoService extends Service {
     };
     private void finishSession(){
         if(stopped)return;
-        synchronized(StereoService.class){stopped=true;latest=null;}
+        synchronized(StereoService.class){stopped=true;latest=null;tempo=null;}
         closeSlash();
         active=false;
         IslandService.syncEffects();
@@ -76,6 +77,7 @@ public final class StereoService extends Service {
             record=new AudioRecord.Builder().setAudioFormat(format).setBufferSizeInBytes(Math.max(min,pcm.length*8))
                 .setAudioPlaybackCaptureConfig(capture).build();
             StereoBass bass=new StereoBass();
+            TempoTracker tracker=new TempoTracker();
             record.startRecording();
             if(record.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING)throw new IllegalStateException();
             while(!stopped){
@@ -87,7 +89,8 @@ public final class StereoService extends Service {
                 }
                 if(stopped)break;
                 StereoBass.Levels frame=bass.sample(pcm,SystemClock.elapsedRealtime());
-                synchronized(StereoService.class){if(!stopped)latest=frame;}
+                TempoTracker.Pulse pulse=tracker.read(pcm,frame.time);
+                synchronized(StereoService.class){if(!stopped){latest=frame;tempo=pulse;}}
             }
         }catch(RuntimeException e){main.post(this::failed);}
         finally{
@@ -100,7 +103,7 @@ public final class StereoService extends Service {
         if(slash!=null)slash.hide();
     }
     @Override public void onDestroy(){
-        synchronized(StereoService.class){stopped=true;latest=null;}
+        synchronized(StereoService.class){stopped=true;latest=null;tempo=null;}
         closeSlash();
         active=false;
         IslandService.syncEffects();

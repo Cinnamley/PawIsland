@@ -58,9 +58,9 @@ final class SlashCapture {
                 request(id,new SlashBeat.Hit(SystemClock.elapsedRealtime(),-1));
         });
     }
-    Frame tick(long now,int bpm){
+    Frame tick(long now,int bpm,boolean auto){
         if(closed)return null;
-        SlashBeat.Hit next=beat.poll(now,bpm);
+        SlashBeat.Hit next=auto?beat.follow(now,bpm,StereoService.tempo):beat.poll(now,bpm);
         if(next!=null){
             int ticket=generation;
             worker.post(()->{if(pending==null||pending.captionOnly)request(ticket,next);});
@@ -170,7 +170,7 @@ final class SlashCapture {
                 if(closed||id!=generation||SystemClock.elapsedRealtime()-hit.time>SlashBeat.WAIT)return;
                 frame=result;
                 ui.removeCallbacks(expire);
-                ui.postDelayed(expire,SlashBeat.LIFE);
+                ui.postDelayed(expire,hit.life);
             });
         }catch(RuntimeException error){fail();}
     }

@@ -21,7 +21,7 @@ final class CenterLyric extends View {
     private SlashCapture source;
     private Bitmap snapshot;
     private int bpm,edge;
-    private boolean showLyrics,fire,trails;
+    private boolean showLyrics,fire,trails,autoTempo;
     private float strength,brightness;
     CenterLyric(Context context,IslandView player){
         super(context);
@@ -37,6 +37,7 @@ final class CenterLyric extends View {
         if(next!=null){
             showLyrics=prefs.getBoolean("centerInvert",true);
             fire=prefs.getBoolean("embers",true);
+            autoTempo=prefs.getBoolean("autoTempo",true);
             bpm=prefs.getInt("slashBpm",140);
             edge=Ui.dp(getContext(),Vfx.edgeWidth(true,prefs.getInt("edgeWidth",Vfx.DEFAULT_EDGE_DP)));
             trails=prefs.getBoolean("trails",true);
@@ -87,7 +88,7 @@ final class CenterLyric extends View {
             c.restoreToCount(save);
         }
         if(fire)embers.draw(c,w,h,now,music.pan);
-        slash.draw(c,source.tick(now,bpm),w,h,now);
+        slash.draw(c,source.tick(now,bpm,autoTempo),w,h,now);
         if(line!=null){
             int stageH=h/3;
             if(scene==null)scene=new WallScene(line,snapshot==null?fallback:snapshot,w,w,stageH);

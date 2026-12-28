@@ -14,7 +14,7 @@ final class SlashPainter {
     void draw(Canvas c,SlashCapture.Frame f,int w,int h,long now){
         if(f==null)return;
         band.set(0,f.top*h,w,f.bottom*h);
-        paint(c,f.pixels,band,w,h,f.hit,(now-f.start)/(float)SlashBeat.LIFE);
+        paint(c,f.pixels,band,w,h,f.hit,(now-f.start)/(float)f.hit.life);
     }
     void paint(Canvas c,Bitmap image,RectF bounds,int w,int h,SlashBeat.Hit hit,float t){
         if(t<0||t>=1)return;

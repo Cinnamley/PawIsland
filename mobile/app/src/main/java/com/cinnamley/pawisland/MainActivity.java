@@ -416,9 +416,10 @@ public final class MainActivity extends Activity {
         Ui.gap(panel,8);
         slashButton=Ui.button(this,"Slash · Đảo màu nền",()->startStereo(true));
         panel.addView(slashButton,-1,-2);
-        hint(panel,"Slash chém ngang theo nhịp riêng, kể cả khi không có bass. Audio 3D điều khiển hai viền.");
+        hint(panel,"Slash chém ngang theo nhịp nhạc stereo. Không cần tiếng bass.");
         preference(panel,"centerInvert","Lời giữa màn hình","Mọi câu có mốc thời gian đều hiện trong Slash. Dấu ★ nhấn mạnh câu hát.",true);
-        slider(panel,"Nhịp chém ngang","slashBpm",60,240,140);
+        preference(panel,"autoTempo","Tự dò BPM","Theo nhịp nhạc từ 60 đến 500 BPM. Dùng nhịp dự phòng khi chưa bắt được nhịp.",true);
+        slider(panel,"BPM thủ công / dự phòng","slashBpm",60,500,140);
         preference(panel,"embers","Hạt lửa","Tàn lửa bay lên từ đáy màn hình trong Slash.",true);
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
@@ -481,7 +482,11 @@ public final class MainActivity extends Activity {
         float gain=island.getInt("strength",100)*island.getInt("glow",100)/10000f;
         int l=f==null?0:Math.round(100*Math.min(1,f.light(now,false)*gain));
         int r=f==null?0:Math.round(100*Math.min(1,f.light(now,true)*gain));
-        update(stereoStatus,(slash?"Slash · ":"")+(l+r==0?"Audio 3D · Chưa có tín hiệu. Trình phát có thể chặn thu âm.":
+        TempoTracker.Pulse beat=StereoService.tempo;
+        boolean auto=island.getBoolean("autoTempo",true),locked=auto&&beat!=null&&beat.fresh(now);
+        String mode=locked?"Tự động":auto?"Dự phòng":"Thủ công";
+        int rate=locked?beat.bpm():island.getInt("slashBpm",140);
+        update(stereoStatus,(slash?"Slash · "+mode+" · "+rate+" BPM\n":"")+(l+r==0?"Audio 3D · Chưa có tín hiệu. Trình phát có thể chặn thu âm.":
             "Glow · Trái "+l+"%  ·  Phải "+r+"%"));
     }
     private void playerLabel(){
