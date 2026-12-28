@@ -430,7 +430,7 @@ final class IslandView extends FrameLayout {
         @Override public void onMetadataChanged(MediaMetadata metadata){requestRead();}
         @Override public void onSessionDestroyed(){requestRead();}
     };
-    private final TrackTransition transition=new TrackTransition();
+    private final TrackTransition trackChange=new TrackTransition();
     private final Runnable retryMedia=this::requestRead;
     private final android.media.session.MediaSessionManager.OnActiveSessionsChangedListener sessionsChanged=list->requestRead();
     private boolean listening;
@@ -503,18 +503,18 @@ final class IslandView extends FrameLayout {
                     long now=SystemClock.elapsedRealtime();
                     boolean same=controller!=null&&mc!=null&&mc.getSessionToken().equals(controller.getSessionToken());
                     removeCallbacks(retryMedia);
-                    if(transition.waitForPair(!key.isEmpty(),id.isEmpty(),state==null,
+                    if(trackChange.waitForPair(!key.isEmpty(),id.isEmpty(),state==null,
                             state==null?PlaybackState.STATE_NONE:state.getState(),now)){
                         postDelayed(retryMedia,160);return;
                     }
                     float incoming=state==null?1:state.getPlaybackSpeed();
                     boolean previouslyUnknown=position<0;
-                    boolean accepted=transition.apply(playback,id,same,pos,stamp,incoming,running,now,reportedLength);
-                    long len=transition.duration();
+                    boolean accepted=trackChange.apply(playback,id,same,pos,stamp,incoming,running,now,reportedLength);
+                    long len=trackChange.duration();
                     if(!accepted){
                         if(running!=playing)return;
                     }else{
-                        position=transition.estimated()?0:pos;rate=incoming;
+                        position=trackChange.estimated()?0:pos;rate=incoming;
                     }
                     if(!id.equals(key)&&mc!=null)postDelayed(retryMedia,150);
                     watch(mc);
@@ -1156,7 +1156,7 @@ final class IslandView extends FrameLayout {
         }
         long pos=displayTime();
         if(trackTime!=null){
-            text(trackTime,(transition.estimated()?"≈":"")+time(pos));
+            text(trackTime,(trackChange.estimated()?"≈":"")+time(pos));
             if(!dragging)progress.setProgress(duration>0&&pos>0?(int)Math.min(1000,pos*1000/duration):0);
         }
         boolean known=pos>=0&&(duration==0||pos<duration);
