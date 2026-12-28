@@ -15,6 +15,8 @@ final class SlashPainter {
         band.set(0,f.top*h,w,f.bottom*h);
         paint(c,f.pixels,band,w,h,f.hit,(now-f.start)/(float)f.hit.life);
     }
+    void coverage(Canvas c){c.drawPath(mask,inkMask);}
+    private final Paint inkMask=new Paint();
     void paint(Canvas c,Bitmap image,RectF bounds,int w,int h,SlashBeat.Hit hit,float t){
         if(t<0||t>=1)return;
         float y=h*hit.center,dy=Math.min(h*.022f,w*.034f);

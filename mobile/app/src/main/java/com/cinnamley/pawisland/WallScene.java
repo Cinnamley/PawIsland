@@ -14,7 +14,7 @@ final class WallScene {
     private final Bitmap mask;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Paint glow=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Bitmap background;
+    private Bitmap background;
     private final RectF bounds=new RectF(),rect=new RectF();
     private final Paint fill=InvertColor.maskFill();
     private final float duration;
@@ -24,11 +24,9 @@ final class WallScene {
     private static ByteBuffer buffer(int count){
         return ByteBuffer.allocateDirect(32*count).order(ByteOrder.nativeOrder());
     }
-    WallScene(Lrc.Line line,Bitmap bg,int screenWidth,int w,int h){
+    WallScene(Lrc.Line line,Bitmap bg,int w,int h){
         System.loadLibrary("wallscene");
-        width=w;height=h;background=bg;
-        float bgHeight=screenWidth*bg.getHeight()/(float)bg.getWidth();
-        bounds.set(0,(h-bgHeight)*.5f,w,(h+bgHeight)*.5f);
+        width=w;height=h;setBackground(bg);
         duration=duration(line);
         TextPaint ink=new TextPaint(Paint.ANTI_ALIAS_FLAG);
         ink.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD));
@@ -75,6 +73,15 @@ final class WallScene {
         }
         output=buffer(boxes.size());
         glow.setStrokeCap(Paint.Cap.ROUND);
+    }
+    void setBackground(Bitmap bg){
+        background=bg;
+        float bh=width*bg.getHeight()/(float)bg.getWidth();
+        bounds.set(0,(height-bh)*.5f,width,(height+bh)*.5f);
+    }
+    void coverage(Canvas c,float elapsed){
+        drawWords(c,elapsed,false);
+        drawWords(c,elapsed,true);
     }
     static long duration(Lrc.Line l){
         return Math.max(1,l.hideAt-l.time);

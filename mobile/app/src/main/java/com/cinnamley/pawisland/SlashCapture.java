@@ -15,16 +15,16 @@ import android.view.WindowManager;
 import android.view.Display;
 import java.nio.ByteBuffer;
 
-/** One virtual display per explicit Slash grant. Attach its surface only for a hit. */
+/** One virtual display per explicit Slash grant. Sample while an inverted element is visible. */
 @android.annotation.TargetApi(29)
 final class SlashCapture {
     static final class Frame {
         final Bitmap pixels;
         final SlashBeat.Hit hit;
         final float top,bottom;
-        final long start=SystemClock.elapsedRealtime();
+        final long start;
         Frame(Bitmap pixels,SlashBeat.Hit hit,float top,float bottom){
-            this.pixels=pixels;this.hit=hit;this.top=top;this.bottom=bottom;
+            this.start=hit.time;this.pixels=pixels;this.hit=hit;this.top=top;this.bottom=bottom;
         }
     }
     private final WindowManager windows;
@@ -33,7 +33,11 @@ final class SlashCapture {
     private final Handler worker,ui=new Handler(Looper.getMainLooper());
     private final Runnable failure;
     private final SlashBeat beat=new SlashBeat();
-    private final Runnable expire=()->frame=null;
+    private SlashBeat.Hit active;
+    private volatile LiveInvert wanted;
+    private final LiveInvert.Samples samples=new LiveInvert.Samples();
+    private LiveInvert previous;
+    private volatile boolean streaming;
     private volatile int generation;
     private volatile boolean closed;
     private Frame frame;
@@ -48,29 +52,43 @@ final class SlashCapture {
         windows=context.getSystemService(WindowManager.class);
         thread.start();worker=new Handler(thread.getLooper());
     }
-    private volatile java.util.function.Consumer<Bitmap> caption;
-    void caption(java.util.function.Consumer<Bitmap> listener){
-        caption=listener;
-        if(listener==null||closed)return;
-        int id=generation;
-        worker.post(()->{
-            if(pending==null&&caption==listener)
-                request(id,new SlashBeat.Hit(SystemClock.elapsedRealtime(),-1));
-        });
+    private java.util.function.Consumer<Bitmap> caption;
+    private Lrc.Line line;
+    void caption(Lrc.Line cue,java.util.function.Consumer<Bitmap> listener){
+        line=cue;caption=listener;
     }
     Frame tick(long now,int bpm,boolean auto){
         if(closed)return null;
         SlashBeat.Hit next=auto?beat.follow(now,bpm,StereoService.tempo):beat.poll(now,bpm);
-        if(next!=null){
-            int ticket=generation;
-            worker.post(()->{if(pending==null||pending.captionOnly)request(ticket,next);});
-        }
+        if(next!=null){active=next;frame=null;}
+        if(active!=null&&now-active.time>=active.life){active=null;frame=null;}
         return frame;
+    }
+    boolean needsSample(long now){
+        LiveInvert old=wanted;
+        if(line==null&&active==null){
+            if(old!=null){
+                wanted=null;
+                worker.removeCallbacks(idle);
+                worker.postDelayed(idle,180);
+            }
+            return false;
+        }
+        return old==null||LiveInvert.due(now,old.time,old.line!=line||old.hit!=active);
+    }
+    private final Runnable idle=()->{if(wanted==null)detach();};
+    void sample(int width,int height,byte[] mask,long now){
+        if(closed)return;
+        wanted=new LiveInvert(width,height,mask,now,line,active);
+        if(!streaming){
+            int id=generation;
+            worker.post(()->attach(id));
+        }
     }
     void hide(){
         caption=null;
         generation++;
-        ui.removeCallbacks(expire);
+        wanted=null;active=null;line=null;
         frame=null;
         if(!closed)worker.post(this::detach);
     }
@@ -89,12 +107,10 @@ final class SlashCapture {
     private VirtualDisplay display;
     private ImageReader reader;
     private int screenW,screenH,ticket;
-    private SlashBeat.Hit pending;
-    private final Runnable timeout=this::detach;
-    private void request(int id,SlashBeat.Hit hit){
-        if(closed||id!=generation||SystemClock.elapsedRealtime()-hit.time>SlashBeat.WAIT)return;
+    private LiveInvert processed;
+    private void attach(int id){
+        if(closed||id!=generation||wanted==null||streaming)return;
         try{
-            if(pending!=null){pending=hit;return;}
             DisplayMetrics metrics=new DisplayMetrics();
             windows.getDefaultDisplay().getRealMetrics(metrics);
             int w=metrics.widthPixels,h=metrics.heightPixels;
@@ -106,7 +122,7 @@ final class SlashCapture {
             if(reader==null||w!=screenW||h!=screenH){
                 if(reader!=null)reader.close();
                 screenW=w;screenH=h;
-                float scale=Math.min(1f,960f/Math.max(w,h));
+                float scale=Math.min(1f,640f/Math.max(w,h));
                 int cw=Math.max(1,Math.round(w*scale)),ch=Math.max(1,Math.round(h*scale));
                 int dpi=Math.max(1,Math.round(metrics.densityDpi*scale));
                 reader=ImageReader.newInstance(cw,ch,PixelFormat.RGBA_8888,3);
@@ -119,16 +135,17 @@ final class SlashCapture {
             }
             // Discard any buffer queued while the previous surface was detaching.
             try(Image old=reader.acquireLatestImage()){}
-            pending=hit;ticket=id;
+            ticket=id;
             display.setSurface(reader.getSurface());
-            worker.postDelayed(timeout,SlashBeat.WAIT);
+            streaming=true;
         }catch(RuntimeException error){fail();}
     }
     private void detach(){
-        worker.removeCallbacks(timeout);
-        if(pending==null)return;
-        pending=null;
+        previous=null;processed=null;
+        if(!streaming)return;
+        streaming=false;
         try{display.setSurface(null);}catch(RuntimeException error){fail();}
+        if(wanted!=null&&!closed)attach(generation);
     }
     private void fail(){
         if(!closed)ui.post(()->{if(!closed)failure.run();});
@@ -136,41 +153,30 @@ final class SlashCapture {
     private void receive(ImageReader source){
         if(closed||reader!=source)return;
         try(Image image=source.acquireLatestImage()){
-            if(image==null||pending==null)return;
-            SlashBeat.Hit hit=pending;
+            LiveInvert map=wanted;
             int id=ticket;
-            detach();
-            if(id!=generation||SystemClock.elapsedRealtime()-hit.time>SlashBeat.WAIT)return;
+            if(image==null||!streaming||map==null||map==processed||id!=generation)return;
+            long now=SystemClock.elapsedRealtime();
+            if(now-map.time>LiveInvert.MAX_AGE)return;
             Image.Plane plane=image.getPlanes()[0];
-            int w=image.getWidth(),h=image.getHeight();
             if(plane.getPixelStride()!=4)return;
-            java.util.function.Consumer<Bitmap> listener=caption;
-            if(listener!=null){
-                int top=h/3;
-                ByteBuffer pixels=plane.getBuffer().duplicate();
-                pixels.position(pixels.position()+top*plane.getRowStride());
-                Bitmap band=Bitmap.createBitmap(w,h-2*top,Bitmap.Config.ARGB_8888);
-                band.copyPixelsFromBuffer(crop(pixels,plane.getRowStride(),0,w,h-2*top));
-                ui.post(()->{
-                    if(!closed&&id==generation&&caption==listener){
-                        caption=null;
-                        listener.accept(band);
-                    }
-                });
+            int w=image.getWidth(),h=image.getHeight(),stride=plane.getRowStride();
+            ByteBuffer data=plane.getBuffer();
+            LiveInvert prior=previous!=null&&map.time-previous.time<=120?previous:null;
+            processed=map;previous=map;
+            Bitmap band=map.line==null?null:samples.band(data,stride,w,h,h/3,h-h/3,map,prior);
+            Frame stroke=null;
+            if(map.hit!=null&&now-map.hit.time<map.hit.life){
+                int top=Math.max(0,(int)((map.hit.center-.05f)*h));
+                int bottom=Math.min(h,(int)Math.ceil((map.hit.center+.05f)*h));
+                Bitmap row=samples.band(data,stride,w,h,top,bottom,map,prior);
+                stroke=new Frame(row,map.hit,top/(float)h,bottom/(float)h);
             }
-            if(hit.captionOnly)return;
-            int top=Math.max(0,(int)((hit.center-.05f)*h));
-            int bottom=Math.min(h,(int)Math.ceil((hit.center+.05f)*h));
-            ByteBuffer pixels=plane.getBuffer().duplicate();
-            pixels.position(pixels.position()+top*plane.getRowStride());
-            Bitmap row=Bitmap.createBitmap(w,bottom-top,Bitmap.Config.ARGB_8888);
-            row.copyPixelsFromBuffer(crop(pixels,plane.getRowStride(),0,w,bottom-top));
-            Frame result=new Frame(row,hit,top/(float)h,bottom/(float)h);
+            Frame next=stroke;
             ui.post(()->{
-                if(closed||id!=generation||SystemClock.elapsedRealtime()-hit.time>SlashBeat.WAIT)return;
-                frame=result;
-                ui.removeCallbacks(expire);
-                ui.postDelayed(expire,hit.life);
+                if(closed||id!=generation||SystemClock.elapsedRealtime()-map.time>LiveInvert.MAX_AGE)return;
+                if(band!=null&&line==map.line&&caption!=null)caption.accept(band);
+                if(next!=null&&map.hit==active)frame=next;
             });
         }catch(RuntimeException error){fail();}
     }

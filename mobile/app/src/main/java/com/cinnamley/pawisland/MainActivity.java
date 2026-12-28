@@ -450,7 +450,7 @@ public final class MainActivity extends Activity {
         }
         new AlertDialog.Builder(this).setTitle(slash?"Slash · Màn hình và âm thanh":"Audio 3D · Chỉ âm thanh")
             .setMessage(slash?
-                "PawIsland phân tích nhạc stereo và lấy ảnh thu nhỏ toàn màn hình theo nhịp chém, kể cả khi im lặng. Ảnh có thể chứa thông tin riêng tư. Khi bật lời giữa màn hình, app cũng lấy ảnh mỗi khi đổi câu. Chỉ giữ tạm dải ngang và vùng chữ để đảo màu. Không lưu tệp hay gửi ảnh, âm thanh. Chọn toàn màn hình nếu Android hỏi. Chạm thông báo để dừng.":
+                "PawIsland phân tích nhạc stereo và cập nhật ảnh thu nhỏ toàn màn hình khi đang hiện chữ hoặc vệt chém, kể cả khi im lặng. Ảnh có thể chứa thông tin riêng tư. Chỉ giữ tạm dải ngang và vùng chữ để đảo màu. Không lưu tệp hay gửi ảnh, âm thanh. Chọn toàn màn hình nếu Android hỏi. Chạm thông báo để dừng.":
                 "PawIsland phân tích hai kênh trái và phải của nhạc đang phát. Android sẽ hỏi quyền chia sẻ. PawIsland không thu hình, không dùng micrô và không lưu âm thanh. Một số trình phát có thể chặn thu âm. Chạm thông báo để dừng.")
             .setPositiveButton("Tiếp tục",(d,which)->{
                 if(StereoService.active)stopStereo();

@@ -6,7 +6,7 @@
 
 Bật đảo rồi vào **Hiệu ứng → Hai cạnh màn hình → Slash · Đảo màu nền** trên Android 10 trở lên. Chọn toàn màn hình. Chuyển sang ứng dụng khác để xem. Slash tự dò 60–500 BPM từ âm thanh stereo. Khi chưa xác định được nhịp hoặc mất tín hiệu, app dùng nhịp dự phòng (mặc định 140 BPM). Tắt Tự dò BPM để chỉnh tay. Các đoạn đảo phách hoặc chia nhỏ nhịp có thể cho kết quả gấp đôi hoặc bằng nửa nhịp thực. Audio 3D vẫn điều khiển ánh sáng hai bên. Có thể tắt hạt lửa và lời giữa màn hình riêng.
 
-Slash nhận ảnh thu nhỏ màn hình theo nhịp chém và khi đổi lời. Ứng dụng giữ tạm vùng cần đảo màu trong RAM, không ghi tệp hoặc truyền hình ảnh qua mạng. Chạm thông báo để dừng phiên. Chọn Audio 3D nếu chỉ cần âm thanh.
+Slash lấy mẫu nền thu nhỏ khoảng 20 lần mỗi giây khi chữ hoặc vệt chém đang hiện và lấy thêm mẫu khi đổi câu hoặc nhịp. Màu phía sau nét bị che được nội suy từ hai phía nên chi tiết nhỏ có thể bị mờ khi cuộn nhanh. Ứng dụng giữ tạm vùng cần đảo màu trong RAM, không ghi tệp hoặc truyền hình ảnh qua mạng. Chạm thông báo để dừng phiên. Chọn Audio 3D nếu chỉ cần âm thanh.
 
 ## Cài bản thử song song
 
@@ -93,7 +93,7 @@ gh secret set PAW_ANDROID_PASSWORD -R Cinnamley/PawIsland
 
 Nhập cùng mật khẩu khi được hỏi. Không commit hoặc gửi khóa qua chat. Chạy lại workflow Android mới nhất trên mobile. Khi thiếu keystore, chỉ có artifact thử nghiệm. Giữ tên workflow và bộ đếm run_number tăng dần để versionCode không bị lùi.
 
-## Pulse 0.9.19 · Rust lyric scene
+## Pulse 0.9.20 · Rust lyric scene
 
 Bật Slash và Lời giữa màn hình để xem từng từ chuyển động theo đồng hồ phát. Mọi câu đồng bộ đều có chuyển động. Đặt ★ ngay sau mốc LRC để nhấn mạnh câu hát. Khi không có dấu, các câu lặp cách nhau ít nhất 8 giây được tự động nhấn mạnh. LRC có mốc từng từ cho kết quả sát giọng hát hơn.
 

@@ -22,6 +22,29 @@ final class CenterLyric extends View {
     private SlashCapture source;
     private Bitmap snapshot;
     private long requested;
+    private Bitmap coverage;
+    private Canvas coverageCanvas;
+    private java.nio.ByteBuffer scratch;
+    private void sample(int w,int h,long now,boolean letters,float elapsed,boolean stroke){
+        if(!source.needsSample(now))return;
+        int mw=160,mh=Math.max(8,Math.round(mw*h/(float)w));
+        if(coverage==null||coverage.getHeight()!=mh){
+            coverage=Bitmap.createBitmap(mw,mh,Bitmap.Config.ALPHA_8);
+            coverageCanvas=new Canvas(coverage);
+            scratch=java.nio.ByteBuffer.allocate(coverage.getByteCount());
+        }
+        coverage.eraseColor(Color.TRANSPARENT);
+        int save=coverageCanvas.save();
+        coverageCanvas.scale(mw/(float)w,mh/(float)h);
+        if(stroke)slash.coverage(coverageCanvas);
+        if(letters){
+            coverageCanvas.translate(0,(h-h/3)*.5f);
+            scene.coverage(coverageCanvas,elapsed);
+        }
+        coverageCanvas.restoreToCount(save);
+        scratch.clear();coverage.copyPixelsToBuffer(scratch);
+        source.sample(mw,mh,scratch.array().clone(),now);
+    }
     private int bpm,edge;
     private boolean showLyrics,fire,trails,autoTempo;
     private float strength,brightness;
@@ -69,9 +92,12 @@ final class CenterLyric extends View {
     private void cue(Lrc.Line next){
         if(line==next)return;
         line=next;scene=null;snapshot=null;requested=SystemClock.elapsedRealtime();
-        source.caption(null);
-        if(next!=null)source.caption(bitmap->{
-            if(next==line&&source!=null){snapshot=bitmap;scene=null;invalidate();}
+        source.caption(next,next==null?null:bitmap->{
+            if(next==line&&source!=null){
+                snapshot=bitmap;
+                if(scene!=null)scene.setBackground(bitmap);
+                invalidate();
+            }
         });
     }
     @Override protected void onDraw(Canvas c){
@@ -91,15 +117,19 @@ final class CenterLyric extends View {
             c.restoreToCount(save);
         }
         if(fire)embers.draw(c,w,h,now,music.pan);
-        slash.draw(c,source.tick(now,bpm,autoTempo),w,h,now);
-        if(line!=null&&(snapshot!=null||now-requested>=160)){
+        SlashCapture.Frame stroke=source.tick(now,bpm,autoTempo);
+        slash.draw(c,stroke,w,h,now);
+        boolean letters=line!=null&&(snapshot!=null||now-requested>=160);
+        float elapsed=letters?player.lyricClock()-line.time:0;
+        if(letters){
             int stageH=h/3;
-            if(scene==null)scene=new WallScene(line,snapshot==null?fallback:snapshot,w,w,stageH);
+            if(scene==null)scene=new WallScene(line,snapshot==null?fallback:snapshot,w,stageH);
             int save=c.save();
             c.translate(0,(h-stageH)*.5f);
-            scene.draw(c,player.lyricClock()-line.time,music.peak());
+            scene.draw(c,elapsed,music.peak());
             c.restoreToCount(save);
         }
+        sample(w,h,now,letters,elapsed,stroke!=null);
         dock.drawEmbedded(c,w,h,getRootWindowInsets());
         postInvalidateOnAnimation();
     }
