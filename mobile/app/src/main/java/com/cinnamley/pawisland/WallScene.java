@@ -14,23 +14,21 @@ final class WallScene {
     private final Bitmap mask;
     private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Paint glow=new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final BitmapShader negative;
-    private final Matrix uv=new Matrix();
-    private final RectF rect=new RectF();
-    private final ColorMatrixColorFilter inverse=new ColorMatrixColorFilter(new float[]{
-        -1,0,0,0,255, 0,-1,0,0,255, 0,0,-1,0,255, 0,0,0,1,0});
-    private final float scale,duration,bgWidth,bgHeight;
+    private final Bitmap background;
+    private final RectF bounds=new RectF(),rect=new RectF();
+    private final Paint fill=InvertColor.maskFill();
+    private final float duration;
     private final int width,height,accent,style;
     private final boolean chorus;
-    private final Matrix local=new Matrix(),back=new Matrix();
+    private final Matrix local=new Matrix();
     private static ByteBuffer buffer(int count){
         return ByteBuffer.allocateDirect(32*count).order(ByteOrder.nativeOrder());
     }
     WallScene(Lrc.Line line,Bitmap bg,int screenWidth,int w,int h){
         System.loadLibrary("wallscene");
-        width=w;height=h;scale=screenWidth/(float)bg.getWidth();
-        bgWidth=bg.getWidth()*scale;bgHeight=bg.getHeight()*scale;
-        negative=new BitmapShader(bg,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP);
+        width=w;height=h;background=bg;
+        float bgHeight=screenWidth*bg.getHeight()/(float)bg.getWidth();
+        bounds.set(0,(h-bgHeight)*.5f,w,(h+bgHeight)*.5f);
         duration=duration(line);
         TextPaint ink=new TextPaint(Paint.ANTI_ALIAS_FLAG);
         ink.setTypeface(Typeface.create("sans-serif-black",Typeface.BOLD));
@@ -83,6 +81,15 @@ final class WallScene {
     }
     void draw(Canvas c,float elapsed,float bass){
         frame(input,output,boxes.size(),elapsed,duration,bass);
+        drawWords(c,elapsed,false);
+        // Build one glyph-only layer. Sample the background once in screen space,
+        // after restoring the per-word camera transforms.
+        int layer=c.saveLayer(0,0,width,height,null);
+        drawWords(c,elapsed,true);
+        c.drawBitmap(background,null,bounds,fill);
+        c.restoreToCount(layer);
+    }
+    private void drawWords(Canvas c,float elapsed,boolean maskPass){
         float baseX=(width-mask.getWidth())*.5f,baseY=(height-mask.getHeight())*.5f;
         for(int i=0;i<boxes.size();i++){
             Rect box=boxes.get(i);
@@ -92,33 +99,28 @@ final class WallScene {
             float z=output.getFloat(p+24),x=baseX+box.exactCenterX()+output.getFloat(p),
                 y=baseY+box.exactCenterY()+output.getFloat(p+4);
             int save=c.save();
-            float active=output.getFloat(p+16),bounce=output.getFloat(p+20);
+            float bounce=output.getFloat(p+20);
             local.setTranslate(-box.exactCenterX(),-box.exactCenterY());
             local.postScale(z,z);
             local.postRotate(style==1?6.55f:style==2?(float)Math.sin(i+elapsed*.002)*2.6f:0);
             local.postTranslate(x,y);
             c.concat(local);
             rect.set(box);
-            paint.setShader(null);paint.setColorFilter(null);paint.setColor(Color.BLACK);
+            if(maskPass){
+                paint.setColor(Color.WHITE);
+                paint.setAlpha(Math.round(255*Math.min(1f,alpha)));
+                c.drawBitmap(mask,box,rect,paint);
+                c.restoreToCount(save);
+                continue;
+            }
+            paint.setColor(Color.BLACK);
             paint.setAlpha((int)(190*alpha));
             float shadow=box.height()*.036f;
             rect.offset(0,shadow);c.drawBitmap(mask,box,rect,paint);rect.set(box);
-            // Undo the word's local camera motion so the background stays screen-aligned.
-            uv.setScale(scale,scale);
-            uv.postTranslate((width-bgWidth)*.5f,(height-bgHeight)*.5f);
-            local.invert(back);uv.postConcat(back);
             if(chorus||style==0){
                 paint.setColor(accent);paint.setAlpha((int)(alpha*(45+95*bounce)));
                 rect.offset(-shadow*1.4f,shadow*1.5f);
                 c.drawBitmap(mask,box,rect,paint);rect.set(box);
-            }
-            negative.setLocalMatrix(uv);
-            paint.setColor(Color.WHITE);paint.setShader(negative);paint.setColorFilter(inverse);
-            paint.setAlpha((int)(255*alpha));c.drawBitmap(mask,box,rect,paint);
-            if(active>.02f){
-                paint.setShader(null);paint.setColorFilter(null);paint.setColor(accent);
-                paint.setAlpha((int)(active*alpha*90));
-                c.drawBitmap(mask,box,rect,paint);
             }
             if(bounce>.04f){
                 glow.setColor(accent);glow.setAlpha((int)(alpha*bounce*255));

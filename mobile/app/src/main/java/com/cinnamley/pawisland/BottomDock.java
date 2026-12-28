@@ -18,6 +18,7 @@ final class BottomDock extends View {
     private final WaterSurface water=new WaterSurface();
     private final Vfx style=new Vfx();
     private final Rect visibleFrame=new Rect();
+    private boolean embedded;
     private boolean attached,lyrics,waves,optics,auto,hidden,stereo;
     private float gain,brightness;
     private int scoreOffset;
@@ -35,6 +36,11 @@ final class BottomDock extends View {
         setOnApplyWindowInsetsListener((v,insets)->{updateHidden(insets);return insets;});
     }
     private int dp(float v){return Math.round(v*d);}
+    void embed(boolean value){
+        if(embedded==value)return;
+        close();
+        embedded=value;
+    }
     void sync(boolean visible){
         style.read(prefs);
         lyrics=prefs.getBoolean("bottomLyrics",true);
@@ -56,6 +62,10 @@ final class BottomDock extends View {
         // the overlay size on every navigation bar visibility animation.
         int reserve=lyrics&&style.dockMode==DockPlacement.READABLE?dp(88):0;
         int height=dp(lyrics?104+style.lift:28)+reserve;
+        if(embedded){
+            attached=true;
+            return;
+        }
         float alpha=placement.getBoolean("edgeLight",false)?.51f:.78f;
         if(!attached){
             if(SystemClock.elapsedRealtime()<retry)return;
@@ -100,8 +110,21 @@ final class BottomDock extends View {
     void close(){
         if(!attached)return;
         attached=false;island.dockCaption(false);
-        try{wm.removeViewImmediate(this);}catch(IllegalArgumentException ignored){}
+        if(!embedded)try{wm.removeViewImmediate(this);}catch(IllegalArgumentException ignored){}
         water.field.clear();
+    }
+    void drawEmbedded(Canvas c,int width,int height,WindowInsets insets){
+        if(!embedded||!attached)return;
+        int bottom=DockPlacement.previewBottom(style.dockMode,height,DockPlacement.navigation(insets,false));
+        int reserve=lyrics&&style.dockMode==DockPlacement.READABLE?dp(88):0;
+        int h=dp(lyrics?104+style.lift:28)+reserve;
+        if(getWidth()!=width||getHeight()!=h)layout(0,0,width,h);
+        updateHidden(insets);
+        int save=c.save();
+        c.translate(0,bottom-h);
+        c.clipRect(0,0,width,h);
+        onDraw(c);
+        c.restoreToCount(save);
     }
     @Override protected void onDraw(Canvas c){
         if(!attached||hidden||!island.dockPlaying()||getWidth()==0)return;
@@ -112,6 +135,7 @@ final class BottomDock extends View {
             c.restore();
         }
         if(waves)drawWater(c,now);
+        if(embedded)return;
         if(waves&&water.field.energy>0)postInvalidateOnAnimation();
         else if(waves)postInvalidateDelayed(32);
         else postInvalidateDelayed(48);

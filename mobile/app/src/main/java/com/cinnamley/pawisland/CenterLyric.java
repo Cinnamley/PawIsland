@@ -6,8 +6,9 @@ import android.graphics.*;
 import android.os.SystemClock;
 import android.view.*;
 
-/** One touch-through surface for the whole Slash scene. The dock stays independent. */
+/** One touch-through surface for the whole Slash scene. The dock shares this window to avoid stacking opacity. */
 final class CenterLyric extends View {
+    private final BottomDock dock;
     private final WindowManager windows;
     private final SharedPreferences prefs;
     private final IslandView player;
@@ -20,14 +21,15 @@ final class CenterLyric extends View {
     private Lrc.Line line;
     private SlashCapture source;
     private Bitmap snapshot;
+    private long requested;
     private int bpm,edge;
     private boolean showLyrics,fire,trails,autoTempo;
     private float strength,brightness;
-    CenterLyric(Context context,IslandView player){
+    CenterLyric(Context context,IslandView player,BottomDock dock){
         super(context);
         windows=context.getSystemService(WindowManager.class);
         prefs=context.getSharedPreferences("island",0);
-        this.player=player;
+        this.player=player;this.dock=dock;
         fallback.eraseColor(Color.BLACK);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
@@ -49,6 +51,7 @@ final class CenterLyric extends View {
         if(source==next)return;
         if(source!=null){
             source.hide();
+            dock.embed(false);
             try{windows.removeViewImmediate(this);}catch(IllegalArgumentException ignored){}
         }
         source=null;line=null;snapshot=null;scene=null;
@@ -58,14 +61,14 @@ final class CenterLyric extends View {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE|
             WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,PixelFormat.TRANSLUCENT);
         OverlayWindow.fit(lp,true);lp.gravity=Gravity.CENTER;
-        // With the .51 dock, combined opacity is .7942.
-        lp.alpha=.58f;
-        try{windows.addView(this,lp);source=next;invalidate();}
-        catch(RuntimeException ignored){next.hide();}
+        lp.alpha=InvertColor.OPACITY;
+        dock.embed(true);
+        try{windows.addView(this,lp);source=next;dock.sync(true);invalidate();}
+        catch(RuntimeException ignored){dock.embed(false);next.hide();}
     }
     private void cue(Lrc.Line next){
         if(line==next)return;
-        line=next;scene=null;snapshot=null;
+        line=next;scene=null;snapshot=null;requested=SystemClock.elapsedRealtime();
         source.caption(null);
         if(next!=null)source.caption(bitmap->{
             if(next==line&&source!=null){snapshot=bitmap;scene=null;invalidate();}
@@ -89,7 +92,7 @@ final class CenterLyric extends View {
         }
         if(fire)embers.draw(c,w,h,now,music.pan);
         slash.draw(c,source.tick(now,bpm,autoTempo),w,h,now);
-        if(line!=null){
+        if(line!=null&&(snapshot!=null||now-requested>=160)){
             int stageH=h/3;
             if(scene==null)scene=new WallScene(line,snapshot==null?fallback:snapshot,w,w,stageH);
             int save=c.save();
@@ -97,6 +100,7 @@ final class CenterLyric extends View {
             scene.draw(c,player.lyricClock()-line.time,music.peak());
             c.restoreToCount(save);
         }
+        dock.drawEmbedded(c,w,h,getRootWindowInsets());
         postInvalidateOnAnimation();
     }
 }

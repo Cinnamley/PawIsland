@@ -93,7 +93,7 @@ gh secret set PAW_ANDROID_PASSWORD -R Cinnamley/PawIsland
 
 Nhập cùng mật khẩu khi được hỏi. Không commit hoặc gửi khóa qua chat. Chạy lại workflow Android mới nhất trên mobile. Khi thiếu keystore, chỉ có artifact thử nghiệm. Giữ tên workflow và bộ đếm run_number tăng dần để versionCode không bị lùi.
 
-## Pulse 0.9.18 · Rust lyric scene
+## Pulse 0.9.19 · Rust lyric scene
 
 Bật Slash và Lời giữa màn hình để xem từng từ chuyển động theo đồng hồ phát. Mọi câu đồng bộ đều có chuyển động. Đặt ★ ngay sau mốc LRC để nhấn mạnh câu hát. Khi không có dấu, các câu lặp cách nhau ít nhất 8 giây được tự động nhấn mạnh. LRC có mốc từng từ cho kết quả sát giọng hát hơn.
 

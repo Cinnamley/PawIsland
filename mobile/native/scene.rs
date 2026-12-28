@@ -42,7 +42,7 @@ fn render(input:&[f32],out:&mut [f32],t:f32,duration:f32,bass:f32) {
         let scale=zoom*(0.96+0.04*pop+(0.14+hero*0.065)*bounce+0.035*active-0.18*exit);
         let x=(s[2]-focus_x)*(zoom-1.)+fly;
         let y=offset+(s[3]-focus_y)*(zoom-1.)+s[5]*(0.18*(1.-pop)-0.08*bounce-0.24*leave);
-        let opacity=enter*gate*(1.-exit)*(0.48+0.37*pop+0.15*active);
+        let opacity=enter*gate*(1.-exit);
         let start=i as f32/n as f32;
         let sweep=unit((head-start)*n as f32);
         let tail=unit((head-start-0.26)*n as f32);

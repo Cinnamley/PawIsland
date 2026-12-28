@@ -53,14 +53,42 @@ public class SlashTest {
             painter.paint(c,src,bounds,w,h,hit,.42f);
             int changed=0;
             for(int y=0;y<h;y++)for(int x=0;x<w;x++){
-                if(out.getPixel(x,y)==0xffdfbf9f)changed++;
+                if(Color.alpha(out.getPixel(x,y))>0)changed++;
             }
             assertTrue(changed>100&&changed<w*h/8);
             assertEquals(0,out.getPixel(w/2,h-1));
-            assertEquals(0xffdfbf9f,out.getPixel(w/2,Math.round(h*hit.center)));
+            assertInverted(bg,out.getPixel(w/2,Math.round(h*hit.center)));
             out.eraseColor(Color.TRANSPARENT);
             painter.paint(c,src,bounds,w,h,hit,1);
             assertEquals(0,out.getPixel(w/2,Math.round(h*hit.center)));
+        }
+    }
+
+    private static void assertInverted(int bg,int pixel){
+        assertEquals(255,Color.alpha(pixel));
+        for(int shift:new int[]{0,8,16}){
+            int original=(bg>>shift)&255;
+            float actual=.79f*((pixel>>shift)&255)+.21f*original;
+            float target=Math.max(.21f*original,Math.min(255-original,.79f*255+.21f*original));
+            assertEquals(target,actual,1.5f);
+        }
+    }
+    @Test public void glyphAndStrokeAgreeAfterWindowCompositing(){
+        for(int bg:new int[]{Color.BLACK,Color.WHITE,0xff4080bf,0xffdd2255}){
+            Bitmap src=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888);
+            src.eraseColor(bg);
+            Bitmap out=Bitmap.createBitmap(100,100,Bitmap.Config.ARGB_8888);
+            Canvas c=new Canvas(out);
+            int layer=c.saveLayer(0,0,100,100,null);
+            c.drawRect(20,10,80,90,new Paint());
+            c.drawBitmap(src,0,0,InvertColor.maskFill());
+            c.restoreToCount(layer);
+            int glyph=out.getPixel(50,50);
+            assertInverted(bg,glyph);
+            assertEquals(0,out.getPixel(1,1));
+            out.eraseColor(Color.TRANSPARENT);
+            new SlashPainter().paint(c,src,new RectF(0,0,100,100),100,100,new SlashBeat.Hit(0,0),.42f);
+            assertEquals(glyph,out.getPixel(50,17));
         }
     }
 }

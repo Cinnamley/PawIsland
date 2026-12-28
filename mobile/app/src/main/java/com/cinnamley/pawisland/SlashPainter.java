@@ -8,8 +8,7 @@ final class SlashPainter {
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
     private final Paint rim=new Paint(Paint.ANTI_ALIAS_FLAG);
     SlashPainter(){
-        ink.setColorFilter(new ColorMatrixColorFilter(new float[]{
-            -1,0,0,0,255,0,-1,0,0,255,0,0,-1,0,255,0,0,0,1,0}));
+        ink.setColorFilter(InvertColor.FILTER);
     }
     void draw(Canvas c,SlashCapture.Frame f,int w,int h,long now){
         if(f==null)return;
