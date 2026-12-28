@@ -89,6 +89,7 @@ final class IslandView extends FrameLayout {
     private long albumColors;
     private float leftLight,rightLight,pan;
     private boolean stereoLive;
+    long emberPalette(){return albumColors;}
     int primary(){return scene.first();}
     int secondary(){return scene.second();}
     private final Halo halo=new Halo();
@@ -496,7 +497,7 @@ final class IslandView extends FrameLayout {
                 if(cover==null&&meta!=null)cover=meta.getBitmap(MediaMetadata.METADATA_KEY_ART);
                 if(cover==null&&meta!=null)cover=meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
                 final Bitmap bitmap=cover;
-                long colors=Vfx.enabled(settings,Vfx.ALBUM)?album.extract(cover):0;
+                long colors=(Vfx.enabled(settings,Vfx.ALBUM)||settings.getBoolean("embers",true))?album.extract(cover):0;
                 String time=android.text.format.DateFormat.format("HH:mm",System.currentTimeMillis()).toString();
                 post(()->{
                     if(dead||paused||getVisibility()!=VISIBLE)return;

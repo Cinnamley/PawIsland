@@ -14,6 +14,7 @@ final class VfxDemo extends View {
     private boolean showWords,showWater;
     private final DockScore score=new DockScore();
     private final VfxPainter rim=new VfxPainter();
+    private final PerimeterGlow perimeter=new PerimeterGlow();
     private final EdgeRenderer[] sides={new EdgeRenderer(),new EdgeRenderer()};
     private boolean expanded;
     private final Point screen=new Point();
@@ -114,6 +115,8 @@ final class VfxDemo extends View {
         float left=mode!=0?input.left*sensitivity:sampleL;
         float rightLow=mode!=0?input.right*sensitivity:sampleR;
         int strip=Ui.dp(getContext(),Vfx.edgeWidth(stereo,edge));
+        perimeter.draw(c,w,h,strip,now,a,b,lightL*.58f,lightR*.58f,balance,
+            mode==0?.65f*(float)Math.cos(t*.0023):input.elevation,mode==0?.4f:input.spread);
         for(int i=0;i<2;i++){
             boolean right=i==1;
             float bass=right?lightR:lightL;

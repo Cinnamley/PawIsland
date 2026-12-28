@@ -4,13 +4,15 @@ import android.content.*;
 import android.graphics.*;
 import android.os.*;
 import android.view.*;
+import android.widget.FrameLayout;
 
-/** Ordinary stereo and Bass use two strips. Slash draws both edges in its own overlay. */
+/** One touch-through overlay for the full perimeter. Slash owns its own surface. */
 final class EdgeLights {
     private final Context context;
     private final WindowManager wm;
     private final SharedPreferences settings,placement;
     private final Strip[] strips=new Strip[2];
+    private Border border;
     private long retry;
     private final Vfx config=new Vfx();
     private int primary,secondary;
@@ -52,25 +54,25 @@ final class EdgeLights {
             settings.getInt("edgeWidth",Vfx.DEFAULT_EDGE_DP)));
 
         try{
+            if(border==null){
+                border=new Border(context);
+                WindowManager.LayoutParams lp=new WindowManager.LayoutParams(-1,-1,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,PixelFormat.TRANSLUCENT);
+                OverlayWindow.fit(lp,true);
+                lp.gravity=Gravity.TOP|Gravity.LEFT;
+                lp.alpha=opacity;
+                for(int i=0;i<2;i++){
+                    strips[i]=new Strip(context,i==1,this);
+                    border.addView(strips[i],new FrameLayout.LayoutParams(width,-1,i==0?Gravity.LEFT:Gravity.RIGHT));
+                }
+                wm.addView(border,lp);
+            }
             for(int i=0;i<2;i++){
-                if(strips[i]==null){
-                    Strip strip=new Strip(context,i==1,this);
-                    WindowManager.LayoutParams lp=new WindowManager.LayoutParams(width,-1,
-                        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                        WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED|WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE,PixelFormat.TRANSLUCENT);
-                    OverlayWindow.fit(lp,true);
-                    lp.gravity=Gravity.TOP|(i==0?Gravity.LEFT:Gravity.RIGHT);
-                    lp.alpha=opacity;
-                    wm.addView(strip,lp);
-                    strips[i]=strip;
-                }else{
-                    WindowManager.LayoutParams lp=(WindowManager.LayoutParams)strips[i].getLayoutParams();
-                    if(lp.width!=width||lp.alpha!=opacity){
-                        lp.alpha=opacity;
-                        lp.width=width;
-                        wm.updateViewLayout(strips[i],lp);
-                    }
+                if(strips[i].getLayoutParams().width!=width){
+                    strips[i].getLayoutParams().width=width;
+                    strips[i].requestLayout();
                 }
                 strips[i].colors(primary,secondary);
                 strips[i].trails=settings.getBoolean("trails",true);
@@ -79,6 +81,7 @@ final class EdgeLights {
                 // Restart the draw loop when fresh FFT data follows a short gap.
                 strips[i].postInvalidateOnAnimation();
             }
+            border.postInvalidateOnAnimation();
         }catch(RuntimeException error){
             close();retry=SystemClock.uptimeMillis()+15000;
         }
@@ -86,9 +89,27 @@ final class EdgeLights {
     void close(){
 
         chargeStart=-2000;audio=false;
-        for(int i=0;i<2;i++)if(strips[i]!=null){
-            try{wm.removeView(strips[i]);}catch(IllegalArgumentException ignored){}
-            strips[i]=null;
+        if(border!=null){
+            try{wm.removeView(border);}catch(IllegalArgumentException ignored){}
+            border=null;
+            strips[0]=strips[1]=null;
+        }
+    }
+    private final class Border extends FrameLayout {
+        private final PerimeterGlow perimeter=new PerimeterGlow();
+        Border(Context context){
+            super(context);
+            setWillNotDraw(false);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        }
+        @Override protected void onDraw(Canvas c){
+            if(!audio||strips[0]==null)return;
+            long now=SystemClock.elapsedRealtime();
+            MusicInput input=MusicInput.read(now);
+            float gain=strips[0].gain*strips[0].brightness;
+            perimeter.draw(c,getWidth(),getHeight(),strips[0].getWidth(),now,primary,secondary,
+                input.lightL*gain,input.lightR*gain,input.pan,input.elevation,input.spread);
+            postInvalidateOnAnimation();
         }
     }
     static final class Strip extends View {

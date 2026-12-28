@@ -8,6 +8,7 @@ final class MusicInput {
     private StereoBass.Levels pair;
     private Rhythm.Frame mono;
     private long stamp=-1;
+    float elevation,spread;
     float left,right,pan,waterPan,lightL,lightR;
     boolean stereo;
     static MusicInput read(long now){
@@ -25,6 +26,8 @@ final class MusicInput {
         out.pan=out.stereo?s.pan():0;
         out.lightL=out.stereo?s.light(now,false):level;
         out.lightR=out.stereo?s.light(now,true):level;
+        out.elevation=out.stereo?s.elevation():level>0?1:0;
+        out.spread=out.stereo?s.spread:0;
         return out;
     }
     float peak(){return Math.max(left,right);}

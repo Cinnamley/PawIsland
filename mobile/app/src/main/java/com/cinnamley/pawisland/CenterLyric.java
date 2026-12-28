@@ -12,6 +12,7 @@ final class CenterLyric extends View {
     private final WindowManager windows;
     private final SharedPreferences prefs;
     private final IslandView player;
+    private final PerimeterGlow perimeter=new PerimeterGlow();
     private final EdgeRenderer[] sides={new EdgeRenderer(),new EdgeRenderer()};
     private final Vfx vfx=new Vfx();
     private final SlashPainter slash=new SlashPainter();
@@ -118,6 +119,9 @@ final class CenterLyric extends View {
         float high=levels==null?0:Math.max(levels.band(now,false,2),levels.band(now,true,2));
         float drop=detect?drops.update(now,low,mid,high):0;
         cue(showLyrics?player.spotlight():null);
+        float gain=strength*brightness*(1+.65f*drop+.16f*high);
+        perimeter.draw(c,w,h,edge,now,player.primary(),player.secondary(),music.lightL*gain,
+            music.lightR*gain,music.pan,music.elevation,music.spread);
         for(int i=0;i<2;i++){
             int save=c.save();
             if(i==1)c.translate(w-edge,0);
@@ -128,6 +132,7 @@ final class CenterLyric extends View {
             c.restoreToCount(save);
         }
         SlashCapture.Frame stroke=source.tick(now,bpm,autoTempo,music.pan,v2);
+        if(fire)embers.palette(player.emberPalette(),player.primary(),player.secondary(),now);
         if(fire)embers.draw(c,w,h,now,music.pan,source.current(),drop);
         slash.draw(c,stroke,w,h,now);
         boolean letters=line!=null&&(snapshot!=null||now-requested>=160);

@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
             row.addView(styles[i]=button,new LinearLayout.LayoutParams(0,dp(48),1));
         }
         Ui.gap(panel,6);
-        hint(panel,"Chạm màn hình mẫu để phóng to hoặc thu nhỏ. Audio 3D dùng âm thanh stereo.");
+        hint(panel,"Chạm màn hình mẫu để phóng to hoặc thu nhỏ. Viền sáng theo stereo, âm cao ở trên, bass ở dưới.");
         updateStyle();
     }
     private void layersPanel(LinearLayout root){
@@ -400,7 +400,7 @@ public final class MainActivity extends Activity {
             preview.styleChanged();
         });
         audioStatus=hint(panel,"");
-        panel=group(root,"Hai cạnh màn hình");
+        panel=group(root,"Viền bốn cạnh");
         edge=option(panel,"Hiệu ứng màn hình","Chọn Bass hoặc Audio 3D để bật.",placement.getBoolean("edgeLight",false));
         edge.setOnCheckedChangeListener((v,on)->{
             placement.edit().putBoolean("edgeLight",on).apply();
@@ -420,7 +420,7 @@ public final class MainActivity extends Activity {
         preference(panel,"centerInvert","Lời giữa màn hình","Mọi câu có mốc thời gian đều hiện trong Slash. Dấu ★ nhấn mạnh câu hát.",true);
         preference(panel,"autoTempo","Tự dò BPM","Theo nhịp nhạc từ 60 đến 500 BPM. Dùng nhịp dự phòng khi chưa bắt được nhịp.",true);
         slider(panel,"BPM thủ công / dự phòng","slashBpm",60,500,140);
-        preference(panel,"embers","Hạt lửa","Tàn lửa bay lên từ đáy màn hình trong Slash.",true);
+        preference(panel,"embers","Hạt lửa","Lửa trong Slash đổi màu theo bìa bài hát. Nếu thiếu bìa, lửa dùng màu giao diện.",true);
         preference(panel,"slashV2","Slash V2","Xen kẽ vệt ngang và chéo, đổi hướng theo stereo.",true);
         preference(panel,"stage3D","Chữ 3D","Camera xoay và tiến gần từ đang hát.",true);
         preference(panel,"stageExit","Tàn lửa cuối câu","Chữ mờ dần nguyên nét. Hạt sáng bay ra khi hết câu hoặc Slash đi ngang lúc drop.",true);
@@ -429,7 +429,7 @@ public final class MainActivity extends Activity {
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
-        preference(panel,"trails","Vệt sáng theo bass","Dọc hai cạnh và quanh camera.",true);
+        preference(panel,"trails","Vệt sáng theo bass","Dọc hai cạnh bên và quanh camera.",true);
         slider(panel,"Độ rộng mép Audio 3D","edgeWidth",Vfx.BASS_DP,Vfx.MAX_EDGE_DP,Vfx.DEFAULT_EDGE_DP);
         layersPanel(root);
         panel=group(root,"Chuyển động");

@@ -6,11 +6,16 @@ final class StereoBass {
     private final Channel left=new Channel(), right=new Channel();
     static final class Levels {
         final long time;
+        final float spread;
         final float left,right,midL,midR,highL,highR,waterL,waterR;
         Levels(long t,float l,float r,float ml,float mr,float hl,float hr){
             this(t,l,r,ml,mr,hl,hr,l,r);
         }
         Levels(long t,float l,float r,float ml,float mr,float hl,float hr,float wl,float wr){
+            this(t,l,r,ml,mr,hl,hr,wl,wr,0);
+        }
+        Levels(long t,float l,float r,float ml,float mr,float hl,float hr,float wl,float wr,float spread){
+            this.spread=spread;
             waterL=wl;waterR=wr;
             time=t;left=l;right=r;midL=ml;midR=mr;highL=hl;highR=hr;
         }
@@ -21,6 +26,10 @@ final class StereoBass {
         float water(long now,boolean right){return (right?waterR:waterL)*fade(now);}
         float waterPan(){
             return waterL+waterR<.035f?0:(waterR-waterL)/(waterL+waterR);
+        }
+        float elevation(){
+            float low=left+right,high=highL+highR;
+            return (low-high)/(low+high+.6f*(midL+midR)+.035f);
         }
         float pan(){
             float a=left+.8f*midL+.55f*highL,b=right+.8f*midR+.55f*highR;
@@ -38,8 +47,18 @@ final class StereoBass {
             return Math.min(1,(180-(now-time))/100f);
         }
     }
+    // Side energy as a fraction of total mid/side energy.
+    static float width(short[] pcm){
+        double side=0,total=0;
+        for(int i=0;i+1<pcm.length;i+=2){
+            double l=pcm[i],r=pcm[i+1];
+            side+=(l-r)*(l-r);
+            total+=l*l+r*r;
+        }
+        return total==0?0:(float)(side/(2*total));
+    }
     Levels sample(short[] pcm,long now){
-        return new Levels(now,left.read(pcm,0),right.read(pcm,1),left.mid,right.mid,left.high,right.high,left.water,right.water);
+        return new Levels(now,left.read(pcm,0),right.read(pcm,1),left.mid,right.mid,left.high,right.high,left.water,right.water,width(pcm));
     }
     // Two low-pass sections dedicated to the water. Keep low bass independent from the full stereo mix.
     private static final class LowPass {
