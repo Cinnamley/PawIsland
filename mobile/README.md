@@ -2,6 +2,14 @@
 
 Ứng dụng Android 8.0 trở lên vẽ đảo nổi và bản xem trước bằng Canvas. Gradle đóng gói hai bộ 15 lớp từ `src/shark.json` và `src/layered.json`. Vào **Giao diện → Skin nhân vật** để chọn **Cá mập** (mặc định) hoặc **Bông**. Ứng dụng lưu lựa chọn trên máy. Bản **PawIsland Skins** cài song song với Wave. Tắt đảo cũ và cấp quyền riêng cho bản mới.
 
+## Pulse 0.9.14 · Slash
+
+Bật đảo rồi vào **Hiệu ứng → Hai cạnh màn hình → Slash · Đảo màu nền** trên Android 10 trở lên. Xác nhận chia sẻ màn hình và âm thanh, chọn toàn màn hình nếu được hỏi. Chuyển sang ứng dụng khác và phát nhạc cho phép thu âm thanh đầu ra. Khi bass tăng đột ngột, mép trái hoặc phải xuất hiện vệt chém theo kênh tương ứng. Chỉnh **Độ nhạy Slash** và **Độ rộng mép Audio 3D** để đổi ngưỡng và độ dài vệt.
+
+Slash lấy ảnh thu nhỏ toàn màn hình theo nhịp, chỉ giữ tạm dải ảnh ở mép cần vẽ và áp dụng bộ lọc âm bản trong vệt chém. Vệt dùng ảnh tại thời điểm kích hoạt và hòa với nền qua lớp phủ xuyên chạm. Nội dung được bảo vệ có thể hiện màu đen trong ảnh nguồn. Khi xoay máy, ẩn đảo hoặc dừng phiên, ảnh chờ được bỏ. Không ghi ảnh hoặc âm thanh ra tệp và không truyền chúng qua mạng.
+
+Chạm thông báo hoặc **Dừng Slash** để kết thúc. Nút **Audio 3D** mở phiên chỉ phân tích âm thanh. Chuyển chế độ cần cấp quyền lại. Các preset không tự bật Slash.
+
 ## Cài bản thử song song
 
 Cài **PawIsland Wave** (`com.cinnamley.pawisland.wave`) cạnh PawIsland hoặc PawIsland Preview. Tắt đảo cũ trước khi bật đảo mới để tránh hai lớp điều khiển. Cấp quyền lại cho Wave và chọn đúng **PawIsland Wave · Media**. Cấu hình, thư viện và quyền của từng bản độc lập.

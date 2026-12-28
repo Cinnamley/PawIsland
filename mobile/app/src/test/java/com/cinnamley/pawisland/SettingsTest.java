@@ -74,6 +74,8 @@ public class SettingsTest {
             assertSame(before,renderers.get(phone));
             assertNull(find(root,"Thông báo ứng dụng"));
             assertNotNull(find(root,"Audio 3D"));
+            assertNotNull(find(root,"Slash · Đảo màu nền"));
+            assertNull(StereoService.slash);
             assertNull(find(root,"Glitch 2"));
             assertNull(find(root,"Pixel Shatter"));
             tap(root,"Thiết bị");tap(root,"Xem thử thông báo");capture(root,"device");

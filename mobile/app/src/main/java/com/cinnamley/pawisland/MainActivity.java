@@ -31,8 +31,8 @@ public final class MainActivity extends Activity {
     private SharedPreferences placement,island;
     private Switch spectrum,edge;
     private boolean openingStereo;
-    private TextView stereoStatus,stereoButton;
-    private static final int STEREO_AUDIO=23,STEREO_GRANT=24;
+    private TextView stereoStatus,stereoButton,slashButton;
+    private static final int STEREO_AUDIO=23,STEREO_GRANT=24,SLASH_AUDIO=25,SLASH_GRANT=26;
     private Media media;
     private String importKey="";
     private boolean resumed;
@@ -412,8 +412,12 @@ public final class MainActivity extends Activity {
             stopStereo();if(edge.isChecked())spectrum.setChecked(true);else edge.setChecked(true);
         }));
         Ui.gap(modes,6);
-        Ui.fill(modes,stereoButton=Ui.button(this,"Audio 3D",this::startStereo));
+        Ui.fill(modes,stereoButton=Ui.button(this,"Audio 3D",()->startStereo(false)));
         Ui.gap(panel,8);
+        slashButton=Ui.button(this,"Slash · Đảo màu nền",()->startStereo(true));
+        panel.addView(slashButton,-1,-2);
+        hint(panel,"Slash dùng Audio 3D và chia sẻ màn hình. Bass đánh bên nào, vệt chém đảo màu nền ở mép bên đó.");
+        slider(panel,"Độ nhạy Slash","slashSense",50,200,100);
         stereoStatus=hint(panel,"");
         slider(panel,"Độ nhạy nhịp bass","waterGain",50,300,160);
         slider(panel,"Cường độ glow","glow",0,150,100);
@@ -428,9 +432,9 @@ public final class MainActivity extends Activity {
         StereoService.status="";
         stopService(new Intent(this,StereoService.class));
     }
-    private void startStereo(){
+    private void startStereo(boolean slash){
         if(Build.VERSION.SDK_INT<29){toast("Audio 3D cần Android 10 trở lên.");return;}
-        if(StereoService.active){
+        if(StereoService.active&&slash==(StereoService.slash!=null)){
             stopStereo();edge.setChecked(false);showStereo();return;
         }
         if(island.getBoolean("reduced",false)||!android.animation.ValueAnimator.areAnimatorsEnabled()){
@@ -439,34 +443,44 @@ public final class MainActivity extends Activity {
         if(island.getInt("glow",100)==0){toast("Tăng cường độ hiệu ứng trước.");return;}
         if(!IslandService.running){toast("Bật đảo trước khi dùng Audio 3D.");return;}
         if(!hasAudio()){
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},STEREO_AUDIO);return;
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},slash?SLASH_AUDIO:STEREO_AUDIO);return;
         }
-        new AlertDialog.Builder(this).setTitle("Audio 3D · Chỉ âm thanh")
-            .setMessage("PawIsland phân tích hai kênh trái và phải của nhạc đang phát. Android sẽ hỏi quyền chia sẻ. PawIsland không thu hình, không dùng micrô và không lưu âm thanh. Một số trình phát có thể chặn thu âm. Chạm thông báo để dừng.")
-            .setPositiveButton("Tiếp tục",(d,which)->requestPlayback()).setNegativeButton("Hủy",null).show();
+        new AlertDialog.Builder(this).setTitle(slash?"Slash · Màn hình và âm thanh":"Audio 3D · Chỉ âm thanh")
+            .setMessage(slash?
+                "PawIsland phân tích nhạc stereo và lấy ảnh thu nhỏ toàn màn hình theo nhịp bass. Ảnh có thể chứa thông tin riêng tư. Chỉ phần mép cần để đảo màu được giữ tạm trong bộ nhớ. Không lưu tệp hay gửi ảnh, âm thanh. Chọn toàn màn hình nếu Android hỏi. Chạm thông báo để dừng.":
+                "PawIsland phân tích hai kênh trái và phải của nhạc đang phát. Android sẽ hỏi quyền chia sẻ. PawIsland không thu hình, không dùng micrô và không lưu âm thanh. Một số trình phát có thể chặn thu âm. Chạm thông báo để dừng.")
+            .setPositiveButton("Tiếp tục",(d,which)->{
+                if(StereoService.active)stopStereo();
+                requestPlayback(slash);
+            }).setNegativeButton("Hủy",null).show();
     }
-    private void requestPlayback(){
+    private void requestPlayback(boolean slash){
         try{
-            startActivityForResult(getSystemService(android.media.projection.MediaProjectionManager.class)
-                .createScreenCaptureIntent(),STEREO_GRANT);
+            android.media.projection.MediaProjectionManager manager=
+                getSystemService(android.media.projection.MediaProjectionManager.class);
+            Intent request=slash&&Build.VERSION.SDK_INT>=34?
+                manager.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()):
+                manager.createScreenCaptureIntent();
+            startActivityForResult(request,slash?SLASH_GRANT:STEREO_GRANT);
         }catch(RuntimeException e){toast("Máy không hỗ trợ thu âm thanh phát lại.");}
     }
     private void showStereo(){
         if(Build.VERSION.SDK_INT<29){update(stereoStatus,"Audio 3D cần Android 10 trở lên.");return;}
+        boolean slash=StereoService.slash!=null;
+        update(slashButton,slash?"Dừng Slash":"Slash · Đảo màu nền");
+        update(stereoButton,StereoService.active&&!slash?"Dừng Audio 3D":"Audio 3D");
         if(!StereoService.active){
-            update(stereoButton,"Audio 3D");
             update(stereoStatus,StereoService.status.isEmpty()?
                 (edge.isChecked()&&spectrum.isChecked()?"Bass · ":"")+"Audio 3D chỉ lấy âm thanh trái và phải.":StereoService.status);
             return;
         }
-        update(stereoButton,"Dừng Audio 3D");
         StereoBass.Levels f=StereoService.latest;
         long now=SystemClock.elapsedRealtime();
         float gain=island.getInt("strength",100)*island.getInt("glow",100)/10000f;
         int l=f==null?0:Math.round(100*Math.min(1,f.light(now,false)*gain));
         int r=f==null?0:Math.round(100*Math.min(1,f.light(now,true)*gain));
-        update(stereoStatus,l+r==0?"Audio 3D · Chưa có tín hiệu. Trình phát có thể chặn thu âm.":
-            "Glow · Trái "+l+"%  ·  Phải "+r+"%");
+        update(stereoStatus,(slash?"Slash · ":"")+(l+r==0?"Audio 3D · Chưa có tín hiệu. Trình phát có thể chặn thu âm.":
+            "Glow · Trái "+l+"%  ·  Phải "+r+"%"));
     }
     private void playerLabel(){
         String pkg=media.preferred();
@@ -633,7 +647,7 @@ public final class MainActivity extends Activity {
     }
     private SeekBar slider(LinearLayout panel,String name,String key,int min,int max,int fallback){
         boolean surface=key.equals("transparency"),delay=key.equals("foldSeconds");
-        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("edgeWidth")||key.startsWith("fx.")||surface?island:placement;
+        SharedPreferences prefs=key.startsWith("dock")||key.equals("waterGain")||key.equals("glow")||key.equals("edgeWidth")||key.equals("slashSense")||key.startsWith("fx.")||surface?island:placement;
         int value=prefs.getInt(key,fallback);
         boolean calibration=key.startsWith("lens");
         String unit=key.startsWith("dock")?" dp":delay?" giây":key.equals("cameraGap")||key.equals("edgeWidth")||calibration?" dp":"%";
@@ -709,7 +723,8 @@ public final class MainActivity extends Activity {
         showStereo();
         boolean stereo=Build.VERSION.SDK_INT>=29&&StereoService.active;
         modeState(bassButton,edge.isChecked()&&spectrum.isChecked()&&!stereo);
-        modeState(stereoButton,stereo);
+        modeState(stereoButton,stereo&&StereoService.slash==null);
+        modeState(slashButton,stereo&&StereoService.slash!=null);
         if(!hasAudio())spectrum.setChecked(false);
         for(String key:options.keySet())options.get(key).setChecked(island.getBoolean(key,!key.equals("reduced")));
         markChoice("theme",island.getInt("theme",3));markChoice("filter",island.getInt("filter",1));
@@ -755,7 +770,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results) {
         super.onRequestPermissionsResult(code,permissions,results);
-        if(code==STEREO_AUDIO && hasAudio())startStereo();
+        if((code==STEREO_AUDIO||code==SLASH_AUDIO)&&hasAudio())startStereo(code==SLASH_AUDIO);
         if(code==AUDIO && hasAudio())spectrum.setChecked(true);
         if (code == NOTIFICATIONS && !isFinishing()) startIsland();
     }
@@ -770,12 +785,13 @@ public final class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int code,int result,Intent data) {
         super.onActivityResult(code,result,data);
-        if(code==STEREO_GRANT){
+        if(code==STEREO_GRANT||code==SLASH_GRANT){
             if(result==RESULT_OK&&data!=null&&IslandService.running&&Build.VERSION.SDK_INT>=29){
                 try{
-                    startForegroundService(new Intent(this,StereoService.class).putExtra("grant",data));
+                    startForegroundService(new Intent(this,StereoService.class).putExtra("grant",data)
+                        .putExtra("slash",code==SLASH_GRANT));
                     openingStereo=true;edge.setChecked(true);openingStereo=false;
-                    toast("Phát nhạc để xem Audio 3D.");
+                    toast(code==SLASH_GRANT?"Mở ứng dụng khác và phát nhạc để xem Slash.":"Phát nhạc để xem Audio 3D.");
                 }catch(RuntimeException e){toast("Không bật được Audio 3D.");}
             }
             return;
