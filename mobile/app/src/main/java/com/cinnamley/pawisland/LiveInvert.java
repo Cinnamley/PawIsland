@@ -18,23 +18,44 @@ final class LiveInvert {
     static boolean due(long now,long last,boolean changed){
         return changed||now-last>=INTERVAL;
     }
-    // Only the composited screen is available. Interpolate across covered runs
-    // using clear pixels on both sides, never the previous negative itself.
+    private static int mix(int a,int b,int weight){
+        int rb=(((a&0xff00ff)*(256-weight)+(b&0xff00ff)*weight)>>>8)&0xff00ff;
+        int g=(((a&0xff00)*(256-weight)+(b&0xff00)*weight)>>>8)&0xff00;
+        return 0xff000000|rb|g;
+    }
     static void repair(int[] pixels,int w,int h,byte[] covered){
-        for(int x=0;x<w;x++){
-            int y=0;
-            while(y<h){
-                if(covered[y*w+x]==0){y++;continue;}
-                int start=y;
-                while(y<h&&covered[y*w+x]!=0)y++;
-                if(start==0&&y==h)continue;
-                int a=pixels[(start==0?y:start-1)*w+x];
-                int b=y==h?a:pixels[y*w+x];
-                for(int k=start;k<y;k++){
-                    int f=(k-start+1)*256/(y-start+1);
-                    int rb=(((a&0xff00ff)*(256-f)+(b&0xff00ff)*f)>>>8)&0xff00ff;
-                    int g=(((a&0xff00)*(256-f)+(b&0xff00)*f)>>>8)&0xff00;
-                    pixels[k*w+x]=0xff000000|rb|g;
+        repair(pixels,w,h,covered,new short[w*h]);
+    }
+    // Blend vertical and horizontal estimates. Prefer the shorter gap, so
+    // long vertical stems no longer stretch a distant background into stripes.
+    private static void repair(int[] pixels,int w,int h,byte[] covered,short[] spans){
+        for(int axis=0;axis<2;axis++){
+            int count=axis==0?w:h,length=axis==0?h:w,step=axis==0?w:1;
+            for(int i=0;i<count;i++){
+                int base=axis==0?i:i*w;
+                int k=0;
+                while(k<length){
+                    if(covered[base+k*step]==0){k++;continue;}
+                    int start=k;
+                    while(k<length&&covered[base+k*step]!=0)k++;
+                    if(start==0&&k==length){
+                        if(axis==0)for(int j=0;j<length;j++)spans[base+j*step]=0;
+                        continue;
+                    }
+                    int a=pixels[base+(start==0?k:start-1)*step];
+                    int b=k==length?a:pixels[base+k*step];
+                    int span=k-start+1;
+                    for(int j=start;j<k;j++){
+                        int pos=base+j*step;
+                        int color=mix(a,b,(j-start+1)*256/span);
+                        if(axis==0){
+                            pixels[pos]=color;spans[pos]=(short)span;
+                        }else{
+                            int v=spans[pos];
+                            int weight=v==0?256:Math.round(256f*v*v/(v*v+span*span));
+                            pixels[pos]=mix(pixels[pos],color,weight);
+                        }
+                    }
                 }
             }
         }
@@ -43,11 +64,12 @@ final class LiveInvert {
     /** Worker-owned scratch arrays. Publish only the requested cropped bitmap. */
     static final class Samples {
         private int[] pixels=new int[0];
+        private short[] spans=new short[0];
         private byte[] blocked=new byte[0];
         Bitmap band(ByteBuffer rgba,int stride,int w,int h,int top,int bottom,LiveInvert map,LiveInvert previous){
             int lo=Math.max(0,top-h/20),hi=Math.min(h,bottom+h/20);
             int size=(hi-lo)*w;
-            if(pixels.length<size){pixels=new int[size];blocked=new byte[size];}
+            if(pixels.length<size){pixels=new int[size];blocked=new byte[size];spans=new short[size];}
             java.util.Arrays.fill(blocked,0,size,(byte)0);
             int offset=rgba.position();
             rgba=rgba.duplicate().order(java.nio.ByteOrder.BIG_ENDIAN);
@@ -64,7 +86,7 @@ final class LiveInvert {
                     for(int k=Math.max(0,x-pad);k<=Math.min(w-1,x+pad);k++)blocked[base+k]=1;
                 }
             }
-            repair(pixels,w,hi-lo,blocked);
+            repair(pixels,w,hi-lo,blocked,spans);
             Bitmap out=Bitmap.createBitmap(pixels,(top-lo)*w,w,w,bottom-top,Bitmap.Config.ARGB_8888);
             java.util.Arrays.fill(pixels,0,size,0);
             return out;

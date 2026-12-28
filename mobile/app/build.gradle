@@ -19,8 +19,8 @@ android {
         }
         pulse {
             initWith debug
-            applicationIdSuffix '.pulse0100'
-            manifestPlaceholders = [appLabel: 'PawIsland Pulse 0.10.0', mediaLabel: 'PawIsland Pulse 0.10.0 · Media']
+            applicationIdSuffix '.pulse0101'
+            manifestPlaceholders = [appLabel: 'PawIsland Pulse 0.10.1', mediaLabel: 'PawIsland Pulse 0.10.1 · Media']
         }
         skins {
             initWith debug
@@ -75,8 +75,8 @@ android.testOptions.unitTests.all {
 androidComponents {
     onVariants(selector().withBuildType('pulse')) { variant ->
         variant.outputs.each { output ->
-            output.versionCode.set(41)
-            output.versionName.set('0.10.0-pulse')
+            output.versionCode.set(42)
+            output.versionName.set('0.10.1-pulse')
         }
     }
 }

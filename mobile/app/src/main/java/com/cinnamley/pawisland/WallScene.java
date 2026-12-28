@@ -23,10 +23,7 @@ final class WallScene {
     private final Matrix local=new Matrix(),perspective=new Matrix();
     private final Camera camera=new Camera();
     private boolean depth,exitFx;
-    private float drop,cut;
-    private int splitDir;
-    private final Rect shard=new Rect();
-    private final RectF target=new RectF();
+    private float drop,sparkPulse;
     private static ByteBuffer buffer(int count){
         return ByteBuffer.allocateDirect(32*count).order(ByteOrder.nativeOrder());
     }
@@ -62,9 +59,9 @@ final class WallScene {
             while(start<stop&&boxes.size()<4096){
                 while(k+1<count&&line.chars.get(k+1)<=start)k++;
                 int end=k+1<count?Math.min(stop,line.chars.get(k+1)):stop;
-                float a=layout.getPrimaryHorizontal(start);
+                float a=boundary(layout,line.text,row,start);
                 float b=end==stop?(layout.getParagraphDirection(row)>0?layout.getLineRight(row):layout.getLineLeft(row)):
-                    layout.getPrimaryHorizontal(end);
+                    boundary(layout,line.text,row,end);
                 Rect box=new Rect(Math.max(0,Math.round(Math.min(a,b))),layout.getLineTop(row),
                     Math.min(mw,Math.round(Math.max(a,b))),layout.getLineBottom(row));
                 if(!box.isEmpty()){
@@ -80,10 +77,19 @@ final class WallScene {
         output=buffer(boxes.size()*2);
         glow.setStrokeCap(Paint.Cap.ROUND);
     }
+    // Place word boundaries in the space between glyphs, away from italic overhangs.
+    static float boundary(Layout layout,String text,int row,int at){
+        float x=layout.getPrimaryHorizontal(at);
+        int first=at,last=at;
+        while(first>layout.getLineStart(row)&&Character.isWhitespace(text.charAt(first-1)))first--;
+        while(last<layout.getLineEnd(row)&&Character.isWhitespace(text.charAt(last)))last++;
+        if(first==last||first==layout.getLineStart(row)||last==layout.getLineEnd(row))return x;
+        return (layout.getPrimaryHorizontal(first)+layout.getPrimaryHorizontal(last))*.5f;
+    }
     void setBackground(Bitmap bg){
         background=bg;
         float bh=width*bg.getHeight()/(float)bg.getWidth();
-        bounds.set(0,(height-bh)*.5f,width,(height+bh)*.5f);
+        bounds.set(0,Math.min(0,(height-bh)*.5f),width,Math.max(height,(height+bh)*.5f));
     }
     void coverage(Canvas c,float elapsed){
         drawWords(c,elapsed,false);
@@ -94,12 +100,11 @@ final class WallScene {
     }
     void draw(Canvas c,float elapsed,float bass,boolean depth,boolean exitFx,float drop,SlashBeat.Hit hit,long now){
         this.depth=depth;this.exitFx=exitFx;this.drop=drop;
-        cut=0;splitDir=1;
+        sparkPulse=0;
         if(exitFx&&hit!=null&&Math.abs(hit.center-.5f)<.125f&&
             (elapsed>duration-460||drop>.2f)){
             float phase=Math.min(1,(now-hit.time)/(float)hit.life);
-            cut=(float)Math.sin(Math.PI*phase);
-            splitDir=hit.reverse?-1:1;
+            sparkPulse=(float)Math.sin(Math.PI*phase);
         }
         frame(input,output,boxes.size(),elapsed,duration,bass);
         drawWords(c,elapsed,false);
@@ -144,25 +149,13 @@ final class WallScene {
             if(maskPass){
                 paint.setColor(Color.WHITE);
                 paint.setAlpha(Math.round(255*Math.min(1f,alpha)));
-                if(exit>.01f||cut>.01f){
-                    int pieces=exit>.01f?6:2;
-                    for(int j=0;j<pieces;j++){
-                        int top=box.top+j*box.height()/pieces;
-                        int end=box.top+(j+1)*box.height()/pieces;
-                        if(top==end)continue;
-                        shard.set(box.left,top,box.right,end);
-                        target.set(shard);
-                        float sign=j<pieces/2?-1:1;
-                        target.offset(box.height()*(sign*.17f*cut*splitDir+direction*exit*(j-2.5f)*.20f),
-                            box.height()*(sign*.09f*cut-exit*exit*(.3f+.1f*j)));
-                        c.drawBitmap(mask,shard,target,paint);
-                    }
-                }else c.drawBitmap(mask,box,rect,paint);
+                // Every word stays intact, including during a crossing slash or exit.
+                c.drawBitmap(mask,box,rect,paint);
                 c.restoreToCount(save);
                 continue;
             }
-            if(exit>.01f||cut>.01f){
-                float burst=Math.max(exit,cut);
+            if(exit>.01f||sparkPulse>.01f){
+                float burst=Math.max(exit,sparkPulse);
                 glow.setColor(accent);
                 glow.setAlpha((int)(210*burst*(1-exit)));
                 for(int k=0;k<10;k++){
@@ -171,7 +164,6 @@ final class WallScene {
                         box.centerY()-box.height()*burst*(.17f+r),Math.max(1,box.height()*.017f*(1-r)),glow);
                 }
             }
-            if(exit>.03f||cut>.04f){c.restoreToCount(save);continue;}
             paint.setColor(Color.BLACK);
             paint.setAlpha((int)(190*alpha));
             float shadow=box.height()*.036f;

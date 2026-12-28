@@ -423,7 +423,7 @@ public final class MainActivity extends Activity {
         preference(panel,"embers","Hạt lửa","Tàn lửa bay lên từ đáy màn hình trong Slash.",true);
         preference(panel,"slashV2","Slash V2","Xen kẽ vệt ngang và chéo, đổi hướng theo stereo.",true);
         preference(panel,"stage3D","Chữ 3D","Camera xoay và tiến gần từ đang hát.",true);
-        preference(panel,"stageExit","Tan chữ","Chữ tách thành mảnh và tàn lửa cuối câu.",true);
+        preference(panel,"stageExit","Tàn lửa cuối câu","Chữ mờ dần nguyên nét. Hạt sáng bay ra khi hết câu hoặc Slash đi ngang lúc drop.",true);
         preference(panel,"stageDrop","Nhận diện drop","Tăng ánh sáng và lực hạt sau đoạn nhạc lắng.",true);
         preference(panel,"stageHud","FPS và nhịp","FPS lớp phủ, BPM, độ trễ xử lý ảnh gần nhất và mức L/R.",false);
         stereoStatus=hint(panel,"");

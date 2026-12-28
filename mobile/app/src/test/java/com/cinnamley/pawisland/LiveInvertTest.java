@@ -50,4 +50,43 @@ public class LiveInvertTest {
         LiveInvert.repair(rgb,1,3,new byte[]{0,1,0});
         assertEquals(0xff203040,rgb[1]);
     }
+
+    @Test public void verticalLetterUsesSideSamplesInsteadOfFeedback(){
+        int w=7,h=15;
+        int[] pixels=new int[w*h];
+        byte[] covered=new byte[w*h];
+        java.util.Arrays.fill(pixels,0xff204060);
+        for(int y=0;y<h;y++){
+            int i=y*w+3;
+            pixels[i]=0xffdfbf9f;
+            covered[i]=1;
+        }
+        LiveInvert.repair(pixels,w,h,covered);
+        for(int color:pixels)assertEquals(0xff204060,color);
+    }
+    @Test public void distantVerticalColorDoesNotProduceAColumnThroughTheGlyph(){
+        int w=5,h=23;
+        int[] pixels=new int[w*h];
+        byte[] covered=new byte[w*h];
+        java.util.Arrays.fill(pixels,0xff101010);
+        for(int y=0;y<h;y++){
+            int p=y*w+2;
+            pixels[p]=0xffffffff;
+            if(y>0&&y<h-1)covered[p]=1;
+        }
+        LiveInvert.repair(pixels,w,h,covered);
+        assertTrue((pixels[11*w+2]&255)<21);
+        assertEquals(0xffffffff,pixels[2]);
+    }
+    @Test public void timedWordBoundaryStaysInsideWhitespace(){
+        android.text.TextPaint ink=new android.text.TextPaint();
+        ink.setTextSize(48);
+        String text="Lời  hát";
+        android.text.StaticLayout layout=android.text.StaticLayout.Builder
+            .obtain(text,0,text.length(),ink,800).build();
+        float cut=WallScene.boundary(layout,text,0,5);
+        assertTrue(cut>layout.getPrimaryHorizontal(3));
+        assertTrue(cut<layout.getPrimaryHorizontal(5));
+        assertEquals(cut,WallScene.boundary(layout,text,0,3),.01f);
+    }
 }
